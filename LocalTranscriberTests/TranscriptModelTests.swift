@@ -319,9 +319,12 @@ final class TranscriptModelTests: XCTestCase {
             models: [ModelOption(id: "tiny", displayName: "Tiny", whisperKitModelName: "tiny")],
             languages: [LanguageOption(id: "en", displayName: "English")],
             updateCheckEnabled: true,
+            expectedGitHubRepository: "T3pp31/Transnote",
             githubReleasesAPIURL: URL(string: "https://api.github.com/repos/T3pp31/Transnote/releases/latest")!,
             updateDownloadFallbackURL: URL(string: "https://github.com/T3pp31/Transnote")!,
-            updateDMGAssetName: "Transnote.dmg"
+            updateDMGAssetName: "Transnote.dmg",
+            allowedUpdateDownloadHosts: ["github.com", "objects.githubusercontent.com"],
+            maxImportFileSizeBytes: 524_288_000
         )
         XCTAssertEqual(config.supportedExtensions, ["wav"])
         XCTAssertEqual(config.defaultModelID, "tiny")
@@ -343,9 +346,12 @@ final class TranscriptModelTests: XCTestCase {
             ],
             languages: [LanguageOption(id: "en", displayName: "English")],
             updateCheckEnabled: true,
+            expectedGitHubRepository: "T3pp31/Transnote",
             githubReleasesAPIURL: URL(string: "https://api.github.com/repos/T3pp31/Transnote/releases/latest")!,
             updateDownloadFallbackURL: URL(string: "https://github.com/T3pp31/Transnote")!,
-            updateDMGAssetName: "Transnote.dmg"
+            updateDMGAssetName: "Transnote.dmg",
+            allowedUpdateDownloadHosts: ["github.com", "objects.githubusercontent.com"],
+            maxImportFileSizeBytes: 524_288_000
         )
         let suiteName = "RecommendedModelTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
@@ -387,9 +393,12 @@ final class TranscriptModelTests: XCTestCase {
                 models: models,
                 languages: [LanguageOption(id: "en", displayName: "English")],
                 updateCheckEnabled: false,
+                expectedGitHubRepository: "T3pp31/Transnote",
                 githubReleasesAPIURL: URL(string: "https://api.github.com/repos/T3pp31/Transnote/releases/latest")!,
                 updateDownloadFallbackURL: URL(string: "https://github.com/T3pp31/Transnote")!,
-                updateDMGAssetName: "Transnote.dmg"
+                updateDMGAssetName: "Transnote.dmg",
+                allowedUpdateDownloadHosts: ["github.com", "objects.githubusercontent.com"],
+                maxImportFileSizeBytes: 524_288_000
             )
         }
 
@@ -591,9 +600,12 @@ final class TranscriptModelTests: XCTestCase {
                 models: models,
                 languages: languages,
                 updateCheckEnabled: true,
+                expectedGitHubRepository: "T3pp31/Transnote",
                 githubReleasesAPIURL: URL(string: "https://api.github.com/repos/T3pp31/Transnote/releases/latest")!,
                 updateDownloadFallbackURL: URL(string: "https://github.com/T3pp31/Transnote")!,
-                updateDMGAssetName: "Transnote.dmg"
+                updateDMGAssetName: "Transnote.dmg",
+                allowedUpdateDownloadHosts: ["github.com", "objects.githubusercontent.com"],
+                maxImportFileSizeBytes: 524_288_000
             )
 
             for savedModelID in savedModelIDs {

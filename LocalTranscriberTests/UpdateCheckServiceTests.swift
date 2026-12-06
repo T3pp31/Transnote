@@ -24,6 +24,7 @@ final class UpdateCheckServiceTests: XCTestCase {
             models: [],
             languages: [],
             updateCheckEnabled: true,
+            expectedGitHubRepository: "T3pp31/Transnote",
             githubReleasesAPIURL: URL(string: "https://api.github.com/repos/T3pp31/Transnote/releases/latest")!,
             updateDownloadFallbackURL: URL(
                 string: "https://github.com/T3pp31/Transnote/releases/latest/download/Transnote.dmg"
@@ -231,6 +232,7 @@ final class UpdateCheckServiceTests: XCTestCase {
             models: [],
             languages: [],
             updateCheckEnabled: true,
+            expectedGitHubRepository: "T3pp31/Transnote",
             githubReleasesAPIURL: config.githubReleasesAPIURL,
             updateDownloadFallbackURL: URL(string: "https://evil.example.com/fallback.dmg")!,
             updateDMGAssetName: "Transnote.dmg",
@@ -991,6 +993,7 @@ final class UpdateCheckServiceTests: XCTestCase {
             models: [],
             languages: [],
             updateCheckEnabled: false,
+            expectedGitHubRepository: config.expectedGitHubRepository,
             githubReleasesAPIURL: config.githubReleasesAPIURL,
             updateDownloadFallbackURL: config.updateDownloadFallbackURL,
             updateDMGAssetName: "Transnote.dmg",
