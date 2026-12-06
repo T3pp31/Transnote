@@ -732,6 +732,59 @@ final class UpdateCheckServiceTests: XCTestCase {
         XCTAssertEqual(MockURLProtocol.requestCount, 1)
     }
 
+    func testCheckForUpdateNotModifiedReusesCachedReleaseAndKeepsUpdateOffer() async {
+        let releaseJSON = """
+        {
+          "tag_name": "v0.2.0",
+          "body": "Bug fixes",
+          "html_url": "https://github.com/T3pp31/Transnote/releases/tag/v0.2.0",
+          "repository": {
+            "full_name": "T3pp31/Transnote"
+          },
+          "assets": [
+            {
+              "name": "Transnote.dmg",
+              "browser_download_url": "https://objects.githubusercontent.com/github-production-release-asset-2e65be/Transnote.dmg"
+            }
+          ]
+        }
+        """
+        var requestNumber = 0
+        MockURLProtocol.requestHandler = { request in
+            requestNumber += 1
+            let statusCode: Int
+            if requestNumber == 1 {
+                statusCode = 200
+                XCTAssertNil(request.value(forHTTPHeaderField: "If-None-Match"))
+            } else {
+                statusCode = 304
+                XCTAssertEqual(request.value(forHTTPHeaderField: "If-None-Match"), "\"release-etag\"")
+            }
+            let response = HTTPURLResponse(
+                url: self.config.githubReleasesAPIURL,
+                statusCode: statusCode,
+                httpVersion: nil,
+                headerFields: ["ETag": "\"release-etag\""]
+            )!
+            return (response, statusCode == 200 ? Data(releaseJSON.utf8) : Data())
+        }
+        let service = UpdateCheckService(
+            config: config,
+            session: session,
+            currentVersionProvider: { "0.1.0" },
+            checkInterval: 0,
+            defaults: defaults
+        )
+
+        let firstOffer = await service.checkForUpdate()
+        let secondOffer = await service.checkForUpdate()
+
+        XCTAssertEqual(firstOffer?.latestVersion, "0.2.0")
+        XCTAssertEqual(secondOffer?.latestVersion, "0.2.0")
+        XCTAssertEqual(secondOffer?.downloadURL, firstOffer?.downloadURL)
+        XCTAssertEqual(MockURLProtocol.requestCount, 2)
+    }
+
     func testCheckForUpdateAcceptsResponsesUpToSizeLimit() async {
         let limit = 8 * 1024 * 1024
         for size in [limit - 1, limit] {
