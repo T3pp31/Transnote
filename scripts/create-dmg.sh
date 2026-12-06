@@ -53,6 +53,8 @@ replace_readme_placeholders() {
     line="${line//@LEGACY_APP_NAMES@/$LEGACY_APP_NAMES}"
     if [[ "$line" == '@SECURITY_NOTICE@' ]]; then
       printf '%s\n' "$security_notice"
+    elif [[ "$line" == '@TRUST_SCOPE_NOTE@' ]]; then
+      printf '%s\n' "$trust_scope_note"
     else
       printf '%s\n' "$line"
     fi
