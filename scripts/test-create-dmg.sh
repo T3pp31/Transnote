@@ -137,6 +137,10 @@ expected = (
     .replace('@DMG_NAME@', f"{config['AppName']}-1.2.3.dmg")
     .replace('@INSTALL_SCRIPT_NAME@', config['InstallScriptName'])
     .replace('@LEGACY_APP_NAMES@', '、'.join(f'{name}.app' for name in config['LegacyAppNames']))
+    .replace(
+        '@TRUST_SCOPE_NOTE@',
+        f"※ この案内は **{config['AppName']} について**のものです。他のアプリで同様の警告が出たときは、そのアプリの配布元が信頼できるか必ず確認してください。",
+    )
 )
 prefix, suffix = expected.split('@SECURITY_NOTICE@')
 readme = Path(sys.argv[2]).read_text()
