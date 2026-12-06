@@ -702,6 +702,14 @@ final class UpdateCheckServiceTests: XCTestCase {
 
     func testCheckForUpdateUpdatesThrottleOnNotModified() async {
         defaults.set("\"etag-304\"", forKey: "updateETag")
+        let upToDateReleaseJSON = """
+        {
+          "tag_name": "v0.1.0",
+          "html_url": "https://github.com/T3pp31/Transnote/releases/tag/v0.1.0",
+          "assets": []
+        }
+        """
+        defaults.set(Data(upToDateReleaseJSON.utf8), forKey: "updateCachedReleaseResponse")
         MockURLProtocol.requestHandler = { request in
             XCTAssertEqual(request.value(forHTTPHeaderField: "If-None-Match"), "\"etag-304\"")
             let response = HTTPURLResponse(
@@ -730,6 +738,59 @@ final class UpdateCheckServiceTests: XCTestCase {
         let repeatedOffer = await service.checkForUpdate()
         XCTAssertNil(repeatedOffer)
         XCTAssertEqual(MockURLProtocol.requestCount, 1)
+    }
+
+    func testCheckForUpdateRetriesWithoutLegacyETagWhenResponseCacheIsMissing() async {
+        defaults.set("\"legacy-etag\"", forKey: "updateETag")
+        let releaseJSON = """
+        {
+          "tag_name": "v0.2.0",
+          "body": "Bug fixes",
+          "html_url": "https://github.com/T3pp31/Transnote/releases/tag/v0.2.0",
+          "repository": {
+            "full_name": "T3pp31/Transnote"
+          },
+          "assets": [
+            {
+              "name": "Transnote.dmg",
+              "browser_download_url": "https://objects.githubusercontent.com/github-production-release-asset-2e65be/Transnote.dmg"
+            }
+          ]
+        }
+        """
+        var requestNumber = 0
+        MockURLProtocol.requestHandler = { request in
+            requestNumber += 1
+            let statusCode: Int
+            if requestNumber == 1 {
+                statusCode = 304
+                XCTAssertEqual(request.value(forHTTPHeaderField: "If-None-Match"), "\"legacy-etag\"")
+            } else {
+                statusCode = 200
+                XCTAssertNil(request.value(forHTTPHeaderField: "If-None-Match"))
+            }
+            let response = HTTPURLResponse(
+                url: self.config.githubReleasesAPIURL,
+                statusCode: statusCode,
+                httpVersion: nil,
+                headerFields: ["ETag": "\"legacy-etag\""]
+            )!
+            return (response, statusCode == 200 ? Data(releaseJSON.utf8) : Data())
+        }
+        let service = UpdateCheckService(
+            config: config,
+            session: session,
+            currentVersionProvider: { "0.1.0" },
+            checkInterval: 0,
+            defaults: defaults
+        )
+
+        let offer = await service.checkForUpdate()
+
+        XCTAssertEqual(offer?.latestVersion, "0.2.0")
+        XCTAssertEqual(MockURLProtocol.requestCount, 2)
+        XCTAssertEqual(defaults.string(forKey: "updateETag"), "\"legacy-etag\"")
+        XCTAssertNotNil(defaults.data(forKey: "updateCachedReleaseResponse"))
     }
 
     func testCheckForUpdateNotModifiedReusesCachedReleaseAndKeepsUpdateOffer() async {

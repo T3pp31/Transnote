@@ -94,21 +94,31 @@ struct UpdateCheckService: UpdateChecking {
     /// 「更新が存在しない」という意味ではない。ETag と対になる本文キャッシュを使って再評価する。
     private func loadLatestRelease() async throws -> GitHubRelease {
         do {
-            let (release, etag, data) = try await fetchLatestRelease()
-            defaults.set(data, forKey: Self.cachedReleaseResponseKey)
-            if let etag {
-                defaults.set(etag, forKey: "updateETag")
-            } else {
-                defaults.removeObject(forKey: "updateETag")
-            }
-            return release
+            return try await fetchAndCacheLatestRelease()
         } catch let error as UpdateCheckError {
-            guard case .notModified = error,
-                  let cachedRelease = cachedValidatedRelease() else {
+            guard case .notModified = error else {
                 throw error
             }
-            return cachedRelease
+            if let cachedRelease = cachedValidatedRelease() {
+                return cachedRelease
+            }
+
+            // 本文キャッシュ導入前の旧版から ETag だけが残っている場合は、
+            // 304 本文を復元できないため無条件 GET でキャッシュを再構築する。
+            defaults.removeObject(forKey: "updateETag")
+            return try await fetchAndCacheLatestRelease()
         }
+    }
+
+    private func fetchAndCacheLatestRelease() async throws -> GitHubRelease {
+        let (release, etag, data) = try await fetchLatestRelease()
+        defaults.set(data, forKey: Self.cachedReleaseResponseKey)
+        if let etag {
+            defaults.set(etag, forKey: "updateETag")
+        } else {
+            defaults.removeObject(forKey: "updateETag")
+        }
+        return release
     }
 
     private func cachedValidatedRelease() -> GitHubRelease? {
