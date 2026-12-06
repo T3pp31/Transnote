@@ -37,14 +37,9 @@ jobs:
         with:
           node-version: 20
 
-      - name: Verify site config is up to date
+      - name: Verify site config and JavaScript
         run: |
-          python3 scripts/generate-site-config.py --check
-
-      - name: Site JavaScript tests
-        run: |
-          cd site
-          node app.test.js
+          bash scripts/verify-site.sh
 
       - name: Prepare site assets
         run: cp Transnote.png site/Transnote.png
