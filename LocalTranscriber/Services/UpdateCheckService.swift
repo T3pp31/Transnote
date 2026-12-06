@@ -20,6 +20,7 @@ struct UpdateCheckService: UpdateChecking {
     private let defaults: UserDefaults
 
     private static let maxResponseSize = 8 * 1024 * 1024
+    private static let cachedReleaseResponseKey = "updateCachedReleaseResponse"
 
     init(
         config: AppConfig = .shared,
@@ -50,9 +51,8 @@ struct UpdateCheckService: UpdateChecking {
         }
 
         do {
-            let (release, etag) = try await fetchLatestRelease()
+            let release = try await loadLatestRelease()
             defaults.set(Date(), forKey: "lastUpdateCheckDate")
-            defaults.set(etag, forKey: "updateETag")
             let currentVersion = AppVersion.normalize(currentVersionProvider())
             let latestVersion = AppVersion.normalize(release.tagName)
 
@@ -90,14 +90,55 @@ struct UpdateCheckService: UpdateChecking {
         }
     }
 
-    private func fetchLatestRelease() async throws -> (GitHubRelease, String?) {
+    /// 条件付き GET の 304 は「サーバー上のリリースが前回取得時と同じ」という意味であり、
+    /// 「更新が存在しない」という意味ではない。ETag と対になる本文キャッシュを使って再評価する。
+    private func loadLatestRelease() async throws -> GitHubRelease {
+        do {
+            return try await fetchAndCacheLatestRelease()
+        } catch let error as UpdateCheckError {
+            guard case .notModified = error else {
+                throw error
+            }
+            if let cachedRelease = cachedValidatedRelease() {
+                return cachedRelease
+            }
+
+            // 本文キャッシュ導入前の旧版から ETag だけが残っている場合は、
+            // 304 本文を復元できないため無条件 GET でキャッシュを再構築する。
+            defaults.removeObject(forKey: "updateETag")
+            return try await fetchAndCacheLatestRelease()
+        }
+    }
+
+    private func fetchAndCacheLatestRelease() async throws -> GitHubRelease {
+        let (release, etag, data) = try await fetchLatestRelease()
+        defaults.set(data, forKey: Self.cachedReleaseResponseKey)
+        if let etag {
+            defaults.set(etag, forKey: "updateETag")
+        } else {
+            defaults.removeObject(forKey: "updateETag")
+        }
+        return release
+    }
+
+    private func cachedValidatedRelease() -> GitHubRelease? {
+        guard let data = defaults.data(forKey: Self.cachedReleaseResponseKey),
+              data.count <= Self.maxResponseSize,
+              let release = try? JSONDecoder().decode(GitHubRelease.self, from: data),
+              isValidRepository(release) else {
+            return nil
+        }
+        return release
+    }
+
+    private func fetchLatestRelease() async throws -> (GitHubRelease, String?, Data) {
         var request = URLRequest(url: config.githubReleasesAPIURL)
         request.httpMethod = "GET"
         request.timeoutInterval = 10
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("Transnote", forHTTPHeaderField: "User-Agent")
 
-        // 前回取得時の ETag があれば If-None-Match で送信し、304 なら更新なしとする
+        // 前回取得時の ETag があれば If-None-Match で送信し、304 ではキャッシュ本文を再利用する
         if let etag = defaults.string(forKey: "updateETag") {
             request.setValue(etag, forHTTPHeaderField: "If-None-Match")
         }
@@ -131,7 +172,7 @@ struct UpdateCheckService: UpdateChecking {
         guard isValidRepository(release) else {
             throw UpdateCheckError.invalidResponse
         }
-        return (release, httpResponse.value(forHTTPHeaderField: "ETag"))
+        return (release, httpResponse.value(forHTTPHeaderField: "ETag"), data)
     }
 
     /// `repository.full_name` がある場合は期待値と一致すること。欠落・一致いずれでも `html_url` は必ず検証する。
