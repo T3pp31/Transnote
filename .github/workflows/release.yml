@@ -78,16 +78,12 @@ jobs:
             exit 1
           fi
 
-      - name: Read Xcode version
+      - name: Setup Xcode
         id: xcode_config
-        run: |
-          set -euo pipefail
-          version="$(python3 scripts/read-xcode-version.py)"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-
-      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1.7.0
+        uses: ./.github/actions/setup-xcode-spm
         with:
-          xcode-version: ${{ steps.xcode_config.outputs.version }}
+          spm-cache-prefix: release-spm
+          spm-cache-enabled: 'false'
 
       - name: Read distribution config
         run: |
