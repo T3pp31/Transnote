@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import plistlib
 import re
+import shlex
 import subprocess
 import tempfile
 import textwrap
@@ -138,7 +139,7 @@ class ReleaseSecretScopeTests(unittest.TestCase):
         "HAS_SIGNING_SECRETS": (
             "MACOS_CERTIFICATE", "MACOS_CERTIFICATE_PWD", "MACOS_CERTIFICATE_IDENTITY",
         ),
-        "HAS_NOTARIZATION_SECRETS": ("APPLE_ID", "APPLE_ID_PASSWORD", "APPLE_TEAM_ID"),
+        "HAS_NOTARIZATION_SECRETS": ("APPLE_API_KEY", "APPLE_API_KEY_ID", "APPLE_API_ISSUER"),
     }
     CONSUMERS = {
         "name: Sign app with Developer ID": {
@@ -147,9 +148,9 @@ class ReleaseSecretScopeTests(unittest.TestCase):
             "CERTIFICATE_IDENTITY": "MACOS_CERTIFICATE_IDENTITY",
         },
         "name: Notarize app": {
-            "APPLE_ID": "APPLE_ID",
-            "APPLE_ID_PASSWORD": "APPLE_ID_PASSWORD",
-            "APPLE_TEAM_ID": "APPLE_TEAM_ID",
+            "APPLE_API_KEY": "APPLE_API_KEY",
+            "APPLE_API_KEY_ID": "APPLE_API_KEY_ID",
+            "APPLE_API_ISSUER": "APPLE_API_ISSUER",
         },
         "name: Sign DMG with Developer ID": {
             "CERTIFICATE_BASE64": "MACOS_CERTIFICATE",
@@ -157,9 +158,9 @@ class ReleaseSecretScopeTests(unittest.TestCase):
             "CERTIFICATE_IDENTITY": "MACOS_CERTIFICATE_IDENTITY",
         },
         "name: Notarize DMG": {
-            "APPLE_ID": "APPLE_ID",
-            "APPLE_ID_PASSWORD": "APPLE_ID_PASSWORD",
-            "APPLE_TEAM_ID": "APPLE_TEAM_ID",
+            "APPLE_API_KEY": "APPLE_API_KEY",
+            "APPLE_API_KEY_ID": "APPLE_API_KEY_ID",
+            "APPLE_API_ISSUER": "APPLE_API_ISSUER",
         },
     }
 
@@ -259,6 +260,129 @@ class ReleaseSecretScopeTests(unittest.TestCase):
         self.assertLess(staple_pos, validate_pos)
         self.assertLess(validate_pos, spctl_pos)
         self.assertLess(spctl_pos, env_pos)
+
+
+NOTARY_MOCKS = r'''
+ditto() {
+  printf 'ditto %s\n' "$*" >> "$MOCK_LOG"
+}
+spctl() {
+  printf 'spctl %s\n' "$*" >> "$MOCK_LOG"
+}
+xcrun() {
+  printf 'xcrun %s\n' "$*" >> "$MOCK_LOG"
+  if [[ "$1" == notarytool ]]; then
+    local key_path="" previous=""
+    for arg in "$@"; do
+      if [[ "$previous" == --key ]]; then
+        key_path="$arg"
+      fi
+      previous="$arg"
+    done
+    [[ -n "$key_path" && -f "$key_path" ]] || exit 6
+    stat -c '%a' "$key_path" > "$MOCK_KEY_MODE"
+    if [[ "${MOCK_FAIL_NOTARY:-0}" == 1 ]]; then
+      exit 9
+    fi
+  fi
+}
+'''
+
+
+class ReleaseNotarizationTests(unittest.TestCase):
+    SECRET = "-----BEGIN PRIVATE KEY-----\nsecret key material with spaces\n-----END PRIVATE KEY-----"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.workflow = (ROOT / ".github/workflows/release.yml").read_text()
+
+    def step_script(self, name):
+        step = self.workflow.split(f"      - name: {name}\n", 1)[1]
+        step = step.split("\n      - name:", 1)[0]
+        script = textwrap.dedent(step.split("        run: |\n", 1)[1])
+        if "${{" in script:
+            raise AssertionError("Unhandled workflow expression in notarization step")
+        return script
+
+    def run_step(self, name, fail_notary=False):
+        work = tempfile.TemporaryDirectory(prefix="release-notarization-")
+        self.addCleanup(work.cleanup)
+        root = Path(work.name)
+        log = root / "events"
+        key_mode = root / "key-mode"
+        github_env = root / "github-env"
+        versioned_dmg = root / "Transnote-1.0.0.dmg"
+        latest_dmg = root / "Transnote.dmg"
+        log.write_text("")
+        github_env.write_text("")
+        versioned_dmg.write_bytes(b"signed dmg bytes")
+        env = dict(
+            os.environ,
+            RUNNER_TEMP=str(root),
+            RELEASE_APP_DIR=str(root / "release app"),
+            APP_NAME="Transnote",
+            APPLE_API_KEY=self.SECRET,
+            APPLE_API_KEY_ID="KEYID12345",
+            APPLE_API_ISSUER="issuer-id",
+            VERSIONED_DMG=str(versioned_dmg),
+            LATEST_DMG=str(latest_dmg),
+            GITHUB_ENV=str(github_env),
+            MOCK_LOG=str(log),
+            MOCK_KEY_MODE=str(key_mode),
+            MOCK_FAIL_NOTARY="1" if fail_notary else "0",
+        )
+        result = subprocess.run(
+            ["bash", "-c", NOTARY_MOCKS + self.step_script(name)],
+            cwd=ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        return result, root, log, key_mode, github_env, versioned_dmg, latest_dmg
+
+    def notarytool_argv(self, log):
+        lines = [line for line in log.read_text().splitlines() if line.startswith("xcrun notarytool submit ")]
+        self.assertEqual(len(lines), 1, lines)
+        return shlex.split(lines[0])
+
+    def assert_secret_never_exposed(self, result, argv):
+        self.assertNotIn("--password", argv)
+        self.assertNotIn("--apple-id", argv)
+        self.assertNotIn(self.SECRET, " ".join(argv))
+        self.assertNotIn(self.SECRET, result.stdout + result.stderr)
+
+    def test_app_notarization_uses_api_key_file_and_cleans_it(self):
+        result, root, log, key_mode, github_env, _, _ = self.run_step("Notarize app")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        argv = self.notarytool_argv(log)
+        self.assert_secret_never_exposed(result, argv)
+        key_path = Path(argv[argv.index("--key") + 1])
+        self.assertEqual(key_path, root / "app-notary-key.p8")
+        self.assertEqual(argv[argv.index("--key-id") + 1], "KEYID12345")
+        self.assertEqual(argv[argv.index("--issuer") + 1], "issuer-id")
+        self.assertEqual(key_mode.read_text().strip(), "600")
+        self.assertFalse(key_path.exists())
+        self.assertEqual(github_env.read_text(), "NOTARIZED=1\n")
+
+    def test_dmg_notarization_uses_api_key_file_and_cleans_it(self):
+        result, root, log, key_mode, _, versioned_dmg, latest_dmg = self.run_step("Notarize DMG")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        argv = self.notarytool_argv(log)
+        self.assert_secret_never_exposed(result, argv)
+        key_path = Path(argv[argv.index("--key") + 1])
+        self.assertEqual(key_path, root / "dmg-notary-key.p8")
+        self.assertEqual(key_mode.read_text().strip(), "600")
+        self.assertFalse(key_path.exists())
+        self.assertEqual(latest_dmg.read_bytes(), versioned_dmg.read_bytes())
+
+    def test_api_key_file_is_removed_when_notarization_fails(self):
+        result, root, log, key_mode, github_env, _, _ = self.run_step("Notarize app", fail_notary=True)
+        self.assertEqual(result.returncode, 9, result.stderr)
+        argv = self.notarytool_argv(log)
+        self.assert_secret_never_exposed(result, argv)
+        key_path = Path(argv[argv.index("--key") + 1])
+        self.assertFalse(key_path.exists())
+        self.assertEqual(github_env.read_text(), "")
 
 
 class AppEntitlementsTests(unittest.TestCase):
