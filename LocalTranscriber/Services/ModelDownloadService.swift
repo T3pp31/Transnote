@@ -1,5 +1,4 @@
 import CryptoKit
-import Darwin
 import Foundation
 import WhisperKit
 
@@ -342,26 +341,29 @@ enum ModelIntegrityValidator {
             )
         }
 
-        // macOS の一時ディレクトリでは /var が /private/var への symlink のため、
-        // 列挙 root だけを実体パスへ揃える。ファイル自体は resolving せず、末端の symlink を検出する。
-        let rootPath = canonicalPath(for: downloadedFolder)
-        let enumerationRoot = URL(fileURLWithPath: rootPath, isDirectory: true)
+        // macOS の一時ディレクトリでは /var が /private/var へ firmlink されるため、
+        // 絶対パス文字列の prefix ではなく enumerator の相対 URL から manifest 上の相対パスを得る。
         guard let enumerator = fileManager.enumerator(
-            at: enumerationRoot,
-            includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey]
+            at: downloadedFolder,
+            includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey],
+            options: [.producesRelativePathURLs]
         ) else {
-            throw ModelIntegrityError.missingFile(rootPath)
+            throw ModelIntegrityError.missingFile(downloadedFolder.path)
         }
 
         var actualFiles: [String: URL] = [:]
-        for case let fileURL as URL in enumerator {
+        for case let enumeratedURL as URL in enumerator {
+            let fileURL = enumeratedURL.absoluteURL
             let values = try fileURL.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
-            let standardizedPath = fileURL.standardizedFileURL.path
-            let relativePath: String
-            guard standardizedPath.hasPrefix(rootPath + "/") else {
-                throw ModelIntegrityError.unexpectedFile(standardizedPath)
+            var relativePath = enumeratedURL.relativePath
+            while relativePath.hasPrefix("./") {
+                relativePath.removeFirst(2)
             }
-            relativePath = String(standardizedPath.dropFirst(rootPath.count + 1))
+            guard !relativePath.isEmpty,
+                  !relativePath.hasPrefix("/"),
+                  !relativePath.split(separator: "/").contains("..") else {
+                throw ModelIntegrityError.unexpectedFile(enumeratedURL.relativePath)
+            }
 
             if values.isSymbolicLink == true {
                 throw ModelIntegrityError.symbolicLink(relativePath)
@@ -384,15 +386,6 @@ enum ModelIntegrityValidator {
                 throw ModelIntegrityError.hashMismatch(relativePath)
             }
         }
-    }
-
-    private static func canonicalPath(for url: URL) -> String {
-        let path = url.standardizedFileURL.path
-        guard let resolvedPointer = path.withCString({ realpath($0, nil) }) else {
-            return path
-        }
-        defer { free(resolvedPointer) }
-        return String(cString: resolvedPointer)
     }
 
     static func sha256(fileAt url: URL) throws -> String {
