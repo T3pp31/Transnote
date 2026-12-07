@@ -1,4 +1,5 @@
 import CryptoKit
+import Darwin
 import Foundation
 import WhisperKit
 
@@ -343,8 +344,8 @@ enum ModelIntegrityValidator {
 
         // macOS の一時ディレクトリでは /var が /private/var への symlink のため、
         // 列挙 root だけを実体パスへ揃える。ファイル自体は resolving せず、末端の symlink を検出する。
-        let enumerationRoot = downloadedFolder.resolvingSymlinksInPath()
-        let rootPath = enumerationRoot.standardizedFileURL.path
+        let rootPath = canonicalPath(for: downloadedFolder)
+        let enumerationRoot = URL(fileURLWithPath: rootPath, isDirectory: true)
         guard let enumerator = fileManager.enumerator(
             at: enumerationRoot,
             includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey]
@@ -383,6 +384,15 @@ enum ModelIntegrityValidator {
                 throw ModelIntegrityError.hashMismatch(relativePath)
             }
         }
+    }
+
+    private static func canonicalPath(for url: URL) -> String {
+        let path = url.standardizedFileURL.path
+        guard let resolvedPointer = path.withCString({ realpath($0, nil) }) else {
+            return path
+        }
+        defer { free(resolvedPointer) }
+        return String(cString: resolvedPointer)
     }
 
     static func sha256(fileAt url: URL) throws -> String {
