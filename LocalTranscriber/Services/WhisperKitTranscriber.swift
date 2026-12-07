@@ -7,9 +7,14 @@ actor WhisperKitTranscriber: Transcriber {
     private var whisperKit: WhisperKit?
     private var currentModelName: String?
     private let modelAvailability: ModelAvailabilityService
+    private let modelDownloadService: ModelDownloadService
 
-    init(modelAvailability: ModelAvailabilityService = ModelAvailabilityService()) {
+    init(
+        modelAvailability: ModelAvailabilityService = ModelAvailabilityService(),
+        modelDownloadService: ModelDownloadService? = nil
+    ) {
         self.modelAvailability = modelAvailability
+        self.modelDownloadService = modelDownloadService ?? ModelDownloadService(modelAvailability: modelAvailability)
     }
 
     func transcribe(
@@ -216,7 +221,7 @@ actor WhisperKitTranscriber: Transcriber {
         }
 
         do {
-            try await ModelIntegrityValidator.validateAsync(
+            try await modelDownloadService.validateModelIntegrity(
                 whisperKitModelName: modelName,
                 downloadedFolder: modelPath
             )
@@ -230,7 +235,7 @@ actor WhisperKitTranscriber: Transcriber {
             )
             throw AppError.transcriptionFailed(
                 NSLocalizedString(
-                    "モデルファイルの整合性検証に失敗しました。設定からモデルを削除して再ダウンロードしてください。",
+                    "モデルファイルの整合性検証に失敗しました。ツールバーの「モデルをダウンロード」ボタンから再ダウンロードしてください。",
                     comment: "Cached model failed integrity validation"
                 )
             )

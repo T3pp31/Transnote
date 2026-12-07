@@ -75,6 +75,7 @@ final class WhisperKitTranscriberTests: XCTestCase {
         } catch {
             XCTFail("Unexpected error: \(error)")
         }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: modelFolder.path))
     }
 
     func testSplitShortAudioReturnsOriginalFile() async throws {

@@ -4,6 +4,7 @@
 from pathlib import Path
 import plistlib
 import re
+import runpy
 import unittest
 
 
@@ -12,13 +13,22 @@ SOURCE = (ROOT / "LocalTranscriber/Services/ModelDownloadService.swift").read_te
 
 
 def parse_manifest():
-    revision_match = re.search(r'static let revision = "([0-9a-f]{40})"', SOURCE)
+    block_match = re.search(
+        r"// MODEL_INTEGRITY_MANIFEST_BEGIN\n(?P<block>.*?)\n// MODEL_INTEGRITY_MANIFEST_END",
+        SOURCE,
+        re.DOTALL,
+    )
+    if not block_match:
+        raise AssertionError("generated manifest marker が見つかりません")
+    block = block_match.group("block")
+
+    revision_match = re.search(r'static let revision = "([0-9a-f]{40})"', block)
     if not revision_match:
         raise AssertionError("40 hex chars の pinned revision が見つかりません")
 
     manifest = {}
     current_model = None
-    for line in SOURCE.splitlines():
+    for line in block.splitlines():
         model_match = re.match(r'        "([^"]+)": \[', line)
         if model_match:
             current_model = model_match.group(1)
@@ -54,6 +64,13 @@ class ModelIntegrityManifestTests(unittest.TestCase):
                 for path in files:
                     self.assertFalse(path.startswith("/"))
                     self.assertNotIn("..", path.split("/"))
+
+
+    def test_generator_escapes_swift_string_literals(self):
+        namespace = runpy.run_path(str(ROOT / "scripts/generate-model-integrity-manifest.py"))
+        literal = namespace["swift_string_literal"]
+        self.assertEqual(literal('plain'), '"plain"')
+        self.assertEqual(literal('quote"backslash\\newline\n'), '"quote\\"backslash\\\\newline\\n"')
 
     def test_revision_is_not_a_mutable_branch_name(self):
         revision, _ = parse_manifest()

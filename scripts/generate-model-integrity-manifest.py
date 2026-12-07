@@ -76,19 +76,37 @@ def generate(revision, variants):
     return output
 
 
+def swift_string_literal(value):
+    escapes = {
+        "\\": "\\\\",
+        '"': '\\"',
+        "\n": "\\n",
+        "\r": "\\r",
+        "\t": "\\t",
+        "\0": "\\0",
+    }
+    escaped = "".join(
+        escapes.get(char, char if ord(char) >= 0x20 and ord(char) != 0x7F else f"\\u{{{ord(char):x}}}")
+        for char in value
+    )
+    return f'"{escaped}"'
+
+
 def print_swift(revision, manifest):
+    print('// MODEL_INTEGRITY_MANIFEST_BEGIN')
     print('/// `argmaxinc/whisperkit-coreml` のピン留めリビジョン。')
     print('/// LFS ファイルは Hugging Face API の LFS OID（SHA256）、非 LFS ファイルは同リビジョンから取得した実bytesのSHA256。')
     print('enum ModelIntegrityManifest {')
-    print(f'    static let revision = "{revision}"')
+    print(f"    static let revision = {swift_string_literal(revision)}")
     print('    static let files: [String: [String: String]] = [')
     for variant, files in manifest.items():
-        print(f'        "{variant}": [')
+        print(f"        {swift_string_literal(variant)}: [")
         for path, sha256 in files.items():
-            print(f'            "{path}": "{sha256}",')
+            print(f"            {swift_string_literal(path)}: {swift_string_literal(sha256)},")
         print('        ],')
     print('    ]')
     print('}')
+    print('// MODEL_INTEGRITY_MANIFEST_END')
 
 
 def main():

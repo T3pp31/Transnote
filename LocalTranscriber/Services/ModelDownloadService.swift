@@ -49,6 +49,12 @@ struct ModelDownloadService: Sendable {
         self.retryDelayNanoseconds = retryDelayNanoseconds
     }
 
+    /// 注入された検証実装でモデルフォルダの整合性を検証する。
+    /// ダウンロード境界とロード境界で同じ検証シームを使うための公開操作。
+    func validateModelIntegrity(whisperKitModelName: String, downloadedFolder: URL) async throws {
+        try await verifyModelIntegrity(whisperKitModelName, downloadedFolder)
+    }
+
     /// 指定ディレクトリにモデルが存在すればそのパスを返し、なければダウンロードする。
     func downloadIfNeeded(
         whisperKitModelName: String,
@@ -56,11 +62,33 @@ struct ModelDownloadService: Sendable {
         progressHandler: (@Sendable (TranscriptionProgressUpdate) -> Void)? = nil
     ) async throws -> URL {
         if let existingPath = modelAvailability.modelFolder(for: whisperKitModelName) {
-            AppLogger.info(
-                "Model already available at \(existingPath.lastPathComponent)",
-                logger: AppLogger.transcription
-            )
-            return existingPath
+            do {
+                try await verifyModelIntegrity(whisperKitModelName, existingPath)
+                AppLogger.info(
+                    "Model already available at \(existingPath.lastPathComponent)",
+                    logger: AppLogger.transcription
+                )
+                return existingPath
+            } catch {
+                if error is CancellationError || Task.isCancelled {
+                    throw CancellationError()
+                }
+                AppLogger.error(
+                    "Cached model integrity validation failed for \(whisperKitModelName): \(error)",
+                    logger: AppLogger.transcription
+                )
+                do {
+                    try fileManager.removeItem(at: existingPath)
+                    modelAvailability.invalidateCache()
+                } catch {
+                    throw AppError.transcriptionFailed(
+                        NSLocalizedString(
+                            "整合性検証に失敗した既存モデルを削除できませんでした。設定からモデルを削除して再ダウンロードしてください。",
+                            comment: "Failed to remove invalid cached model"
+                        )
+                    )
+                }
+            }
         }
 
         return try await download(
@@ -208,7 +236,7 @@ struct ModelDownloadService: Sendable {
             try await verifyModelIntegrity(whisperKitModelName, path)
         } catch {
             if error is CancellationError || Task.isCancelled {
-                // ダウンロード済みファイルは残し、次回ロード時の整合性検証に委ねる。
+                // ダウンロード済みファイルは残し、次回ロード時または再ダウンロード時の整合性検証に委ねる。
                 throw CancellationError()
             }
             cleanUpFailedDownload(
@@ -345,19 +373,23 @@ enum ModelIntegrityValidator {
         // 絶対パス文字列の prefix ではなく enumerator の相対 URL から manifest 上の相対パスを得る。
         guard let enumerator = fileManager.enumerator(
             at: downloadedFolder,
-            includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey],
+            includingPropertiesForKeys: [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey],
             options: [.producesRelativePathURLs]
         ) else {
             throw ModelIntegrityError.missingFile(downloadedFolder.path)
         }
 
         var actualFiles: [String: URL] = [:]
+        var actualDirectories: Set<String> = []
         for case let enumeratedURL as URL in enumerator {
             let fileURL = enumeratedURL.absoluteURL
-            let values = try fileURL.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+            let values = try fileURL.resourceValues(forKeys: [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey])
             var relativePath = enumeratedURL.relativePath
             while relativePath.hasPrefix("./") {
                 relativePath.removeFirst(2)
+            }
+            while relativePath.count > 1, relativePath.hasSuffix("/") {
+                relativePath.removeLast()
             }
             guard !relativePath.isEmpty,
                   !relativePath.hasPrefix("/"),
@@ -368,11 +400,20 @@ enum ModelIntegrityValidator {
             if values.isSymbolicLink == true {
                 throw ModelIntegrityError.symbolicLink(relativePath)
             }
+            if values.isDirectory == true {
+                actualDirectories.insert(relativePath)
+                continue
+            }
             guard values.isRegularFile == true else { continue }
             actualFiles[relativePath] = fileURL
         }
 
         for relativePath in actualFiles.keys.sorted() where manifestFiles[relativePath] == nil {
+            throw ModelIntegrityError.unexpectedFile(relativePath)
+        }
+
+        let expectedDirectories = expectedDirectoryPaths(for: Array(manifestFiles.keys))
+        for relativePath in actualDirectories.sorted() where !expectedDirectories.contains(relativePath) {
             throw ModelIntegrityError.unexpectedFile(relativePath)
         }
 
@@ -386,6 +427,20 @@ enum ModelIntegrityValidator {
                 throw ModelIntegrityError.hashMismatch(relativePath)
             }
         }
+    }
+
+    private static func expectedDirectoryPaths(for filePaths: [String]) -> Set<String> {
+        var directories: Set<String> = []
+        for filePath in filePaths {
+            var components = filePath.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+            components.removeLast()
+            var current = ""
+            for component in components {
+                current = current.isEmpty ? component : "\(current)/\(component)"
+                directories.insert(current)
+            }
+        }
+        return directories
     }
 
     static func sha256(fileAt url: URL) throws -> String {
@@ -405,6 +460,7 @@ enum ModelIntegrityValidator {
     }
 }
 
+// MODEL_INTEGRITY_MANIFEST_BEGIN
 /// `argmaxinc/whisperkit-coreml` のピン留めリビジョン。
 /// LFS ファイルは Hugging Face API の LFS OID（SHA256）、非 LFS ファイルは同リビジョンから取得した実bytesのSHA256。
 enum ModelIntegrityManifest {
@@ -520,3 +576,4 @@ enum ModelIntegrityManifest {
         ],
     ]
 }
+// MODEL_INTEGRITY_MANIFEST_END
