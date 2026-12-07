@@ -379,3 +379,10 @@ test('renderReleaseList produces identical DOM regardless of fetch resolution or
     assert.strictEqual(collectNodes(secondItem, function (n) { return n.className === 'release-sha'; }).length, 0);
   }
 });
+
+test('privacy statement documents update-check network access and opt-out', function () {
+  const html = fs.readFileSync(require('path').join(__dirname, 'index.html'), 'utf8');
+  assert.ok(html.includes('アップデート確認時は GitHub API へネットワーク接続します'));
+  assert.ok(html.includes('アップデート確認は設定で無効化できます'));
+  assert.ok(!html.includes('モデルの取得時のみ'));
+});
