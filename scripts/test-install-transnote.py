@@ -117,6 +117,9 @@ class InstallerTests(unittest.TestCase):
         # Only relocate OS-specific absolute paths; checksum and install logic run unchanged.
         script = (ROOT / "scripts/install-transnote.command").read_text()
         script = script.replace("/usr/libexec/PlistBuddy", "mock_plistbuddy")
+        script = script.replace("/usr/bin/codesign", "codesign")
+        script = script.replace("/usr/sbin/spctl", "spctl")
+        script = script.replace("/usr/bin/xattr", "xattr")
         script = script.replace("/Volumes/", str(self.work / "Volumes") + "/")
         self.installer = self.volume / "install.command"
         self.installer.write_text(script)
@@ -138,7 +141,11 @@ class InstallerTests(unittest.TestCase):
                    MOCK_RUN=str(run), MOCK_DMG=str(self.dmg), MOCK_VOLUME=str(self.volume),
                    MOCK_TARGET=str(self.target))
         env.update({"MOCK_SPCTL_PASS": "1", "TRANSNOTE_ALLOW_UNNOTARIZED": "0"})
-        env.update(options)
+        for key, value in options.items():
+            if value is None:
+                env.pop(key, None)
+            else:
+                env[key] = value
         proc = subprocess.Popen(["bash", str(self.installer)], env=env,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.processes.append((proc, run))
@@ -323,7 +330,7 @@ class InstallerTests(unittest.TestCase):
         self.assert_clean()
 
     def test_unsigned_app_is_rejected_without_explicit_override(self):
-        proc, run = self.start("unsigned", MOCK_SPCTL_PASS="0")
+        proc, run = self.start("unsigned", MOCK_SPCTL_PASS="0", TRANSNOTE_ALLOW_UNNOTARIZED=None)
         self.assertNotEqual(self.result(proc)[0], 0)
         events = (run / "events").read_text()
         self.assertIn("spctl --assess --type execute ", events)
@@ -331,8 +338,21 @@ class InstallerTests(unittest.TestCase):
         self.assertNotIn("xattr ", events)
         self.assertNotIn("open ", events)
         self.assertNotIn("インストールしました", events)
+        deployment_copies = [
+            line for line in events.splitlines()
+            if line.startswith("ditto ") and str(self.target) in line
+        ]
+        self.assertEqual(deployment_copies, [], "rejection must happen before target deployment")
         self.assertEqual((self.target / "marker").read_text(), "old")
         self.assert_clean()
+
+    def test_gatekeeper_validation_is_before_backup_and_deployment_in_installer_source(self):
+        source = (ROOT / "scripts/install-transnote.command").read_text()
+        validation = source.index('require_gatekeeper_or_allow_override "${TMP_STAGE}/${APP_NAME}.app"')
+        backup = source.index('mv "$TARGET_APP" "${BACKUP_DIR}/${APP_NAME}.app"')
+        deployment = source.index('ditto "${TMP_STAGE}/${APP_NAME}.app" "$TARGET_APP"')
+        self.assertLess(validation, backup)
+        self.assertLess(validation, deployment)
 
     def test_unsigned_app_removes_only_target_quarantine_with_explicit_override(self):
         proc, run = self.start(
@@ -341,9 +361,28 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(self.result(proc)[0], 0)
         events = (run / "events").read_text()
         self.assertIn("spctl --assess --type execute ", events)
-        self.assertIn("xattr -dr com.apple.quarantine ", events)
+        xattr_lines = [line for line in events.splitlines() if line.startswith("xattr -dr com.apple.quarantine ")]
+        self.assertEqual(len(xattr_lines), 1)
+        self.assertIn(f"xattr -dr com.apple.quarantine {self.target}", xattr_lines[0])
         self.assertNotIn("xattr -cr", events)
+        self.assertNotIn(f"xattr -dr com.apple.quarantine {self.applications} ", events)
         self.assertEqual((self.target / "marker").read_text(), "new")
+        self.assert_clean()
+
+    def test_unsigned_override_is_rejected_when_xattr_is_unavailable(self):
+        script = self.installer.read_text()
+        script = script.replace('XATTR_BIN="xattr"', 'XATTR_BIN="/definitely/missing/xattr"')
+        self.assertIn('XATTR_BIN="/definitely/missing/xattr"', script)
+        self.installer.write_text(script)
+
+        proc, run = self.start(
+            "unsigned-no-xattr", MOCK_SPCTL_PASS="0", TRANSNOTE_ALLOW_UNNOTARIZED="1"
+        )
+        self.assertNotEqual(self.result(proc)[0], 0)
+        events = (run / "events").read_text()
+        self.assertIn("xattr が見つかりません", events)
+        self.assertNotIn("xattr -dr com.apple.quarantine ", events)
+        self.assertEqual((self.target / "marker").read_text(), "old")
         self.assert_clean()
 
     def test_uppercase_checksum_env_var_is_accepted(self):

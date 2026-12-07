@@ -385,3 +385,10 @@ test('install instructions do not clear extended attributes', function () {
   assert.ok(!html.includes('xattr -cr'));
   assert.ok(!html.includes('xattr -dr'));
 });
+
+test('install instructions document explicit unnotarized override with verification warning', function () {
+  const html = fs.readFileSync(require('path').join(__dirname, 'index.html'), 'utf8');
+  assert.ok(html.includes('TRANSNOTE_ALLOW_UNNOTARIZED=1 bash'));
+  assert.ok(html.includes('SHA256 チェックサム'));
+  assert.ok(html.includes('リスクを許容できる場合だけ'));
+});

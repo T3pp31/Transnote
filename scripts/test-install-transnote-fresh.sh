@@ -21,6 +21,9 @@ cp "$ROOT/Config/distribution.plist" "$INSTALLER_DIR/distribution.plist"
 # the DMG checksum invocation. These tests cover the transaction after validation,
 # not DMG discovery or checksum verification. No production bypass is added.
 sed -e 's@/usr/libexec/PlistBuddy@PlistBuddy@g' \
+  -e 's@/usr/bin/codesign@codesign@g' \
+  -e 's@/usr/sbin/spctl@spctl@g' \
+  -e 's@/usr/bin/xattr@xattr@g' \
   -e 's/^verify_dmg_checksum$/: # DMG validation is outside these transaction tests/' \
   "$ROOT/scripts/install-transnote.command" > "$INSTALLER_DIR/install.command"
 
