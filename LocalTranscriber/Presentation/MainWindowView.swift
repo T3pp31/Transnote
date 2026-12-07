@@ -188,9 +188,9 @@ struct MainWindowView: View {
     private var resultSection: some View {
         TranscriptEditorView(
             text: $viewModel.transcriptText,
-            isEditable: viewModel.uiState == .done || viewModel.currentTranscript != nil,
+            isEditable: viewModel.uiState == .done || viewModel.hasTranscript,
             isBusy: viewModel.isBusy,
-            segments: viewModel.currentTranscript?.segments,
+            segments: viewModel.displaySegments,
             playingSegmentID: viewModel.playingSegmentID,
             playbackPositionText: viewModel.playbackPositionText,
             isEditing: $viewModel.isEditingTranscript,
@@ -202,7 +202,10 @@ struct MainWindowView: View {
             isSegmentPaused: viewModel.isSegmentPaused,
             onStopPlayback: viewModel.stopPlayback,
             needsModelDownload: viewModel.shouldShowModelDownloadButton,
-            onTranscriptTextChange: viewModel.updateTranscriptText
+            onTranscriptTextChange: viewModel.updateTranscriptText,
+            isTextEmpty: viewModel.isTranscriptTextEmpty,
+            editingSegmentID: viewModel.activeSegmentDraftID,
+            editingSegmentText: viewModel.activeSegmentDraftText
         )
         .frame(maxHeight: .infinity)
         .padding(.horizontal, DesignTokens.Spacing.horizontalPadding)

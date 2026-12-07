@@ -478,8 +478,36 @@ final class MainWindowViewModel: ObservableObject {
         cancelActionAccessibilityLabel
     }
 
+    var hasTranscript: Bool {
+        storedTranscript != nil
+    }
+
+    /// 表示用のセグメント配列。セグメント編集中も COW コピーを避けるためベース配列をそのまま返す。
+    var displaySegments: [TranscriptSegment]? {
+        storedTranscript?.segments
+    }
+
+    var activeSegmentDraftID: UUID? {
+        activeSegmentDraft?.id
+    }
+
+    var activeSegmentDraftText: String? {
+        activeSegmentDraft?.text
+    }
+
+    /// `transcriptText.isEmpty` と同値だが、セグメント編集中に全文を再構築しない。
+    var isTranscriptTextEmpty: Bool {
+        if isTranscriptTextSyncedToStoredTranscript {
+            if let draft = activeSegmentDraft {
+                return draft.prefix.isEmpty && draft.text.isEmpty && draft.suffix.isEmpty
+            }
+            return storedTranscript?.fullText.isEmpty ?? storedTranscriptText.isEmpty
+        }
+        return storedTranscriptText.isEmpty
+    }
+
     var canExport: Bool {
-        currentTranscript != nil && hasNonEmptyTranscriptText
+        storedTranscript != nil && hasNonEmptyTranscriptText
     }
 
     var canCopyTranscript: Bool {
@@ -625,7 +653,7 @@ final class MainWindowViewModel: ObservableObject {
 
                 refreshModelAvailability()
                 if activeModelDownloadID == downloadID {
-                    let hasResult = currentTranscript != nil
+                    let hasResult = hasTranscript
                     uiState = hasResult ? .done : .idle
                     progressDisplay = hasResult ? .done() : .idle()
                     announcePhaseIfNeeded(.finished)
@@ -634,7 +662,7 @@ final class MainWindowViewModel: ObservableObject {
                 }
             } catch {
                 if activeModelDownloadID == downloadID, !Task.isCancelled {
-                    let hasResult = currentTranscript != nil
+                    let hasResult = hasTranscript
                     handleError(error, context: .modelDownload)
                     if hasResult {
                         uiState = .done
@@ -664,7 +692,7 @@ final class MainWindowViewModel: ObservableObject {
     /// 編集モードで内容が元の文字起こしから変わっているかを表す。
     /// ウィンドウ終了・ファイル差し替え前に確認するための dirty 状態。
     var hasUnsavedChanges: Bool {
-        guard currentTranscript != nil else { return false }
+        guard hasTranscript else { return false }
         let normalizedEdited = transcriptText.trimmingCharacters(in: .whitespacesAndNewlines)
         let normalizedBaseline = baselineTranscriptText.trimmingCharacters(in: .whitespacesAndNewlines)
         return normalizedEdited != normalizedBaseline
@@ -721,8 +749,8 @@ final class MainWindowViewModel: ObservableObject {
         activeImportID = nil
         if wasImporting {
             operationCoordinator.end(.importing)
-            uiState = currentTranscript != nil ? .done : .idle
-            progressDisplay = currentTranscript != nil ? .done() : .idle()
+            uiState = hasTranscript ? .done : .idle
+            progressDisplay = hasTranscript ? .done() : .idle()
         }
     }
 
@@ -1049,7 +1077,7 @@ final class MainWindowViewModel: ObservableObject {
         if wasDownloading {
             operationCoordinator.end(.modelDownload)
         }
-        let hasResult = currentTranscript != nil
+        let hasResult = hasTranscript
         uiState = hasResult ? .done : .idle
         progressDisplay = hasResult ? .done() : .idle()
         lastAnnouncedPhase = nil

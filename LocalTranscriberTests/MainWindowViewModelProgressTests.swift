@@ -778,6 +778,112 @@ final class MainWindowViewModelProgressTests: XCTestCase {
         XCTAssertEqual(viewModel.currentTranscript?.fullText, expected)
     }
 
+    func testSegmentEditingDisplayPropertiesAvoidSegmentsCOWAndReflectDraftState() {
+        viewModel = makeIsolatedViewModel()
+        XCTAssertFalse(viewModel.hasTranscript)
+        XCTAssertNil(viewModel.displaySegments)
+        XCTAssertNil(viewModel.activeSegmentDraftID)
+        XCTAssertNil(viewModel.activeSegmentDraftText)
+        XCTAssertTrue(viewModel.isTranscriptTextEmpty)
+        XCTAssertFalse(viewModel.canExport)
+        XCTAssertFalse(viewModel.canCopyTranscript)
+
+        let segments = [
+            TranscriptSegment(startTime: 0, endTime: 1, text: "一行目"),
+            TranscriptSegment(startTime: 1, endTime: 2, text: "二行目")
+        ]
+        viewModel.restoreTranscript(
+            Transcript(sourceFileName: "test.wav", fullText: "一行目\n二行目", segments: segments)
+        )
+
+        let initialPointer = viewModel.displaySegments.flatMap { $0.withUnsafeBufferPointer { $0.baseAddress } }
+        XCTAssertNotNil(initialPointer)
+        XCTAssertTrue(viewModel.hasTranscript)
+        XCTAssertNil(viewModel.activeSegmentDraftID)
+        XCTAssertNil(viewModel.activeSegmentDraftText)
+        XCTAssertFalse(viewModel.isTranscriptTextEmpty)
+
+        viewModel.updateSegmentText(id: segments[1].id, text: "編集1")
+        let pointerAfterFirstEdit = viewModel.displaySegments.flatMap { $0.withUnsafeBufferPointer { $0.baseAddress } }
+        XCTAssertEqual(pointerAfterFirstEdit, initialPointer)
+        XCTAssertEqual(viewModel.activeSegmentDraftID, segments[1].id)
+        XCTAssertEqual(viewModel.activeSegmentDraftText, "編集1")
+        XCTAssertTrue(viewModel.hasTranscript)
+        XCTAssertTrue(viewModel.canExport)
+        XCTAssertTrue(viewModel.canCopyTranscript)
+        XCTAssertFalse(viewModel.isTranscriptTextEmpty)
+
+        viewModel.updateSegmentText(id: segments[1].id, text: "編集2")
+        let pointerAfterSecondEdit = viewModel.displaySegments.flatMap { $0.withUnsafeBufferPointer { $0.baseAddress } }
+        XCTAssertEqual(pointerAfterSecondEdit, initialPointer)
+        XCTAssertEqual(viewModel.activeSegmentDraftText, "編集2")
+
+        // 別セグメントへ移動すると直前のドラフトが displaySegments へ確定される。
+        viewModel.updateSegmentText(id: segments[0].id, text: "")
+        XCTAssertEqual(viewModel.displaySegments?[1].text, "編集2")
+        XCTAssertEqual(viewModel.activeSegmentDraftID, segments[0].id)
+        XCTAssertEqual(viewModel.activeSegmentDraftText, "")
+        XCTAssertFalse(viewModel.isTranscriptTextEmpty)
+        XCTAssertTrue(viewModel.canExport)
+
+        // 単一セグメントで空白のみ・空文字にした場合の判定を検証する。
+        let single = TranscriptSegment(startTime: 0, endTime: 1, text: "単独")
+        viewModel.restoreTranscript(
+            Transcript(sourceFileName: "single.wav", fullText: "単独", segments: [single])
+        )
+        viewModel.updateSegmentText(id: single.id, text: "   ")
+        XCTAssertFalse(viewModel.isTranscriptTextEmpty)
+        XCTAssertFalse(viewModel.canExport)
+        XCTAssertFalse(viewModel.canCopyTranscript)
+
+        viewModel.updateSegmentText(id: single.id, text: "")
+        XCTAssertTrue(viewModel.isTranscriptTextEmpty)
+        XCTAssertFalse(viewModel.canExport)
+        XCTAssertFalse(viewModel.canCopyTranscript)
+
+        viewModel.updateTranscriptText("全文更新")
+        XCTAssertNil(viewModel.activeSegmentDraftID)
+        XCTAssertNil(viewModel.activeSegmentDraftText)
+        XCTAssertFalse(viewModel.isTranscriptTextEmpty)
+        XCTAssertTrue(viewModel.canExport)
+    }
+
+    // body 再評価相当の読み取りを含めた連続セグメント編集コストを記録する。
+    func testMeasureSegmentEditingBodyReadsInLongTranscript() {
+        viewModel = makeIsolatedViewModel()
+        let segments = (0..<3_000).map { index in
+            TranscriptSegment(startTime: Double(index), endTime: Double(index + 1), text: "行\(index) 日本語と emoji 👩🏽‍💻")
+        }
+        let transcript = Transcript(
+            sourceFileName: "long.wav",
+            fullText: segments.map(\.text).joined(separator: "\n"),
+            segments: segments
+        )
+        let id = segments[segments.count - 1].id
+
+        measure {
+            viewModel.restoreTranscript(transcript)
+            let initialPointer = viewModel.displaySegments.flatMap { $0.withUnsafeBufferPointer { $0.baseAddress } }
+            for index in 0..<100 {
+                viewModel.updateSegmentText(id: id, text: "入力\(index)")
+                XCTAssertTrue(viewModel.hasTranscript)
+                XCTAssertTrue(viewModel.canExport)
+                XCTAssertTrue(viewModel.canCopyTranscript)
+                XCTAssertFalse(viewModel.isTranscriptTextEmpty)
+                XCTAssertEqual(viewModel.activeSegmentDraftID, id)
+                XCTAssertEqual(viewModel.activeSegmentDraftText, "入力\(index)")
+                XCTAssertEqual(
+                    viewModel.displaySegments.flatMap { $0.withUnsafeBufferPointer { $0.baseAddress } },
+                    initialPointer
+                )
+            }
+        }
+        let expected = segments.dropLast().map(\.text).joined(separator: "\n") + "\n入力99"
+        XCTAssertEqual(viewModel.transcriptText, expected)
+        XCTAssertEqual(viewModel.currentTranscript?.fullText, expected)
+        XCTAssertEqual(viewModel.currentTranscript?.segments.last?.text, "入力99")
+    }
+
     func testCancelActiveOperationCancelsModelDownloadAndAllowsRestart() async throws {
         let modelsRoot = isolatedRoot.appendingPathComponent("DownloadCancelModels", isDirectory: true)
         try FileManager.default.createDirectory(at: modelsRoot, withIntermediateDirectories: true)
