@@ -147,6 +147,49 @@ final class TranscriptionProgressDisplayTests: XCTestCase {
         }
     }
 
+    func testModelPreparationDetailOmitsSeparatorForMissingOrEmptyModelName() {
+        let loadingGuidance = L("初回のモデル読み込みは時間がかかることがあります", comment: "Loading model indeterminate progress guidance")
+        let convertingGuidance = L("音声を読み込んでいます（モデルの前処理）", comment: "Converting audio progress guidance")
+        let cases: [(TranscriptionProgressPhase, String)] = [
+            (.loadingModel, loadingGuidance),
+            (.convertingAudio, convertingGuidance),
+        ]
+        for (phase, guidance) in cases {
+            for modelName in [nil, ""] as [String?] {
+                // Given: モデル名がない、または空文字の更新
+                let update = TranscriptionProgressUpdate.make(
+                    phase: phase,
+                    fraction: 0,
+                    modelDisplayName: modelName
+                )
+
+                // When
+                let display = TranscriptionProgressDisplay.from(update: update)
+
+                // Then: 先頭に区切りを付けずガイダンスのみを表示する
+                let context = "phase: \(phase), model: \(String(describing: modelName))"
+                XCTAssertEqual(display.detailLabel, guidance, context)
+                XCTAssertFalse(display.detailLabel?.hasPrefix(" · ") == true, context)
+                XCTAssertEqual(display.accessibilityLabel, display.primaryLabel, context)
+            }
+        }
+    }
+
+    func testModelPreparationDetailPrefixesNonEmptyModelName() {
+        let loadingGuidance = L("初回のモデル読み込みは時間がかかることがあります", comment: "Loading model indeterminate progress guidance")
+        let convertingGuidance = L("音声を読み込んでいます（モデルの前処理）", comment: "Converting audio progress guidance")
+
+        let loading = TranscriptionProgressDisplay.from(
+            update: .make(phase: .loadingModel, fraction: 0, modelDisplayName: "Base")
+        )
+        let converting = TranscriptionProgressDisplay.from(
+            update: .make(phase: .convertingAudio, fraction: 0, modelDisplayName: "Base")
+        )
+
+        XCTAssertEqual(loading.detailLabel, "Base · \(loadingGuidance)")
+        XCTAssertEqual(converting.detailLabel, "Base · \(convertingGuidance)")
+    }
+
     func testTranscribingUsesDeterminateStyle() {
         // Given: 文字起こし 32%
         let update = TranscriptionProgressUpdate.make(
