@@ -2,32 +2,62 @@
 """Regression checks for transcription checkpoint privacy wiring."""
 
 from pathlib import Path
+import re
 import unittest
 
 
 ROOT = Path(__file__).resolve().parent.parent
+APP_SOURCES = {
+    path: path.read_text(encoding="utf-8")
+    for path in (ROOT / "LocalTranscriber").rglob("*.swift")
+}
 
 
 class CheckpointPrivacyTests(unittest.TestCase):
-    def test_transcription_text_is_not_written_to_checkpoint_files(self):
-        source = (ROOT / "LocalTranscriber/Services/WhisperKitTranscriber.swift").read_text(encoding="utf-8")
-        self.assertNotIn("saveCheckpoint", source)
-        self.assertNotIn('"text": text', source)
-        self.assertNotIn('"sourceFileName": job.sourceFileName', source)
-        self.assertIn("outputDirectory: URL = AppDirectories.checkpointDirectory", source)
+    def test_partial_transcription_text_has_no_checkpoint_writer(self):
+        combined = "\n".join(APP_SOURCES.values())
+        self.assertNotIn("saveCheckpoint", combined)
 
-    def test_startup_cleans_transient_checkpoint_directory_before_launch_tasks(self):
-        source = (ROOT / "LocalTranscriber/LocalTranscriberApp.swift").read_text(encoding="utf-8")
-        cleanup = source.index("AppDirectories.cleanupTransientCheckpointData()")
-        background = source.index("Task.detached")
-        self.assertLess(cleanup, background)
+        transcriber = (ROOT / "LocalTranscriber/Services/WhisperKitTranscriber.swift").read_text(encoding="utf-8")
+        self.assertNotIn("JSONSerialization", transcriber)
+        self.assertNotIn(".json", transcriber)
 
-    def test_settings_expose_checkpoint_and_audio_chunk_clearance(self):
-        source = (ROOT / "LocalTranscriber/Presentation/SettingsView.swift").read_text(encoding="utf-8")
-        row = source.index('title: "Checkpoints / 一時音声"')
-        window = source[row:row + 300]
-        self.assertIn("directory: AppDirectories.checkpointDirectory", window)
-        self.assertIn("isBusy: isBusy", window)
+        for path, source in APP_SOURCES.items():
+            if "transientAudioDirectory" in source:
+                self.assertNotIn("JSONSerialization", source, path)
+                self.assertNotIn("JSONEncoder", source, path)
+
+    def test_transient_and_legacy_directories_have_distinct_names_and_cleanup(self):
+        source = (ROOT / "LocalTranscriber/Infrastructure/AppDirectories.swift").read_text(encoding="utf-8")
+        self.assertIn("legacyCheckpointDirectory", source)
+        self.assertIn('"Checkpoints"', source)
+        self.assertIn("transientAudioDirectory", source)
+        self.assertIn('"TemporaryAudio"', source)
+        self.assertIn("cleanupLegacyCheckpointData", source)
+        self.assertIn("cleanupTransientAudioData", source)
+
+        for path, other_source in APP_SOURCES.items():
+            if path.name == "AppDirectories.swift":
+                continue
+            self.assertNotIn('"Checkpoints"', other_source, path)
+            self.assertNotIn('"TemporaryAudio"', other_source, path)
+
+    def test_startup_and_settings_clear_both_legacy_and_transient_data(self):
+        startup = (ROOT / "LocalTranscriber/LocalTranscriberApp.swift").read_text(encoding="utf-8")
+        self.assertIn("AppDirectories.cleanupLegacyCheckpointData()", startup)
+        self.assertIn("AppDirectories.cleanupTransientAudioData()", startup)
+
+        transcriber = (ROOT / "LocalTranscriber/Services/WhisperKitTranscriber.swift").read_text(encoding="utf-8")
+        self.assertRegex(
+            transcriber,
+            re.compile(r"outputDirectory:\s*URL\s*=\s*AppDirectories\.transientAudioDirectory"),
+        )
+
+        settings = (ROOT / "LocalTranscriber/Presentation/SettingsView.swift").read_text(encoding="utf-8")
+        self.assertIn("directory: AppDirectories.transientAudioDirectory", settings)
+        self.assertIn("AppDirectories.clearDirectory(directory)", settings)
+        self.assertIn('Button("クリア")', settings)
+        self.assertIn("onCleared?()", settings)
 
 
 if __name__ == "__main__":

@@ -48,6 +48,16 @@ enum AppDirectories {
     /// 失敗したエントリがある場合、または一覧取得に失敗した場合は false を返す。
     @discardableResult
     static func clearDirectory(_ directory: URL) -> Bool {
+        // ルート自体が symlink の場合はリンク先を列挙・削除せず、symlink だけを除去して実ディレクトリへ置き換える。
+        if isSymbolicLink(directory) {
+            do {
+                try FileManager.default.removeItem(at: directory)
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                return true
+            } catch {
+                return false
+            }
+        }
         guard let entries = try? FileManager.default.contentsOfDirectory(
             at: directory,
             includingPropertiesForKeys: nil,
@@ -67,22 +77,62 @@ enum AppDirectories {
         applicationSupport.appendingPathComponent("TempTranscripts", isDirectory: true)
     }
 
-    /// 以前の途中本文チェックポイントと同じ既存ディレクトリを、一時音声チャンク専用に再利用する。
-    /// 文字起こし本文は保存せず、起動時と設定画面のクリア操作で残存物を削除する。
-    static var checkpointDirectory: URL {
+    /// 旧版が途中本文チェックポイントを保存していたディレクトリ。
+    /// 現行版では書き込まず、起動時の移行 cleanup の対象としてだけ参照する。
+    static var legacyCheckpointDirectory: URL {
         applicationSupport.appendingPathComponent("Checkpoints", isDirectory: true)
     }
 
-    /// 旧版の途中本文チェックポイントと、クラッシュ時に残った音声チャンクを削除する。
-    /// 文字起こし中に呼ばないこと。アプリ起動時に使用し、Settings からも同じディレクトリを空にできる。
+    /// 長時間音声の分割処理が使う一時ディレクトリ。文字起こし本文は保存しない。
+    static var transientAudioDirectory: URL {
+        applicationSupport.appendingPathComponent("TemporaryAudio", isDirectory: true)
+    }
+
+    /// 旧版の途中本文チェックポイントを削除し、現行版では使用しないディレクトリ自体も除去する。
     @discardableResult
-    static func cleanupTransientCheckpointData(directory: URL = checkpointDirectory) -> Bool {
+    static func cleanupLegacyCheckpointData(directory: URL = legacyCheckpointDirectory) -> Bool {
+        if isSymbolicLink(directory) {
+            do {
+                try FileManager.default.removeItem(at: directory)
+                return true
+            } catch {
+                return false
+            }
+        }
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: directory.path, isDirectory: &isDirectory) else {
+            return true
+        }
+        guard isDirectory.boolValue, clearDirectory(directory) else { return false }
+        do {
+            try FileManager.default.removeItem(at: directory)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// クラッシュ時に残った音声チャンクを削除する。文字起こし中に呼ばないこと。
+    /// アプリ起動時に使用し、Settings からも同じディレクトリを空にできる。
+    @discardableResult
+    static func cleanupTransientAudioData(directory: URL = transientAudioDirectory) -> Bool {
+        if isSymbolicLink(directory) {
+            do {
+                try FileManager.default.removeItem(at: directory)
+            } catch {
+                return false
+            }
+        }
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         } catch {
             return false
         }
         return clearDirectory(directory)
+    }
+
+    private static func isSymbolicLink(_ url: URL) -> Bool {
+        (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true
     }
 
     static func ensureDirectoriesExist() {
@@ -94,7 +144,7 @@ enum AppDirectories {
             dropStagingDirectory,
             historyDirectory,
             tempTranscriptsDirectory,
-            checkpointDirectory,
+            transientAudioDirectory,
         ]
         for directory in directories {
             try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

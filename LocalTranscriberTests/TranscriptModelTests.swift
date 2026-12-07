@@ -186,23 +186,92 @@ final class TranscriptModelTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: root) }
     }
 
-    func testCleanupTransientCheckpointDataRemovesLegacyTextAndAudioChunks() throws {
+    func testCleanupTransientAudioDataRemovesAudioChunksAndPreservesDirectory() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
 
-        XCTAssertTrue(AppDirectories.cleanupTransientCheckpointData(directory: root))
+        XCTAssertTrue(AppDirectories.cleanupTransientAudioData(directory: root))
         XCTAssertTrue(FileManager.default.fileExists(atPath: root.path))
 
         let nested = root.appendingPathComponent("nested", isDirectory: true)
         try FileManager.default.createDirectory(at: nested, withIntermediateDirectories: true)
-        try Data("checkpoint text".utf8).write(to: root.appendingPathComponent("\(UUID().uuidString).json"))
         try Data("audio".utf8).write(to: root.appendingPathComponent("chunk-test-0.m4a"))
         try Data("nested audio".utf8).write(to: nested.appendingPathComponent("chunk-test-1.m4a"))
 
-        XCTAssertTrue(AppDirectories.cleanupTransientCheckpointData(directory: root))
+        XCTAssertTrue(AppDirectories.cleanupTransientAudioData(directory: root))
         XCTAssertTrue(FileManager.default.fileExists(atPath: root.path))
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path), [])
+    }
+
+    func testCleanupLegacyCheckpointDataRemovesContentsAndDirectory() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        try Data("checkpoint text".utf8).write(to: root.appendingPathComponent("\(UUID().uuidString).json"))
+        try Data("audio".utf8).write(to: root.appendingPathComponent("chunk-test-0.m4a"))
+
+        XCTAssertTrue(AppDirectories.cleanupLegacyCheckpointData(directory: root))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.path))
+        XCTAssertTrue(AppDirectories.cleanupLegacyCheckpointData(directory: root))
+    }
+
+    func testCleanupTransientAudioDataReturnsFalseWhenDirectoryPathIsFile() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString)
+        try Data("not a directory".utf8).write(to: root)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        XCTAssertFalse(AppDirectories.cleanupTransientAudioData(directory: root))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: root.path))
+    }
+
+    func testTransientAndLegacyCleanupDoNotTraverseRootSymlinks() throws {
+        let fileManager = FileManager.default
+        let root = fileManager.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let target = root.appendingPathComponent("target", isDirectory: true)
+        let transientLink = root.appendingPathComponent("transient", isDirectory: true)
+        let legacyLink = root.appendingPathComponent("legacy", isDirectory: true)
+        try fileManager.createDirectory(at: target, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: root) }
+
+        let targetFile = target.appendingPathComponent("keep.bin")
+        try Data("keep".utf8).write(to: targetFile)
+        try fileManager.createSymbolicLink(at: transientLink, withDestinationURL: target)
+        try fileManager.createSymbolicLink(at: legacyLink, withDestinationURL: target)
+
+        XCTAssertTrue(AppDirectories.cleanupTransientAudioData(directory: transientLink))
+        XCTAssertTrue(AppDirectories.cleanupLegacyCheckpointData(directory: legacyLink))
+
+        XCTAssertTrue(fileManager.fileExists(atPath: targetFile.path))
+        XCTAssertTrue(fileManager.fileExists(atPath: transientLink.path))
+        XCTAssertFalse(fileManager.fileExists(atPath: legacyLink.path))
+        XCTAssertEqual(try fileManager.contentsOfDirectory(atPath: transientLink.path), [])
+        XCTAssertEqual(
+            try transientLink.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink,
+            false
+        )
+    }
+
+    func testCleanupTransientAudioDataPropagatesEntryRemovalFailure() throws {
+        let fileManager = FileManager.default
+        let root = fileManager.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let lockedFile = root.appendingPathComponent("locked.m4a")
+        try fileManager.createDirectory(at: root, withIntermediateDirectories: true)
+        defer {
+            try? fileManager.setAttributes([.immutable: false], ofItemAtPath: lockedFile.path)
+            try? fileManager.removeItem(at: root)
+        }
+
+        try Data("locked".utf8).write(to: lockedFile)
+        try fileManager.setAttributes([.immutable: true], ofItemAtPath: lockedFile.path)
+
+        XCTAssertFalse(AppDirectories.cleanupTransientAudioData(directory: root))
+        XCTAssertTrue(fileManager.fileExists(atPath: lockedFile.path))
     }
 
     func testAppDirectoriesClearDirectoryReturnsFalseWhenRemovingEntryFails() throws {

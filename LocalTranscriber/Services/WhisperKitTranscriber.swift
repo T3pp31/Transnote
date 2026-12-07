@@ -330,7 +330,7 @@ actor WhisperKitTranscriber: Transcriber {
     nonisolated func splitAudioIntoChunks(
         url: URL,
         chunkDuration: TimeInterval,
-        outputDirectory: URL = AppDirectories.checkpointDirectory,
+        outputDirectory: URL = AppDirectories.transientAudioDirectory,
         makeExportSession: (AVAsset) -> AVAssetExportSession? = {
             AVAssetExportSession(asset: $0, presetName: AVAssetExportPresetPassthrough)
         }

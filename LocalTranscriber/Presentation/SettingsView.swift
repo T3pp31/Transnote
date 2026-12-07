@@ -243,8 +243,8 @@ struct SettingsView: View {
                     onCleared: onModelsCleared
                 )
                 StorageRow(
-                    title: "Checkpoints / 一時音声",
-                    directory: AppDirectories.checkpointDirectory,
+                    title: "一時音声",
+                    directory: AppDirectories.transientAudioDirectory,
                     icon: "waveform",
                     isBusy: isBusy,
                     onCleared: nil
