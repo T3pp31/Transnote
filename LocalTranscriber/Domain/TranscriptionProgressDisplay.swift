@@ -164,7 +164,7 @@ struct TranscriptionProgressDisplay: Equatable {
                 "初回のモデル読み込みは時間がかかることがあります",
                 comment: "Loading model indeterminate progress guidance"
             )
-            if let modelName = update.modelDisplayName {
+            if let modelName = update.modelDisplayName, !modelName.isEmpty {
                 return "\(modelName) · \(guidance)"
             }
             return guidance
@@ -180,7 +180,7 @@ struct TranscriptionProgressDisplay: Equatable {
         case .convertingAudio:
             // 実際の処理は WhisperKit が音声ファイルを読み込み、モデルの前処理（MelSpectrogram 等）を
             // 行う段階。画面上ではその内容が分かる文言にする。
-            if let modelName = update.modelDisplayName {
+            if let modelName = update.modelDisplayName, !modelName.isEmpty {
                 return "\(modelName) · " + NSLocalizedString(
                     "音声を読み込んでいます（モデルの前処理）",
                     comment: "Converting audio progress guidance"
