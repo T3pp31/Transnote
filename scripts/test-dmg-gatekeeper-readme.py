@@ -65,14 +65,14 @@ class GatekeeperReadmeTests(unittest.TestCase):
 
     def test_readme_uses_distribution_placeholders_instead_of_hardcoded_names(self):
         readme = (ROOT / "Config/dmg-gatekeeper-readme.txt").read_text(encoding="utf-8")
-        for placeholder in ("@APP_NAME@", "@DMG_NAME@", "@INSTALL_SCRIPT_NAME@", "@LEGACY_APP_NAMES@"):
+        for placeholder in ("@APP_NAME@", "@DMG_NAME@", "@INSTALL_SCRIPT_NAME@", "@LEGACY_APP_NAMES@", "@TRUST_SCOPE_NOTE@"):
             self.assertIn(placeholder, readme)
         for hardcoded in ("Transnote", "インストール.command", "LocalTranscriber.app"):
             self.assertNotIn(hardcoded, readme, f"案内文に {hardcoded} が直接書かれています")
 
     def test_create_dmg_replaces_readme_placeholders_from_distribution_config(self):
         script = (ROOT / "scripts/create-dmg.sh").read_text(encoding="utf-8")
-        for placeholder in ("@APP_NAME@", "@DMG_NAME@", "@INSTALL_SCRIPT_NAME@", "@LEGACY_APP_NAMES@"):
+        for placeholder in ("@APP_NAME@", "@DMG_NAME@", "@INSTALL_SCRIPT_NAME@", "@LEGACY_APP_NAMES@", "@TRUST_SCOPE_NOTE@"):
             self.assertIn(placeholder, script)
         self.assertIn("replace_readme_placeholders", script)
         self.assertIn("Print :LegacyAppNames:", script)
@@ -80,6 +80,7 @@ class GatekeeperReadmeTests(unittest.TestCase):
     def test_readme_keeps_build_specific_notice_in_one_placeholder(self):
         readme = (ROOT / "Config/dmg-gatekeeper-readme.txt").read_text(encoding="utf-8")
         self.assertEqual(readme.count("@SECURITY_NOTICE@"), 1)
+        self.assertEqual(readme.count("@TRUST_SCOPE_NOTE@"), 1)
         for stale_claim in ("未署名", "署名がないため", "署名）をおこなわず", "署名済み"):
             self.assertNotIn(stale_claim, readme)
 
@@ -91,6 +92,7 @@ class GatekeeperReadmeTests(unittest.TestCase):
         # GitHub 式は env: で渡す。run スクリプトへ直接補間しないことを確認する。
         self.assertNotIn("${{", script, "run スクリプトへ式を直接埋め込まないこと")
         self.assertIn("source ./scripts/release-security-notice.sh", script)
+        self.assertIn("$trust_scope_note", script)
         step_header = step.split("        run: |\n", 1)[0]
         step_env = set(
             re.findall(r"(?m)^          ([A-Z0-9_]+): \$\{\{ [^}]+ \}\}$", step_header)
@@ -137,6 +139,7 @@ class GatekeeperReadmeTests(unittest.TestCase):
                 body = (work / "release_body.md").read_text()
                 self.assertIn(notice, body.splitlines()[0])
                 self.assertIn(signature, body.splitlines()[-1])
+                self.assertIn("そのアプリの配布元が信頼できるか必ず確認してください", body)
                 self.assertIn("Transnote.dmg.sha256", body)
                 self.assertIn("shasum -a 256 -c Transnote-1.2.3.dmg.sha256", body)
                 if flags.get("SIGNED") == "1" or flags.get("NOTARIZED") == "1":

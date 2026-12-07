@@ -321,7 +321,7 @@ jobs:
           cat > release_body.md <<EOF
           $security_notice
 
-          ※ この案内は **${APP_NAME} について**のものです。他のアプリで同様の警告が出たときは、そのアプリの配布元が信頼できるか必ず確認してください。
+          $trust_scope_note
 
           DMG と **${APP_NAME}.dmg.sha256** の両方をダウンロードし、同じフォルダに保存してから **${INSTALL_SCRIPT_NAME}** を実行してください（旧バージョンは自動的に置き換えられます）。
 

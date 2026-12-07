@@ -2,6 +2,10 @@
 # Source from release.yml and create-dmg.sh so both describe the same build state.
 # SIGNED and NOTARIZED are set by the release workflow after successful signing.
 # security_notice and signature_note are outputs read by the sourcing callers.
+# trust_scope_note is shared by the release notes and the DMG readme.
+# shellcheck disable=SC2034
+trust_scope_note="※ この案内は **${APP_NAME} について**のものです。他のアプリで同様の警告が出たときは、そのアプリの配布元が信頼できるか必ず確認してください。"
+
 # shellcheck disable=SC2034
 if [[ "${NOTARIZED:-0}" == "1" ]]; then
   security_notice="Developer ID で署名・公証済みのビルドです。"
