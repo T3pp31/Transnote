@@ -379,3 +379,9 @@ test('renderReleaseList produces identical DOM regardless of fetch resolution or
     assert.strictEqual(collectNodes(secondItem, function (n) { return n.className === 'release-sha'; }).length, 0);
   }
 });
+
+test('install instructions do not clear extended attributes', function () {
+  const html = fs.readFileSync(require('path').join(__dirname, 'index.html'), 'utf8');
+  assert.ok(!html.includes('xattr -cr'));
+  assert.ok(!html.includes('xattr -dr'));
+});

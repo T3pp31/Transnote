@@ -40,6 +40,11 @@ bash "/Volumes/@APP_NAME@/@INSTALL_SCRIPT_NAME@"
 
   例: bash "/Volumes/@APP_NAME@ 1/@INSTALL_SCRIPT_NAME@"
 
+Gatekeeper の評価を通過しないためインストーラが停止した場合は、配布元と
+SHA256 / attestation を確認し、リスクを許容できる場合だけ次の形式で再実行してください。
+
+  例: TRANSNOTE_ALLOW_UNNOTARIZED=1 bash "/Volumes/@APP_NAME@/@INSTALL_SCRIPT_NAME@"
+
 3. インストールが完了すると @APP_NAME@ が起動します。
 4. Finder で DMG を取り出してください（マウントしたままだとアプリが複数見えます）。
 

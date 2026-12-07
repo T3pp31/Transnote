@@ -99,7 +99,7 @@ cat > "$MOCK_BIN/open" <<'MOCK'
 printf 'open\n' >> "$MOCK_EVENT_LOG"
 MOCK
 
-for tool in osascript sleep xattr; do
+for tool in osascript sleep xattr codesign spctl; do
   printf '#!/usr/bin/env bash\nexit 0\n' > "$MOCK_BIN/$tool"
 done
 chmod +x "$MOCK_BIN"/*

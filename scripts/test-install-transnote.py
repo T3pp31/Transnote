@@ -136,7 +136,9 @@ class InstallerTests(unittest.TestCase):
         env = dict(os.environ, BASH_ENV=str(self.bash_env), MOCK_SCRIPT=str(self.mock),
                    TMPDIR=str(self.tmp), TRANSNOTE_INSTALL_DIR=str(self.applications),
                    MOCK_RUN=str(run), MOCK_DMG=str(self.dmg), MOCK_VOLUME=str(self.volume),
-                   MOCK_TARGET=str(self.target), **options)
+                   MOCK_TARGET=str(self.target))
+        env.update({"MOCK_SPCTL_PASS": "1", "TRANSNOTE_ALLOW_UNNOTARIZED": "0"})
+        env.update(options)
         proc = subprocess.Popen(["bash", str(self.installer)], env=env,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.processes.append((proc, run))
@@ -320,12 +322,27 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual((self.target / "marker").read_text(), "old")
         self.assert_clean()
 
-    def test_unsigned_app_removes_quarantine_after_checksum_verification(self):
+    def test_unsigned_app_is_rejected_without_explicit_override(self):
         proc, run = self.start("unsigned", MOCK_SPCTL_PASS="0")
+        self.assertNotEqual(self.result(proc)[0], 0)
+        events = (run / "events").read_text()
+        self.assertIn("spctl --assess --type execute ", events)
+        self.assertIn("Gatekeeper の評価を通過しません", events)
+        self.assertNotIn("xattr ", events)
+        self.assertNotIn("open ", events)
+        self.assertNotIn("インストールしました", events)
+        self.assertEqual((self.target / "marker").read_text(), "old")
+        self.assert_clean()
+
+    def test_unsigned_app_removes_only_target_quarantine_with_explicit_override(self):
+        proc, run = self.start(
+            "unsigned-override", MOCK_SPCTL_PASS="0", TRANSNOTE_ALLOW_UNNOTARIZED="1"
+        )
         self.assertEqual(self.result(proc)[0], 0)
         events = (run / "events").read_text()
         self.assertIn("spctl --assess --type execute ", events)
         self.assertIn("xattr -dr com.apple.quarantine ", events)
+        self.assertNotIn("xattr -cr", events)
         self.assertEqual((self.target / "marker").read_text(), "new")
         self.assert_clean()
 

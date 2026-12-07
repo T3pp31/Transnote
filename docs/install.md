@@ -96,6 +96,12 @@ DMG のボリューム名が `Transnote 1` などの場合は、Finder 左サイ
 bash "/Volumes/Transnote 1/インストール.command"
 ```
 
+署名・公証済みでないビルドでは、インストーラが Gatekeeper 評価の失敗を検出して停止します。配布元・SHA256・必要に応じて attestation を確認し、リスクを許容できる場合だけ、次のように明示的な環境変数を付けて再実行してください。
+
+```bash
+TRANSNOTE_ALLOW_UNNOTARIZED=1 bash "/Volumes/Transnote/インストール.command"
+```
+
 #### 方法 B: 右クリック → 開く（macOS 14まで）
 
 `インストール.command` を右クリック → **開く** → 確認ダイアログで **開く**。

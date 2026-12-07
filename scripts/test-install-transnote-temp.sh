@@ -29,6 +29,8 @@ osascript() { printf '%s\n' "$*" >> "$TEST_WORK/alerts"; }
 sleep() { :; }
 open() { printf '%s\n' "$*" >> "$TEST_WORK/opened"; }
 xattr() { :; }
+codesign() { return 0; }
+spctl() { return 0; }
 mktemp() {
   printf '%s\n' "$*" >> "$TEST_WORK/mktemp-calls"
   if [[ "$*" == *"${MOCK_MKTEMP_FAIL:-no-failure}"* ]]; then

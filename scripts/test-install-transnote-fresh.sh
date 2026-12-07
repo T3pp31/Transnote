@@ -79,7 +79,7 @@ fi
 exec "$REAL_RM" "$@"
 MOCK
 
-for tool in osascript sleep xattr open; do
+for tool in osascript sleep xattr open codesign spctl; do
   cat > "$MOCK_BIN/$tool" <<'MOCK'
 #!/usr/bin/env bash
 printf '%s\n' "${0##*/}" "$*" >> "$EVENT_LOG"
