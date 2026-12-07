@@ -48,6 +48,7 @@ enum AppDirectories {
     /// 失敗したエントリがある場合、または一覧取得に失敗した場合は false を返す。
     @discardableResult
     static func clearDirectory(_ directory: URL) -> Bool {
+        let directory = normalizedFileURL(directory)
         // ルート自体が symlink の場合はリンク先を列挙・削除せず、symlink だけを除去して実ディレクトリへ置き換える。
         if isSymbolicLink(directory) {
             do {
@@ -91,6 +92,7 @@ enum AppDirectories {
     /// 旧版の途中本文チェックポイントを削除し、現行版では使用しないディレクトリ自体も除去する。
     @discardableResult
     static func cleanupLegacyCheckpointData(directory: URL = legacyCheckpointDirectory) -> Bool {
+        let directory = normalizedFileURL(directory)
         if isSymbolicLink(directory) {
             do {
                 try FileManager.default.removeItem(at: directory)
@@ -116,6 +118,7 @@ enum AppDirectories {
     /// アプリ起動時に使用し、Settings からも同じディレクトリを空にできる。
     @discardableResult
     static func cleanupTransientAudioData(directory: URL = transientAudioDirectory) -> Bool {
+        let directory = normalizedFileURL(directory)
         if isSymbolicLink(directory) {
             do {
                 try FileManager.default.removeItem(at: directory)
@@ -131,8 +134,16 @@ enum AppDirectories {
         return clearDirectory(directory)
     }
 
+    private static func normalizedFileURL(_ url: URL) -> URL {
+        var path = url.path
+        while path.count > 1, path.hasSuffix("/") {
+            path.removeLast()
+        }
+        return URL(fileURLWithPath: path, isDirectory: false)
+    }
+
     private static func isSymbolicLink(_ url: URL) -> Bool {
-        (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true
+        (try? FileManager.default.destinationOfSymbolicLink(atPath: url.path)) != nil
     }
 
     static func ensureDirectoriesExist() {

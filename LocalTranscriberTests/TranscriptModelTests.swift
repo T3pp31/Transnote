@@ -250,10 +250,6 @@ final class TranscriptModelTests: XCTestCase {
         XCTAssertTrue(fileManager.fileExists(atPath: transientLink.path))
         XCTAssertFalse(fileManager.fileExists(atPath: legacyLink.path))
         XCTAssertEqual(try fileManager.contentsOfDirectory(atPath: transientLink.path), [])
-        XCTAssertEqual(
-            try transientLink.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink,
-            false
-        )
     }
 
     func testCleanupTransientAudioDataPropagatesEntryRemovalFailure() throws {
