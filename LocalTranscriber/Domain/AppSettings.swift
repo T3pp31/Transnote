@@ -36,6 +36,14 @@ struct ModelOption: Identifiable, Sendable, Equatable {
     }
 }
 
+/// 端末性能に応じて推奨するモデル ID。
+/// Defaults.plist の Models との整合は `AppConfig.validationErrors` で検証する。
+enum RecommendedModelID: String, CaseIterable, Sendable {
+    case tiny
+    case base
+    case small
+}
+
 struct LanguageOption: Identifiable, Sendable, Equatable {
     let id: String
     let displayName: String
@@ -150,12 +158,12 @@ final class AppSettings: ObservableObject, AppSettingsProviding {
 
     nonisolated static func recommendedModelID(memoryGB: Double, processorCount: Int) -> String {
         if memoryGB >= 16 || processorCount >= 12 {
-            return "small"
+            return RecommendedModelID.small.rawValue
         }
         if memoryGB >= 8 {
-            return "base"
+            return RecommendedModelID.base.rawValue
         }
-        return "tiny"
+        return RecommendedModelID.tiny.rawValue
     }
 
     var recommendedModel: ModelOption? {
@@ -206,6 +214,10 @@ struct AppConfig {
             errors.append("defaultModelID is empty")
         } else if !models.contains(where: { $0.id == defaultModelID }) {
             errors.append("defaultModelID '\(defaultModelID)' is not present in Models")
+        }
+        for recommendedID in RecommendedModelID.allCases.map(\.rawValue)
+        where !models.contains(where: { $0.id == recommendedID }) {
+            errors.append("recommended model ID '\(recommendedID)' is not present in Models")
         }
         if defaultLanguageID.isEmpty {
             errors.append("defaultLanguageID is empty")
