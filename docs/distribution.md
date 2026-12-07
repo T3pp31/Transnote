@@ -1,19 +1,21 @@
 # 配布運用
 
-Transnote の Release ビルド、DMG 作成、GitHub Releases 公開は GitHub Actions で自動化しています。現在は **未署名ビルド** を配布しています。
+Transnote の Release ビルド、DMG 作成、GitHub Releases 公開は GitHub Actions で自動化しています。通常のリリースは **Developer ID 署名・公証を必須** とし、未署名リリースは明示的な opt-in がある場合のみ作成できます。
 
 ## 配布フロー概要
 
 ```text
 vX.Y.Z タグ push または workflow_dispatch
+  → 署名・公証用 Secrets の検証（明示的な未署名 opt-in 時を除く）
   → テスト
   → 実モデル取得・検出・ロードの必須テスト
   → Release archive
   → Transnote.app を取り出し
-  → （Secrets 設定時）Transnote.app の Developer ID 署名・検証・Notarization・Staple
+  → Transnote.app の Developer ID 署名・検証・Notarization・Staple（明示的な未署名 opt-in 時を除く）
   → SBOM 生成（Transnote-<version>.cdx.json）
   → DMG 作成（Transnote.app + インストール.command + Applications リンク）
-  → （Secrets 設定時）DMG の Developer ID 署名・検証・Notarization・Staple
+  → DMG の Developer ID 署名・検証・Notarization・Staple（明示的な未署名 opt-in 時を除く）
+  → 署名・公証状態の再検証（明示的な未署名 opt-in 時を除く）
   → SHA256 チェックサム生成
   → Build Provenance Attestation 生成（actions/attest-build-provenance）
   → GitHub Release へアップロード（DMG + .sha256 + SBOM、本文にハッシュ記載）
@@ -33,9 +35,7 @@ python3 scripts/read-xcode-version.py
 
 ## GitHub Secrets
 
-未署名配布では **GitHub Secrets は不要** です。Release workflow はそのまま実行できます。
-
-Developer ID 署名と Notarization を有効にする場合は、[Apple Developer Program](https://developer.apple.com/programs/) への加入後、以下の GitHub Secrets を設定してください。設定されている場合、Release workflow は `Transnote.app` および配布用 DMG（`Transnote-<version>.dmg` / `Transnote.dmg`）の署名・検証・公証・Staple を自動実行します。
+Developer ID 署名と Notarization には、[Apple Developer Program](https://developer.apple.com/programs/) への加入後、以下の GitHub Secrets が必要です。タグリリース、および明示的な未署名 opt-in のない `workflow_dispatch` では、これらの secrets が揃っていない場合はビルド前に失敗します。Release workflow は `Transnote.app` および配布用 DMG（`Transnote-<version>.dmg` / `Transnote.dmg`）の署名・検証・公証・Staple を自動実行します（明示的な未署名 opt-in 時を除く）。
 
 | Secret 名 | 用途 |
 | --- | --- |
@@ -46,7 +46,7 @@ Developer ID 署名と Notarization を有効にする場合は、[Apple Develop
 | `APPLE_ID_PASSWORD` | Apple ID の App 用パスワード |
 | `APPLE_TEAM_ID` | Apple Developer Team ID |
 
-Secrets 未設定時は未署名ビルドとして配布され、SHA256 チェックサムおよび GitHub Build Provenance Attestation で整合性・出所確認を提供します。
+開発・緊急時などで未署名ビルドを意図的に配布する場合のみ、`workflow_dispatch` の `allow_unsigned_release=true` を明示的に有効化してください。タグ push からはこの例外を有効化できません。未署名ビルドとして配布する場合でも、SHA256 チェックサムおよび GitHub Build Provenance Attestation で整合性・出所確認を提供しますが、Gatekeeper による信頼検証は受けられません。
 
 ## リリース手順
 
@@ -131,7 +131,7 @@ CI では `Package.resolved`（宣言依存のロックファイル）を Ubuntu
 
 | ファイル | 説明 |
 | --- | --- |
-| `Transnote-<version>.dmg` | 未署名アプリを格納した配布用 DMG |
+| `Transnote-<version>.dmg` | アプリを格納した配布用 DMG |
 | `Transnote.dmg` | 最新版向けエイリアス DMG（内容は versioned と同一） |
 | `Transnote-<version>.dmg.sha256` | versioned DMG の SHA256 チェックサム |
 | `Transnote.dmg.sha256` | latest DMG の SHA256 チェックサム |
@@ -144,7 +144,7 @@ CI では `Package.resolved`（宣言依存のロックファイル）を Ubuntu
 
 ## ユーザー向け注意
 
-未署名アプリは初回起動時に macOS の Gatekeeper 警告が出ることがあります。**インストール.command** も同様に、ダブルクリックでは「開いていません」とブロックされる場合があります。右クリック → 開く でも通らないことがあるため、DMG 内の `初めにお読みください.txt` または [docs/install.md](install.md) の **ターミナル実行手順**（`bash` での実行）を案内してください。
+明示的な未署名リリースを許可した場合、アプリは初回起動時に macOS の Gatekeeper 警告が出ることがあります。**インストール.command** も同様に、ダブルクリックでは「開いていません」とブロックされる場合があります。右クリック → 開く でも通らないことがあるため、DMG 内の `初めにお読みください.txt` または [docs/install.md](install.md) の **ターミナル実行手順**（`bash` での実行）を案内してください。
 
 インストールスクリプトは DMG の SHA256 検証を通過した後にアプリを配置します。配置後のアプリに破損または改ざんされたコード署名（`codesign --verify --deep --strict` が失敗しつつ署名情報が存在する状態）を検出した場合は、検疫属性を除去せずインストールを中止して旧バージョンへロールバックします。Gatekeeper（`spctl --assess --type execute`）を通過する署名・公証済みビルドの場合は検疫属性を触らず、未署名ビルドの場合のみ Applications 内アプリから `com.apple.quarantine` 属性のみを除去します。
 
