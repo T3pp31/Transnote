@@ -618,6 +618,7 @@ final class HistorySearchViewModelTests: XCTestCase {
 private actor ManualHistoryDebounce {
     private let started: [XCTestExpectation]
     private var waiters: [CheckedContinuation<Void, Never>] = []
+    private var requestCount = 0
 
     init(started: [XCTestExpectation]) {
         self.started = started
@@ -625,7 +626,8 @@ private actor ManualHistoryDebounce {
 
     func wait() async {
         await withCheckedContinuation { continuation in
-            let index = waiters.count
+            let index = requestCount
+            requestCount += 1
             waiters.append(continuation)
             if index < started.count {
                 started[index].fulfill()
