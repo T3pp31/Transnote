@@ -215,6 +215,27 @@ actor WhisperKitTranscriber: Transcriber {
             )
         }
 
+        do {
+            try await ModelIntegrityValidator.validateAsync(
+                whisperKitModelName: modelName,
+                downloadedFolder: modelPath
+            )
+        } catch {
+            if error is CancellationError || Task.isCancelled {
+                throw CancellationError()
+            }
+            AppLogger.error(
+                "Cached model integrity validation failed for \(modelName): \(error)",
+                logger: AppLogger.transcription
+            )
+            throw AppError.transcriptionFailed(
+                NSLocalizedString(
+                    "モデルファイルの整合性検証に失敗しました。設定からモデルを削除して再ダウンロードしてください。",
+                    comment: "Cached model failed integrity validation"
+                )
+            )
+        }
+
         progressHandler?(
             .make(phase: .loadingModel, fraction: 0, modelDisplayName: modelDisplayName)
         )

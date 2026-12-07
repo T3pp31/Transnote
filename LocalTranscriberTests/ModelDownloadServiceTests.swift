@@ -385,6 +385,7 @@ final class ModelDownloadServiceTests: XCTestCase {
                 }
                 return finalFolder
             },
+            verifyModelIntegrity: { _, _ in },
             retryDelayNanoseconds: { _ in 0 }
         )
 
@@ -394,6 +395,134 @@ final class ModelDownloadServiceTests: XCTestCase {
         XCTAssertTrue(stagingExistedOnRetry.value, "再試行中に再開用ステージングフォルダを削除してはならない")
         XCTAssertEqual(result.resolvingSymlinksInPath().path, finalFolder.resolvingSymlinksInPath().path)
         XCTAssertTrue(availability.isDownloaded(whisperKitModelName: "base"))
+    }
+
+    func testModelIntegrityValidatorAcceptsExactManifestContents() throws {
+        let folder = temporaryRoot.appendingPathComponent("openai_whisper-test", isDirectory: true)
+        let nested = folder.appendingPathComponent("TextDecoder.mlmodelc/weights", isDirectory: true)
+        try FileManager.default.createDirectory(at: nested, withIntermediateDirectories: true)
+        try Data("model".utf8).write(to: nested.appendingPathComponent("weight.bin"))
+
+        XCTAssertNoThrow(
+            try ModelIntegrityValidator.validate(
+                whisperKitModelName: "test",
+                downloadedFolder: folder,
+                expectedFiles: [
+                    "TextDecoder.mlmodelc/weights/weight.bin": "9372c470eeadd5ecd9c3c74c2b3cb633f8e2f2fad799250a0f70d652b6b825e4"
+                ]
+            )
+        )
+    }
+
+    func testModelIntegrityValidatorRejectsMismatchMissingAndUnexpectedFiles() throws {
+        let folder = temporaryRoot.appendingPathComponent("openai_whisper-test", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("model".utf8).write(to: folder.appendingPathComponent("config.json"))
+        let expectedFiles = [
+            "config.json": "9372c470eeadd5ecd9c3c74c2b3cb633f8e2f2fad799250a0f70d652b6b825e4",
+            "generation_config.json": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        ]
+
+        XCTAssertThrowsError(
+            try ModelIntegrityValidator.validate(
+                whisperKitModelName: "test",
+                downloadedFolder: folder,
+                expectedFiles: expectedFiles
+            )
+        ) { error in
+            XCTAssertEqual(error as? ModelIntegrityError, .missingFile("generation_config.json"))
+        }
+
+        try Data().write(to: folder.appendingPathComponent("generation_config.json"))
+        try Data("extra".utf8).write(to: folder.appendingPathComponent("unexpected.bin"))
+        XCTAssertThrowsError(
+            try ModelIntegrityValidator.validate(
+                whisperKitModelName: "test",
+                downloadedFolder: folder,
+                expectedFiles: expectedFiles
+            )
+        ) { error in
+            XCTAssertEqual(error as? ModelIntegrityError, .unexpectedFile("unexpected.bin"))
+        }
+
+        try FileManager.default.removeItem(at: folder.appendingPathComponent("unexpected.bin"))
+        try Data("tampered".utf8).write(to: folder.appendingPathComponent("config.json"))
+        XCTAssertThrowsError(
+            try ModelIntegrityValidator.validate(
+                whisperKitModelName: "test",
+                downloadedFolder: folder,
+                expectedFiles: expectedFiles
+            )
+        ) { error in
+            XCTAssertEqual(error as? ModelIntegrityError, .hashMismatch("config.json"))
+        }
+    }
+
+    func testModelIntegrityValidatorRejectsUnsupportedModelAndSymlink() throws {
+        let folder = temporaryRoot.appendingPathComponent("openai_whisper-test", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+
+        XCTAssertThrowsError(
+            try ModelIntegrityValidator.validate(
+                whisperKitModelName: "unknown",
+                downloadedFolder: folder,
+                expectedFiles: nil,
+                expectedFolderName: "openai_whisper-test"
+            )
+        ) { error in
+            XCTAssertEqual(error as? ModelIntegrityError, .unsupportedModel("unknown"))
+        }
+
+        let target = temporaryRoot.appendingPathComponent("outside-target.bin")
+        try FileManager.default.createSymbolicLink(at: folder.appendingPathComponent("config.json"), withDestinationURL: target)
+        XCTAssertThrowsError(
+            try ModelIntegrityValidator.validate(
+                whisperKitModelName: "test",
+                downloadedFolder: folder,
+                expectedFiles: [
+                    "config.json": "9372c470eeadd5ecd9c3c74c2b3cb633f8e2f2fad799250a0f70d652b6b825e4"
+                ]
+            )
+        ) { error in
+            XCTAssertEqual(error as? ModelIntegrityError, .symbolicLink("config.json"))
+        }
+    }
+
+    func testDownloadIfNeededRemovesDownloadWhenIntegrityValidationFails() async throws {
+        let finalFolder = temporaryRoot.appendingPathComponent("models/openai_whisper-base", isDirectory: true)
+        let service = ModelDownloadService(
+            modelsRoot: temporaryRoot,
+            modelAvailability: availability,
+            downloadModel: { _, _, _ in
+                try FileManager.default.createDirectory(at: finalFolder, withIntermediateDirectories: true)
+                for name in ["MelSpectrogram", "AudioEncoder", "TextDecoder"] {
+                    try Data("model".utf8).write(to: finalFolder.appendingPathComponent("\(name).mlmodelc"))
+                }
+                return finalFolder
+            },
+            verifyModelIntegrity: { _, _ in
+                throw ModelIntegrityError.hashMismatch("config.json")
+            },
+            retryDelayNanoseconds: { _ in 0 }
+        )
+
+        do {
+            _ = try await service.downloadIfNeeded(whisperKitModelName: "base", modelDisplayName: "Base")
+            XCTFail("Expected integrity validation failure")
+        } catch AppError.transcriptionFailed(let message) {
+            XCTAssertTrue(message.contains("整合性検証"))
+        }
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: finalFolder.path))
+    }
+
+    func testModelIntegritySHA256StreamsFileContents() throws {
+        let file = temporaryRoot.appendingPathComponent("model.bin")
+        try Data("model".utf8).write(to: file)
+        XCTAssertEqual(
+            try ModelIntegrityValidator.sha256(fileAt: file),
+            "9372c470eeadd5ecd9c3c74c2b3cb633f8e2f2fad799250a0f70d652b6b825e4"
+        )
     }
 }
 

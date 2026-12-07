@@ -48,6 +48,35 @@ final class WhisperKitTranscriberTests: XCTestCase {
             XCTFail("Unexpected error: \(error)")
         }
     }
+
+    func testTranscribeRejectsCachedModelWhenIntegrityValidationFails() async throws {
+        let modelFolder = temporaryRoot.appendingPathComponent("openai_whisper-base", isDirectory: true)
+        try FileManager.default.createDirectory(at: modelFolder, withIntermediateDirectories: true)
+        for name in ["MelSpectrogram", "AudioEncoder", "TextDecoder"] {
+            try Data("model".utf8).write(to: modelFolder.appendingPathComponent("\(name).mlmodelc"))
+        }
+        let audioURL = temporaryRoot.appendingPathComponent("integrity-test.wav")
+        try Data().write(to: audioURL)
+
+        let job = TranscriptionJob(
+            audioFileURL: audioURL,
+            sourceFileName: audioURL.lastPathComponent,
+            modelID: "base",
+            whisperKitModelName: "base",
+            modelDisplayName: "Base",
+            languageID: "auto"
+        )
+
+        do {
+            _ = try await transcriber.transcribe(job)
+            XCTFail("Expected cached model integrity failure")
+        } catch AppError.transcriptionFailed(let message) {
+            XCTAssertTrue(message.contains("整合性検証"))
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+    }
+
     func testSplitShortAudioReturnsOriginalFile() async throws {
         let source = try makeAudioFile(name: "short.m4a")
         let chunks = try await transcriber.splitAudioIntoChunks(url: source, chunkDuration: 10)
