@@ -108,6 +108,30 @@ final class MainWindowViewModelProgressTests: XCTestCase {
         XCTAssertEqual(viewModel.transcriptText, "final")
     }
 
+    func testCompletedTranscriptWithSanitizedTextHasNoUnsavedChangesUntilEdited() async throws {
+        let mock = MockProgressTranscriber(
+            partialTexts: [],
+            finalText: "<|startoftranscript|>こんにちは<|endoftext|>",
+            delayNanoseconds: 0
+        )
+        viewModel = makeIsolatedViewModel(transcriber: mock)
+        configureForTranscription()
+
+        viewModel.startTranscription()
+
+        try await waitUntil { self.viewModel.uiState == .done }
+        XCTAssertEqual(viewModel.transcriptText, "こんにちは")
+        XCTAssertEqual(viewModel.baselineTranscriptText, "こんにちは")
+        XCTAssertFalse(viewModel.hasUnsavedChanges)
+
+        viewModel.updateTranscriptText("こんにちは、編集")
+        XCTAssertEqual(viewModel.baselineTranscriptText, "こんにちは")
+        XCTAssertTrue(viewModel.hasUnsavedChanges)
+
+        viewModel.updateTranscriptText("こんにちは")
+        XCTAssertFalse(viewModel.hasUnsavedChanges)
+    }
+
     func testPartialGuidanceAndTranscriptShareSanitizedResult() async throws {
         let rawTexts = [
             "<|ja|> こんにちは 🌏 <|endoftext|>",
