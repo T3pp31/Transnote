@@ -140,6 +140,7 @@ final class MainWindowViewModel: ObservableObject {
                 isTranscriptTextSyncedToStoredTranscript = false
             }
             activeSegmentDraft = nil
+            segmentBoundaryCache = nil
             storedTranscript = newValue
         }
     }
@@ -193,17 +194,17 @@ final class MainWindowViewModel: ObservableObject {
         let id: UUID
         let index: Int
         var text: String
-        let prefix: String
-        let suffix: String
+        let prefix: Substring
+        let suffix: Substring
         let prefixHasNonWhitespace: Bool
         let suffixHasNonWhitespace: Bool
 
         var fullText: String {
             var combined = String()
             combined.reserveCapacity(prefix.utf8.count + text.utf8.count + suffix.utf8.count)
-            combined.append(prefix)
+            combined.append(contentsOf: prefix)
             combined.append(text)
-            combined.append(suffix)
+            combined.append(contentsOf: suffix)
             return combined
         }
     }
@@ -211,6 +212,80 @@ final class MainWindowViewModel: ObservableObject {
     // セグメント編集中は Transcript 全体や segments 配列を毎入力でコピーせず、
     // 編集対象セグメントの可変ドラフトだけを O(1) で更新し、切り替え・確定時に反映する。
     private var activeSegmentDraft: ActiveSegmentDraft?
+
+    /// 編集対象の切り替えごとに segments 全体を map/joined しないよう、
+    /// セグメントを "\n" で結合した本文と各セグメントの境界・非空白フラグを保持する。
+    private struct SegmentBoundaryCache {
+        private(set) var joinedText: String
+        /// joinedText 内での各セグメント開始位置（UTF-8 オフセット）。
+        private(set) var startOffsets: [Int]
+        private(set) var utf8Lengths: [Int]
+        private(set) var hasNonWhitespace: [Bool]
+
+        init(segmentTexts: [String], hasNonWhitespace: [Bool]) {
+            var joined = String()
+            var startOffsets: [Int] = []
+            var utf8Lengths: [Int] = []
+            startOffsets.reserveCapacity(segmentTexts.count)
+            utf8Lengths.reserveCapacity(segmentTexts.count)
+            for (index, text) in segmentTexts.enumerated() {
+                if index > 0 {
+                    joined.append("\n")
+                }
+                startOffsets.append(joined.utf8.count)
+                utf8Lengths.append(text.utf8.count)
+                joined.append(text)
+            }
+            self.joinedText = joined
+            self.startOffsets = startOffsets
+            self.utf8Lengths = utf8Lengths
+            self.hasNonWhitespace = hasNonWhitespace
+        }
+
+        var count: Int { startOffsets.count }
+
+        /// 区切りの改行を含む、対象セグメントより前の本文。
+        func prefix(before index: Int) -> Substring {
+            joinedText[..<stringIndex(atUTF8Offset: startOffsets[index])]
+        }
+
+        /// 区切りの改行を含む、対象セグメントより後の本文。
+        func suffix(after index: Int) -> Substring {
+            joinedText[stringIndex(atUTF8Offset: startOffsets[index] + utf8Lengths[index])...]
+        }
+
+        func prefixHasNonWhitespace(before index: Int) -> Bool {
+            hasNonWhitespace[..<index].contains(true)
+        }
+
+        func suffixHasNonWhitespace(after index: Int) -> Bool {
+            hasNonWhitespace[(index + 1)...].contains(true)
+        }
+
+        /// ドラフト確定時に、再結合済みの本文を受け取り後続セグメントの境界だけをずらす。
+        mutating func replaceSegment(
+            at index: Int,
+            utf8Length: Int,
+            hasNonWhitespace segmentHasNonWhitespace: Bool,
+            joinedText newJoinedText: String
+        ) {
+            let delta = utf8Length - utf8Lengths[index]
+            utf8Lengths[index] = utf8Length
+            if delta != 0 {
+                for following in (index + 1)..<startOffsets.count {
+                    startOffsets[following] += delta
+                }
+            }
+            hasNonWhitespace[index] = segmentHasNonWhitespace
+            joinedText = newJoinedText
+        }
+
+        private func stringIndex(atUTF8Offset offset: Int) -> String.Index {
+            joinedText.utf8.index(joinedText.utf8.startIndex, offsetBy: offset)
+        }
+    }
+
+    private var segmentBoundaryCache: SegmentBoundaryCache?
 
     private let modelDownloadCoordinator = ModelDownloadCoordinator()
 
@@ -997,8 +1072,15 @@ final class MainWindowViewModel: ObservableObject {
 
     private func commitActiveSegmentDraftIfNeeded() {
         guard let draft = activeSegmentDraft, storedTranscript != nil else { return }
+        let fullText = draft.fullText
         storedTranscript!.segments[draft.index].text = draft.text
-        storedTranscript!.fullText = draft.fullText
+        storedTranscript!.fullText = fullText
+        segmentBoundaryCache?.replaceSegment(
+            at: draft.index,
+            utf8Length: draft.text.utf8.count,
+            hasNonWhitespace: Self.containsNonWhitespaceScalar(draft.text),
+            joinedText: fullText
+        )
         activeSegmentDraft = nil
     }
 
@@ -1023,13 +1105,7 @@ final class MainWindowViewModel: ObservableObject {
 
         // 別セグメントへ移動した場合は直前のドラフトを確定してから新しいドラフトを開始する。
         commitActiveSegmentDraftIfNeeded()
-        let segments = storedTranscript!.segments
-        let prefix = index > 0
-            ? segments[..<index].map(\.text).joined(separator: "\n") + "\n"
-            : ""
-        let suffix = index + 1 < segments.count
-            ? "\n" + segments[(index + 1)...].map(\.text).joined(separator: "\n")
-            : ""
+        let cache = currentSegmentBoundaryCache()
 
         objectWillChange.send()
         if !isTranscriptTextSyncedToStoredTranscript {
@@ -1041,16 +1117,31 @@ final class MainWindowViewModel: ObservableObject {
             id: id,
             index: index,
             text: text,
-            prefix: prefix,
-            suffix: suffix,
-            prefixHasNonWhitespace: Self.containsNonWhitespaceScalar(prefix),
-            suffixHasNonWhitespace: Self.containsNonWhitespaceScalar(suffix)
+            prefix: cache.prefix(before: index),
+            suffix: cache.suffix(after: index),
+            prefixHasNonWhitespace: cache.prefixHasNonWhitespace(before: index),
+            suffixHasNonWhitespace: cache.suffixHasNonWhitespace(after: index)
         )
         activeSegmentDraft = draft
         hasSegmentTextEdits = true
         hasNonEmptyTranscriptText = draft.prefixHasNonWhitespace
             || draft.suffixHasNonWhitespace
             || Self.containsNonWhitespaceScalar(text)
+    }
+
+    /// Transcript 差し替え後の最初の切り替え時だけ segments 全体から境界を構築し、以降はドラフト確定時に差分更新する。
+    private func currentSegmentBoundaryCache() -> SegmentBoundaryCache {
+        let segments = storedTranscript?.segments ?? []
+        if let cache = segmentBoundaryCache, cache.count == segments.count {
+            return cache
+        }
+        let texts = segments.map(\.text)
+        let cache = SegmentBoundaryCache(
+            segmentTexts: texts,
+            hasNonWhitespace: texts.map { Self.containsNonWhitespaceScalar($0) }
+        )
+        segmentBoundaryCache = cache
+        return cache
     }
 
     func copyTranscript() {

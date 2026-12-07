@@ -723,6 +723,61 @@ final class MainWindowViewModelProgressTests: XCTestCase {
         XCTAssertEqual(viewModel.currentTranscript?.segments.last?.text, "入力99")
     }
 
+    func testSegmentSwitchUsesUpdatedBoundariesAndWhitespaceFlags() {
+        viewModel = makeIsolatedViewModel()
+        var segments = ["  ", "\n", "本文 👨‍👩‍👧‍👦"].enumerated().map { index, text in
+            TranscriptSegment(startTime: Double(index), endTime: Double(index + 1), text: text)
+        }
+        viewModel.restoreTranscript(
+            Transcript(sourceFileName: "switch.wav", fullText: "  \n\n\n本文 👨‍👩‍👧‍👦", segments: segments)
+        )
+        // 確定済みドラフトで長さ・非空白状態が変わった後も、切り替え先の前後本文と出力可否が一致すること。
+        let edits: [(Int, String, Bool)] = [
+            (2, "", false), (0, "長くなった先頭 e\u{301}", true), (1, " ", true),
+            (0, "\t", false), (2, "x", true), (1, "中間🇯🇵", true), (2, "", true), (1, "", false)
+        ]
+
+        for (index, text, expectedCanExport) in edits {
+            segments[index].text = text
+            viewModel.updateSegmentText(id: segments[index].id, text: text)
+
+            let expected = segments.map(\.text).joined(separator: "\n")
+            XCTAssertEqual(viewModel.transcriptText, expected)
+            XCTAssertEqual(viewModel.currentTranscript?.fullText, expected)
+            XCTAssertEqual(viewModel.currentTranscript?.segments.map(\.text), segments.map(\.text))
+            XCTAssertEqual(viewModel.canExport, expectedCanExport, "編集: \(index) \(text.debugDescription)")
+        }
+    }
+
+    // 外部音声・モデル不要の計測。固定の時間閾値は設けず、CI で編集対象切り替えのコストを記録する。
+    func testMeasureSegmentSwitchesInLongTranscript() {
+        viewModel = makeIsolatedViewModel()
+        var segments = (0..<3_000).map { index in
+            TranscriptSegment(startTime: Double(index), endTime: Double(index + 1), text: "行\(index) 日本語と emoji 👩🏽‍💻")
+        }
+        let transcript = Transcript(
+            sourceFileName: "long.wav",
+            fullText: segments.map(\.text).joined(separator: "\n"),
+            segments: segments
+        )
+        let targetIndices = [0, 2_999, 1_500, 10, 2_000, 1]
+
+        measure {
+            viewModel.restoreTranscript(transcript)
+            for round in 0..<20 {
+                for index in targetIndices {
+                    viewModel.updateSegmentText(id: segments[index].id, text: "切替\(round)")
+                }
+            }
+        }
+        for index in targetIndices {
+            segments[index].text = "切替19"
+        }
+        let expected = segments.map(\.text).joined(separator: "\n")
+        XCTAssertEqual(viewModel.transcriptText, expected)
+        XCTAssertEqual(viewModel.currentTranscript?.fullText, expected)
+    }
+
     func testCancelActiveOperationCancelsModelDownloadAndAllowsRestart() async throws {
         let modelsRoot = isolatedRoot.appendingPathComponent("DownloadCancelModels", isDirectory: true)
         try FileManager.default.createDirectory(at: modelsRoot, withIntermediateDirectories: true)
