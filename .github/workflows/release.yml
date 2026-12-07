@@ -195,8 +195,9 @@ jobs:
           APP_PATH="${RELEASE_APP_DIR}/${APP_NAME}.app"
           ZIP_PATH="$RUNNER_TEMP/${APP_NAME}-signed.zip"
           KEY_PATH="$RUNNER_TEMP/app-notary-key.p8"
-          trap 'rm -f "$KEY_PATH"' EXIT
-          (umask 077; printf '%s\n' "$APPLE_API_KEY" > "$KEY_PATH")
+          source ./scripts/release-notary-key.sh
+          trap 'cleanup_notary_key "$KEY_PATH"' EXIT
+          write_notary_key "$KEY_PATH"
           ditto -c -k --keepParent "$APP_PATH" "$ZIP_PATH"
           xcrun notarytool submit "$ZIP_PATH" \
             --key "$KEY_PATH" \
@@ -281,8 +282,9 @@ jobs:
         run: |
           set -euo pipefail
           KEY_PATH="$RUNNER_TEMP/dmg-notary-key.p8"
-          trap 'rm -f "$KEY_PATH"' EXIT
-          (umask 077; printf '%s\n' "$APPLE_API_KEY" > "$KEY_PATH")
+          source ./scripts/release-notary-key.sh
+          trap 'cleanup_notary_key "$KEY_PATH"' EXIT
+          write_notary_key "$KEY_PATH"
           xcrun notarytool submit "$VERSIONED_DMG" \
             --key "$KEY_PATH" \
             --key-id "$APPLE_API_KEY_ID" \

@@ -280,7 +280,8 @@ xcrun() {
       previous="$arg"
     done
     [[ -n "$key_path" && -f "$key_path" ]] || exit 6
-    stat -c '%a' "$key_path" > "$MOCK_KEY_MODE"
+    python3 -c 'import os, sys; print(format(os.stat(sys.argv[1]).st_mode & 0o777, "03o"))' "$key_path" > "$MOCK_KEY_MODE"
+    cat "$key_path" > "$MOCK_KEY_CONTENT"
     if [[ "${MOCK_FAIL_NOTARY:-0}" == 1 ]]; then
       exit 9
     fi
@@ -329,6 +330,7 @@ class ReleaseNotarizationTests(unittest.TestCase):
             GITHUB_ENV=str(github_env),
             MOCK_LOG=str(log),
             MOCK_KEY_MODE=str(key_mode),
+            MOCK_KEY_CONTENT=str(root / "key-content"),
             MOCK_FAIL_NOTARY="1" if fail_notary else "0",
         )
         result = subprocess.run(
@@ -351,6 +353,17 @@ class ReleaseNotarizationTests(unittest.TestCase):
         self.assertNotIn(self.SECRET, " ".join(argv))
         self.assertNotIn(self.SECRET, result.stdout + result.stderr)
 
+    def test_notarization_steps_share_key_file_helper(self):
+        helper = (ROOT / "scripts/release-notary-key.sh").read_text()
+        self.assertIn("umask 077", helper)
+        self.assertIn("printf '%s\\n' \"$APPLE_API_KEY\"", helper)
+        for step_name in ("Notarize app", "Notarize DMG"):
+            script = self.step_script(step_name)
+            self.assertIn("source ./scripts/release-notary-key.sh", script)
+            self.assertIn("write_notary_key \"$KEY_PATH\"", script)
+            self.assertIn("cleanup_notary_key \"$KEY_PATH\"", script)
+            self.assertNotIn("umask 077", script)
+
     def test_app_notarization_uses_api_key_file_and_cleans_it(self):
         result, root, log, key_mode, github_env, _, _ = self.run_step("Notarize app")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -361,6 +374,7 @@ class ReleaseNotarizationTests(unittest.TestCase):
         self.assertEqual(argv[argv.index("--key-id") + 1], "KEYID12345")
         self.assertEqual(argv[argv.index("--issuer") + 1], "issuer-id")
         self.assertEqual(key_mode.read_text().strip(), "600")
+        self.assertEqual((root / "key-content").read_text(), self.SECRET + "\n")
         self.assertFalse(key_path.exists())
         self.assertEqual(github_env.read_text(), "NOTARIZED=1\n")
 
@@ -372,6 +386,7 @@ class ReleaseNotarizationTests(unittest.TestCase):
         key_path = Path(argv[argv.index("--key") + 1])
         self.assertEqual(key_path, root / "dmg-notary-key.p8")
         self.assertEqual(key_mode.read_text().strip(), "600")
+        self.assertEqual((root / "key-content").read_text(), self.SECRET + "\n")
         self.assertFalse(key_path.exists())
         self.assertEqual(latest_dmg.read_bytes(), versioned_dmg.read_bytes())
 
@@ -381,6 +396,7 @@ class ReleaseNotarizationTests(unittest.TestCase):
         argv = self.notarytool_argv(log)
         self.assert_secret_never_exposed(result, argv)
         key_path = Path(argv[argv.index("--key") + 1])
+        self.assertEqual((root / "key-content").read_text(), self.SECRET + "\n")
         self.assertFalse(key_path.exists())
         self.assertEqual(github_env.read_text(), "")
 
