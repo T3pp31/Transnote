@@ -27,7 +27,26 @@ class ReleaseActionSecurityTests(unittest.TestCase):
         self.assertIn("actions/attest-build-provenance", repositories)
         for action, _ in self.actions:
             with self.subTest(action=action):
+                if action.startswith("./"):
+                    self.assertEqual(action, "./.github/actions/setup-xcode-spm")
+                else:
+                    self.assertRegex(action, r"^[^@\s]+@[0-9a-f]{40}$")
+
+    def test_composite_action_references_are_pinned_to_full_commit_shas(self):
+        action_file = (ROOT / ".github/actions/setup-xcode-spm/action.yml").read_text(encoding="utf-8")
+        uses = re.findall(r"(?m)^\s+(?:- )?uses: ([^\s#]+)", action_file)
+        self.assertIn("maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90", uses)
+        self.assertIn("actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830", uses)
+        for action in uses:
+            with self.subTest(action=action):
                 self.assertRegex(action, r"^[^@\s]+@[0-9a-f]{40}$")
+
+    def test_release_uses_composite_xcode_setup_without_spm_cache(self):
+        release_steps = [step for action, step in self.actions if action == "./.github/actions/setup-xcode-spm"]
+        self.assertEqual(len(release_steps), 1)
+        step = release_steps[0]
+        self.assertIn("        id: xcode_config\n", step)
+        self.assertIn("          spm-cache-enabled: 'false'\n", step)
 
     def test_checkout_explicitly_disables_persisted_credentials(self):
         checkouts = [step for action, step in self.actions
