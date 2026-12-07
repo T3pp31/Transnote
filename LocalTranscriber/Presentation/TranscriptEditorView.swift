@@ -26,6 +26,10 @@ struct TranscriptEditorView: View {
         return !segments.isEmpty
     }
 
+    static func shouldShowDisplayModePicker(isEditable: Bool, hasPlayableSegments: Bool) -> Bool {
+        isEditable && hasPlayableSegments
+    }
+
     private var isShowingEmptyPlaceholder: Bool {
         text.isEmpty && !isBusy && !isEditable
     }
@@ -139,7 +143,7 @@ struct TranscriptEditorView: View {
                 )
             }
             Spacer()
-            if isEditable, !text.isEmpty, hasPlayableSegments {
+            if Self.shouldShowDisplayModePicker(isEditable: isEditable, hasPlayableSegments: hasPlayableSegments) {
                 Picker("表示", selection: $isEditing) {
                     Text(
                         NSLocalizedString("セグメント", comment: "Segment playback mode picker label")
