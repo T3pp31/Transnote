@@ -1,23 +1,37 @@
 import Foundation
 
+/// ストリーミングコピーの書き込み先。部分書き込み時の再送をテストから検証できるよう抽象化する。
+protocol AudioImportOutputStream: AnyObject {
+    func open()
+    func close()
+    func write(_ buffer: UnsafePointer<UInt8>, maxLength len: Int) -> Int
+}
+
+extension OutputStream: AudioImportOutputStream {}
+
 struct AudioImportService: Sendable {
+    typealias OutputStreamFactory = @Sendable (URL) -> (any AudioImportOutputStream)?
+
     static let defaultCopyBufferSize = 64 * 1024
 
     let importsRoot: URL
     private let fileManager: FileManager
     private let maxImportFileSizeBytes: Int64
     private let copyBufferSize: Int
+    private let makeOutputStream: OutputStreamFactory
 
     init(
         importsRoot: URL = AppDirectories.importsDirectory,
         fileManager: FileManager = .default,
         maxImportFileSizeBytes: Int64 = AppConfig.shared.maxImportFileSizeBytes,
-        copyBufferSize: Int = AudioImportService.defaultCopyBufferSize
+        copyBufferSize: Int = AudioImportService.defaultCopyBufferSize,
+        makeOutputStream: @escaping OutputStreamFactory = { OutputStream(url: $0, append: false) }
     ) {
         self.importsRoot = importsRoot
         self.fileManager = fileManager
         self.maxImportFileSizeBytes = maxImportFileSizeBytes
         self.copyBufferSize = max(1, copyBufferSize)
+        self.makeOutputStream = makeOutputStream
     }
 
     func importFile(
@@ -112,7 +126,7 @@ struct AudioImportService: Sendable {
             throw AppError.fileAccessDenied
         }
 
-        guard let outputStream = OutputStream(url: destinationURL, append: false) else {
+        guard let outputStream = makeOutputStream(destinationURL) else {
             throw AppError.fileAccessDenied
         }
 

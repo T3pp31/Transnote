@@ -264,6 +264,47 @@ final class AudioImportServiceTests: XCTestCase {
         XCTAssertTrue(growingManager.removedTemporaryFileSizes.isEmpty)
     }
 
+    func testImportFileResendsRemainingBytesAfterPartialWrites() throws {
+        let sourceURL = try makeSourceRoot().appendingPathComponent("partial.wav")
+        let bufferSize = 64
+        let content = Data((0..<(bufferSize * 3 + 5)).map { UInt8($0 % 251) })
+        try content.write(to: sourceURL)
+        let recorder = PartialWriteOutputStreamRecorder(maxBytesPerWrite: 7)
+        let partialWriteService = AudioImportService(
+            importsRoot: importsRoot,
+            copyBufferSize: bufferSize,
+            makeOutputStream: { recorder.makeStream(url: $0) }
+        )
+
+        let importedURL = try partialWriteService.importFile(from: sourceURL)
+
+        XCTAssertEqual(try Data(contentsOf: importedURL), content, "部分書き込み後も残りが再送され全バイトが保存される")
+        let calls = recorder.writeCalls
+        XCTAssertTrue(calls.contains { $0.written < $0.requested }, "テスト用ストリームで部分書き込みが発生していること")
+        XCTAssertEqual(calls.reduce(0) { $0 + $1.written }, content.count)
+        for (previous, current) in zip(calls, calls.dropFirst()) where previous.written < previous.requested {
+            XCTAssertEqual(current.requested, previous.requested - previous.written, "未書き込みの残りだけを再送する")
+        }
+    }
+
+    func testImportFileFailsAndRemovesTemporaryFileWhenWriteMakesNoProgress() throws {
+        let sourceURL = try makeSourceRoot().appendingPathComponent("stalled.wav")
+        try Data("audio".utf8).write(to: sourceURL)
+        let recorder = PartialWriteOutputStreamRecorder(maxBytesPerWrite: 0)
+        let stalledService = AudioImportService(
+            importsRoot: importsRoot,
+            makeOutputStream: { recorder.makeStream(url: $0) }
+        )
+
+        XCTAssertThrowsError(try stalledService.importFile(from: sourceURL)) { error in
+            guard case AppError.fileAccessDenied = error else {
+                return XCTFail("Expected fileAccessDenied, got \(error)")
+            }
+        }
+        XCTAssertEqual(recorder.writeCalls.count, 1)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: importsRoot.path), [])
+    }
+
     func testImportFileAcceptsEmptyFileAtZeroLimit() throws {
         let sourceURL = try makeSourceRoot().appendingPathComponent("empty.wav")
         try Data().write(to: sourceURL)
@@ -496,5 +537,70 @@ private final class GrowingSourceFileManager: FileManager, @unchecked Sendable {
             removedTemporaryFileSizes.append(size.int64Value)
         }
         try super.removeItem(at: url)
+    }
+}
+
+/// 要求長より少ないバイト数だけ書き込むストリームを生成し、write 呼び出しを記録する。
+private final class PartialWriteOutputStreamRecorder: @unchecked Sendable {
+    struct WriteCall {
+        let requested: Int
+        let written: Int
+    }
+
+    private let maxBytesPerWrite: Int
+    private let lock = NSLock()
+    private var calls: [WriteCall] = []
+
+    init(maxBytesPerWrite: Int) {
+        self.maxBytesPerWrite = maxBytesPerWrite
+    }
+
+    var writeCalls: [WriteCall] {
+        lock.lock()
+        defer { lock.unlock() }
+        return calls
+    }
+
+    func makeStream(url: URL) -> (any AudioImportOutputStream)? {
+        guard let base = OutputStream(url: url, append: false) else {
+            return nil
+        }
+        return PartialWriteOutputStream(base: base, maxBytesPerWrite: maxBytesPerWrite) { [weak self] call in
+            guard let self else { return }
+            self.lock.lock()
+            self.calls.append(call)
+            self.lock.unlock()
+        }
+    }
+}
+
+private final class PartialWriteOutputStream: AudioImportOutputStream {
+    private let base: OutputStream
+    private let maxBytesPerWrite: Int
+    private let record: (PartialWriteOutputStreamRecorder.WriteCall) -> Void
+
+    init(
+        base: OutputStream,
+        maxBytesPerWrite: Int,
+        record: @escaping (PartialWriteOutputStreamRecorder.WriteCall) -> Void
+    ) {
+        self.base = base
+        self.maxBytesPerWrite = maxBytesPerWrite
+        self.record = record
+    }
+
+    func open() {
+        base.open()
+    }
+
+    func close() {
+        base.close()
+    }
+
+    func write(_ buffer: UnsafePointer<UInt8>, maxLength len: Int) -> Int {
+        let limitedLength = min(len, maxBytesPerWrite)
+        let written = limitedLength > 0 ? base.write(buffer, maxLength: limitedLength) : 0
+        record(PartialWriteOutputStreamRecorder.WriteCall(requested: len, written: written))
+        return written
     }
 }
