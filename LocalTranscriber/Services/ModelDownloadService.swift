@@ -341,9 +341,12 @@ enum ModelIntegrityValidator {
             )
         }
 
-        let rootPath = downloadedFolder.standardizedFileURL.path
+        // macOS の一時ディレクトリでは /var が /private/var への symlink のため、
+        // 列挙 root だけを実体パスへ揃える。ファイル自体は resolving せず、末端の symlink を検出する。
+        let enumerationRoot = downloadedFolder.resolvingSymlinksInPath()
+        let rootPath = enumerationRoot.standardizedFileURL.path
         guard let enumerator = fileManager.enumerator(
-            at: downloadedFolder,
+            at: enumerationRoot,
             includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey]
         ) else {
             throw ModelIntegrityError.missingFile(rootPath)
