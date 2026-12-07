@@ -4,6 +4,11 @@ import Foundation
 @MainActor
 final class HistorySearchViewModel: ObservableObject {
     @Published private(set) var items: [Transcript] = []
+    /// 結果反映前の空配列を「0件」と区別する。シート表示直後も初回検索の反映前のため true から始める。
+    @Published private(set) var isSearching = true
+
+    /// 検索済みで0件のときだけ空状態メッセージを表示する。
+    var showsEmptyState: Bool { items.isEmpty && !isSearching }
 
     private let searchHistory: @Sendable (String) -> [Transcript]
     private let waitForDebounce: @Sendable () async throws -> Void
@@ -28,6 +33,7 @@ final class HistorySearchViewModel: ObservableObject {
     func search(query: String) async {
         generation += 1
         let requestGeneration = generation
+        isSearching = true
         // 前の検索が完了していなくても、新しい検索語では不要な走査を続けない。
         searchTask?.cancel()
 
@@ -61,5 +67,6 @@ final class HistorySearchViewModel: ObservableObject {
         // 同期 I/O の完了順が逆転しても、古い検索・キャンセル済みの走査・閉じたシートには反映しない。
         guard let results, !Task.isCancelled, requestGeneration == generation else { return }
         items = results
+        isSearching = false
     }
 }

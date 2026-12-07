@@ -479,9 +479,14 @@ private struct HistorySheet: View {
             TextField("全文・ファイル名で検索", text: $query)
                 .textFieldStyle(.roundedBorder)
 
-            if searchModel.items.isEmpty {
+            if searchModel.showsEmptyState {
                 Text(HistorySheetEmptyState.message(for: query))
                     .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.top, 40)
+            } else if searchModel.items.isEmpty {
+                ProgressView()
+                    .controlSize(.small)
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.top, 40)
             } else {

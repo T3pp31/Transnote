@@ -555,6 +555,50 @@ final class HistorySearchViewModelTests: XCTestCase {
         XCTAssertEqual(reads.total, 2)
     }
 
+    func testEmptyStateIsHiddenUntilFirstSearchPublishesResults() async {
+        let model = HistorySearchViewModel(searchHistory: { _ in [] }, waitForDebounce: {})
+
+        // シート表示直後の初期値の空配列を「履歴なし」と扱わない。
+        XCTAssertTrue(model.isSearching)
+        XCTAssertFalse(model.showsEmptyState)
+
+        await model.search(query: "")
+
+        XCTAssertFalse(model.isSearching)
+        XCTAssertTrue(model.showsEmptyState)
+    }
+
+    func testEmptyStateIsHiddenWhileNewQueryIsPendingAfterNoMatches() async {
+        let firstStarted = expectation(description: "first debounce started")
+        let latestStarted = expectation(description: "latest debounce started")
+        let debounce = ManualHistoryDebounce(started: [firstStarted, latestStarted])
+        let transcript = Transcript(sourceFileName: "match.wav")
+        let model = HistorySearchViewModel(
+            searchHistory: { query in query == "match" ? [transcript] : [] },
+            waitForDebounce: { await debounce.wait() }
+        )
+
+        let noMatch = Task { await model.search(query: "none") }
+        await fulfillment(of: [firstStarted], timeout: 2)
+        XCTAssertFalse(model.showsEmptyState)
+        await debounce.releaseAll()
+        await noMatch.value
+        XCTAssertTrue(model.showsEmptyState)
+
+        // 0件の結果が残ったまま検索語を変えても、デバウンス待ちの間は「該当なし」を出さない。
+        let latest = Task { await model.search(query: "match") }
+        await fulfillment(of: [latestStarted], timeout: 2)
+        XCTAssertTrue(model.items.isEmpty)
+        XCTAssertTrue(model.isSearching)
+        XCTAssertFalse(model.showsEmptyState)
+
+        await debounce.releaseAll()
+        await latest.value
+        XCTAssertFalse(model.isSearching)
+        XCTAssertFalse(model.showsEmptyState)
+        XCTAssertEqual(model.items.map(\.id), [transcript.id])
+    }
+
     func testHistorySheetEmptyStateMessageDistinguishesEmptyQueryAndNoSearchMatches() {
         XCTAssertEqual(
             HistorySheetEmptyState.message(for: ""),
