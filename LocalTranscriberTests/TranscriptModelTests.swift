@@ -296,9 +296,10 @@ final class TranscriptModelTests: XCTestCase {
             "DefaultModelID": "base",
             "Models": [modelEntry("tiny"), modelEntry("base")]
         ])
-        XCTAssertTrue(missingSmallConfig.validationErrors.contains("recommended model ID 'small' is not present in Models"))
-        XCTAssertFalse(missingSmallConfig.validationErrors.contains("recommended model ID 'tiny' is not present in Models"))
-        XCTAssertFalse(missingSmallConfig.validationErrors.contains("recommended model ID 'base' is not present in Models"))
+        let missingSmallErrors = missingSmallConfig.validationErrors
+        XCTAssertTrue(missingSmallErrors.contains("recommended model ID 'small' is not present in Models"))
+        XCTAssertFalse(missingSmallErrors.contains("recommended model ID 'tiny' is not present in Models"))
+        XCTAssertFalse(missingSmallErrors.contains("recommended model ID 'base' is not present in Models"))
     }
 
     func testLargeV3ModelNamesMatchConfiguredVariants() throws {
