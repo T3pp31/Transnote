@@ -17,9 +17,16 @@ struct TranscriptEditorView: View {
     let onStopPlayback: () -> Void
     var needsModelDownload: Bool = false
     var onTranscriptTextChange: ((String) -> Void)? = nil
+    var isTextEmpty: Bool? = nil
+    var editingSegmentID: UUID? = nil
+    var editingSegmentText: String? = nil
 
     @FocusState private var isEditorFocused: Bool
     @Environment(\.colorScheme) private var colorScheme
+
+    private var resolvedIsTextEmpty: Bool {
+        isTextEmpty ?? text.isEmpty
+    }
 
     private var hasPlayableSegments: Bool {
         guard let segments else { return false }
@@ -31,7 +38,7 @@ struct TranscriptEditorView: View {
     }
 
     private var isShowingEmptyPlaceholder: Bool {
-        text.isEmpty && !isBusy && !isEditable
+        resolvedIsTextEmpty && !isBusy && !isEditable
     }
 
     private let cornerRadius: CGFloat = DesignTokens.Corner.card
@@ -126,7 +133,7 @@ struct TranscriptEditorView: View {
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityLabel("文字起こし")
-            if isBusy, !text.isEmpty {
+            if isBusy, !resolvedIsTextEmpty {
                 Text(
                     NSLocalizedString("途中結果", comment: "Partial transcription result badge")
                 )
@@ -176,7 +183,7 @@ struct TranscriptEditorView: View {
         Button("コピー") {
             onCopy()
         }
-        .disabled(text.isEmpty)
+        .disabled(resolvedIsTextEmpty)
         .accessibilityLabel("文字起こしをコピー")
         .accessibilityHint("クリップボードに文字起こし結果全体をコピーします")
     }
@@ -225,6 +232,7 @@ struct TranscriptEditorView: View {
                     let isPlaying = playingSegmentID == segment.id
                     SegmentPlaybackRow(
                         segment: segment,
+                        text: editingSegmentID == segment.id ? (editingSegmentText ?? segment.text) : segment.text,
                         isPlaying: isPlaying,
                         playbackPositionText: isPlaying ? playbackPositionText : "",
                         isPaused: isSegmentPaused,
@@ -271,6 +279,7 @@ private struct EmptyStateView: View {
 
 private struct SegmentPlaybackRow: View {
     let segment: TranscriptSegment
+    let text: String
     let isPlaying: Bool
     let playbackPositionText: String
     let isPaused: Bool
@@ -323,7 +332,7 @@ private struct SegmentPlaybackRow: View {
             }
 
             TextField("", text: Binding(
-                get: { segment.text },
+                get: { text },
                 set: { onTextChange($0) }
             ))
                 .textFieldStyle(.plain)
