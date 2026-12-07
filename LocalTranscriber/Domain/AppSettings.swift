@@ -296,12 +296,12 @@ struct AppConfig {
         models: [ModelOption],
         languages: [LanguageOption],
         updateCheckEnabled: Bool,
-        expectedGitHubRepository: String = AppConfig.shared.expectedGitHubRepository,
+        expectedGitHubRepository: String,
         githubReleasesAPIURL: URL,
         updateDownloadFallbackURL: URL,
         updateDMGAssetName: String,
-        allowedUpdateDownloadHosts: [String] = AppConfig.shared.allowedUpdateDownloadHosts,
-        maxImportFileSizeBytes: Int64 = AppConfig.shared.maxImportFileSizeBytes,
+        allowedUpdateDownloadHosts: [String],
+        maxImportFileSizeBytes: Int64,
         historySearchDebounceNanoseconds: UInt64 = 0
     ) {
         self.supportedExtensions = supportedExtensions
