@@ -126,6 +126,37 @@ final class AudioFileServiceTests: XCTestCase {
         XCTAssertNil(SupportedAudioTypes.resolveExtension(for: URL(fileURLWithPath: "/a/b")))
     }
 
+    func testSupportedAudioTypesResolveExtensionFallsBackToPreferredFileName() {
+        let url = tempRoot.appendingPathComponent("CFNetworkDownload_tmp")
+
+        XCTAssertEqual(
+            SupportedAudioTypes.resolveExtension(for: url, preferredFileName: "recording.m4a"),
+            "m4a"
+        )
+        XCTAssertEqual(
+            SupportedAudioTypes.resolveExtension(for: url, preferredFileName: "Recording.M4A"),
+            "m4a"
+        )
+        XCTAssertNil(SupportedAudioTypes.resolveExtension(for: url, preferredFileName: "recording"))
+    }
+
+    func testSupportedAudioTypesResolveExtensionPrefersPathExtensionOverPreferredFileName() {
+        let url = tempRoot.appendingPathComponent("source.wav")
+
+        XCTAssertEqual(
+            SupportedAudioTypes.resolveExtension(for: url, preferredFileName: "recording.m4a"),
+            "wav"
+        )
+    }
+
+    func testSupportedAudioTypesExtensionForContentType() {
+        XCTAssertEqual(SupportedAudioTypes.extensionForContentType(.mpeg4Audio), "m4a")
+        XCTAssertEqual(SupportedAudioTypes.extensionForContentType(.wav), "wav")
+        XCTAssertEqual(SupportedAudioTypes.extensionForContentType(.mp3), "mp3")
+        XCTAssertNil(SupportedAudioTypes.extensionForContentType(.png))
+        XCTAssertNil(SupportedAudioTypes.extensionForContentType(.data))
+    }
+
     func testSupportedAudioTypesAllowedContentTypes() {
         let types = SupportedAudioTypes.allowedContentTypes(for: ["wav", "mp3", "m4a"])
         XCTAssertEqual(types, [.wav, .mp3, .mpeg4Audio])

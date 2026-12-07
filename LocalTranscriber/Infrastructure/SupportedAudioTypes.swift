@@ -38,7 +38,7 @@ enum SupportedAudioTypes {
         return nil
     }
 
-    private static func extensionForContentType(_ type: UTType) -> String? {
+    static func extensionForContentType(_ type: UTType) -> String? {
         for (ext, utType) in extensionToUTType where type.identifier == utType.identifier {
             return ext
         }
