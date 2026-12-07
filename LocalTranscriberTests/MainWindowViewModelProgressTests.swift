@@ -462,6 +462,19 @@ final class MainWindowViewModelProgressTests: XCTestCase {
         XCTAssertTrue(MainWindowViewModel.hasPlayableSegments(in: transcript))
     }
 
+    func testDisplayModePickerVisibleWhenEditableWithPlayableSegments() {
+        XCTAssertTrue(
+            TranscriptEditorView.shouldShowDisplayModePicker(isEditable: true, hasPlayableSegments: true),
+            "全文を削除して text が空でも、セグメント表示へ戻る Picker を表示し続ける"
+        )
+    }
+
+    func testDisplayModePickerHiddenWhenNotEditableOrWithoutPlayableSegments() {
+        XCTAssertFalse(TranscriptEditorView.shouldShowDisplayModePicker(isEditable: false, hasPlayableSegments: true))
+        XCTAssertFalse(TranscriptEditorView.shouldShowDisplayModePicker(isEditable: true, hasPlayableSegments: false))
+        XCTAssertFalse(TranscriptEditorView.shouldShowDisplayModePicker(isEditable: false, hasPlayableSegments: false))
+    }
+
     func testUpdateSegmentTextRebuildsFullText() {
         viewModel = makeIsolatedViewModel()
         let segmentIDs = [UUID(), UUID()]
