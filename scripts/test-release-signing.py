@@ -14,17 +14,83 @@ import unittest
 
 ROOT = Path(__file__).resolve().parent.parent
 
+# Mirrors split_line() in Apple's security tool so the mock sees the same argv
+# that `security -i` would execute for a line read from stdin.
+SPLIT_SECURITY_LINE = r"""
+import os, sys
+args, current, state, quote = [], "", "ws", None
+for ch in os.environ["MOCK_SECURITY_LINE"]:
+    if state == "ws":
+        if ch.isspace():
+            continue
+        current = ""
+        if ch in "\"'":
+            quote, state = ch, "quoted"
+            continue
+        state = "arg"
+    if state == "arg":
+        if ch == "\\":
+            state = "arg_escaped"
+        elif ch.isspace():
+            args.append(current)
+            state = "ws"
+        else:
+            current += ch
+    elif state == "quoted":
+        if ch == "\\":
+            state = "quoted_escaped"
+        elif ch == quote:
+            args.append(current)
+            state = "ws"
+        else:
+            current += ch
+    elif state == "arg_escaped":
+        current += ch
+        state = "arg"
+    elif state == "quoted_escaped":
+        current += ch
+        state = "quoted"
+if state != "ws":
+    args.append(current)
+sys.stdout.write("".join(arg + "\0" for arg in args))
+"""
+
 MOCKS = """
 security() {
-  local command="$1"
-  printf '%s\\n' "$command" >> "$MOCK_LOG"
-  if [[ "$command" == set-key-partition-list ]]; then
-    shift
-    [[ $# -eq 6 && "$1" == -S && "$2" == apple-tool:,apple:,codesign: &&
-       "$3" == -s && "$4" == -k && "$5" == "$CERTIFICATE_PASSWORD" &&
-       "$6" == "$RUNNER_TEMP/$EXPECTED_KEYCHAIN_NAME" ]] || exit 2
-    grep -qx import "$MOCK_LOG" || exit 3
+  printf '%s\\n' "$*" >> "$MOCK_ARGV_LOG"
+  local -a args=("$@")
+  if [[ "$1" == -i ]]; then
+    local line extra
+    [[ $# -eq 1 ]] || exit 5
+    IFS= read -r line || exit 5
+    ! IFS= read -r extra || exit 5
+    mapfile -d '' args < <(MOCK_SECURITY_LINE="$line" python3 -c "$MOCK_SPLIT_SECURITY_LINE")
   fi
+  set -- "${args[@]}"
+  local command="$1"
+  local keychain="$RUNNER_TEMP/$EXPECTED_KEYCHAIN_NAME"
+  printf '%s\\n' "$command" >> "$MOCK_LOG"
+  case "$command" in
+    create-keychain)
+      [[ $# -eq 4 && "$2" == -p && ${#3} -eq 64 && "$3" != "$CERTIFICATE_PASSWORD" &&
+         "$4" == "$keychain" ]] || exit 2
+      printf '%s' "$3" > "$MOCK_KEYCHAIN_PASSWORD"
+      ;;
+    unlock-keychain)
+      [[ $# -eq 4 && "$2" == -p && "$3" == "$(cat "$MOCK_KEYCHAIN_PASSWORD")" &&
+         "$4" == "$keychain" ]] || exit 2
+      ;;
+    import)
+      [[ $# -eq 8 && -f "$2" && "$3" == -k && "$4" == "$keychain" && "$5" == -P &&
+         "$6" == "$CERTIFICATE_PASSWORD" && "$7" == -T && "$8" == /usr/bin/codesign ]] || exit 2
+      ;;
+    set-key-partition-list)
+      [[ $# -eq 7 && "$2" == -S && "$3" == apple-tool:,apple:,codesign: &&
+         "$4" == -s && "$5" == -k && "$6" == "$(cat "$MOCK_KEYCHAIN_PASSWORD")" &&
+         "$7" == "$keychain" ]] || exit 2
+      grep -qx import "$MOCK_LOG" || exit 3
+      ;;
+  esac
   [[ "$command" != "$MOCK_FAIL" ]] || exit 9
 }
 mock_codesign() {
@@ -239,23 +305,29 @@ class ReleaseSigningTests(unittest.TestCase):
         self.addCleanup(self.work.cleanup)
         self.root = Path(self.work.name)
         self.log = self.root / "events"
+        self.argv_log = self.root / "security-argv"
+        self.keychain_password = self.root / "keychain-password"
         self.github_env = self.root / "github-env"
 
-    def run_step(self, fail_command=""):
+    def run_step(self, fail_command="", certificate_password="dummy password with spaces"):
         self.log.write_text("")
+        self.argv_log.write_text("")
         self.github_env.write_text("")
         env = dict(
             os.environ,
             RUNNER_TEMP=str(self.root),
             EXPECTED_KEYCHAIN_NAME="app-signing.keychain-db",
             CERTIFICATE_BASE64="ZHVtbXk=",  # dummy, not a real certificate
-            CERTIFICATE_PASSWORD="dummy password with spaces",
+            CERTIFICATE_PASSWORD=certificate_password,
             CERTIFICATE_IDENTITY="Developer ID Application: Test",
             RELEASE_APP_DIR=str(self.root / "release app"),
             APP_NAME="Transnote",
             GITHUB_WORKSPACE=str(ROOT),
             GITHUB_ENV=str(self.github_env),
             MOCK_LOG=str(self.log),
+            MOCK_ARGV_LOG=str(self.argv_log),
+            MOCK_KEYCHAIN_PASSWORD=str(self.keychain_password),
+            MOCK_SPLIT_SECURITY_LINE=SPLIT_SECURITY_LINE,
             MOCK_FAIL=fail_command,
         )
         return subprocess.run(
@@ -301,6 +373,38 @@ class ReleaseSigningTests(unittest.TestCase):
                 self.assertEqual(self.github_env.read_text(), "")
 
 
+    def test_passwords_are_passed_via_stdin_not_security_arguments(self):
+        password = 'dummy "quoted" pass\\word \'single\' $HOME `x` with spaces'
+        result = self.run_step(certificate_password=password)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        argv = self.argv_log.read_text()
+        keychain_password = self.keychain_password.read_text()
+        self.assertEqual(len(keychain_password), 64)
+        self.assertNotIn(password, argv)
+        self.assertNotIn(keychain_password, argv)
+        self.assertNotIn(password, result.stdout + result.stderr)
+        self.assertNotIn(keychain_password, result.stdout + result.stderr)
+        self.assertEqual(argv.splitlines().count("-i"), 4)
+
+    def test_temporary_keychain_password_is_random_per_run(self):
+        passwords = set()
+        for _ in range(2):
+            result = self.run_step()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            passwords.add(self.keychain_password.read_text())
+        self.assertEqual(len(passwords), 2)
+
+    def test_password_with_newline_is_rejected_before_import(self):
+        result = self.run_step(certificate_password="dummy\nsecurity-command")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("must not contain newline", result.stderr)
+        events = self.log.read_text().splitlines()
+        self.assertNotIn("import", events)
+        self.assertNotIn("codesign", events)
+        self.assertEqual(events[-1], "delete-keychain")
+        self.assertFalse((self.root / "certificate.p12").exists())
+        self.assertEqual(self.github_env.read_text(), "")
+
 class ReleaseDMGSigningTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -321,22 +425,28 @@ class ReleaseDMGSigningTests(unittest.TestCase):
         self.addCleanup(self.work.cleanup)
         self.root = Path(self.work.name)
         self.log = self.root / "events"
+        self.argv_log = self.root / "security-argv"
+        self.keychain_password = self.root / "keychain-password"
         self.versioned_dmg = self.root / "Transnote-1.0.0.dmg"
         self.latest_dmg = self.root / "Transnote.dmg"
         self.versioned_dmg.write_bytes(b"signed dmg bytes")
 
-    def run_step(self, fail_command=""):
+    def run_step(self, fail_command="", certificate_password="dummy password with spaces"):
         self.log.write_text("")
+        self.argv_log.write_text("")
         env = dict(
             os.environ,
             RUNNER_TEMP=str(self.root),
             EXPECTED_KEYCHAIN_NAME="dmg-signing.keychain-db",
             CERTIFICATE_BASE64="ZHVtbXk=",
-            CERTIFICATE_PASSWORD="dummy password with spaces",
+            CERTIFICATE_PASSWORD=certificate_password,
             CERTIFICATE_IDENTITY="Developer ID Application: Test",
             VERSIONED_DMG=str(self.versioned_dmg),
             LATEST_DMG=str(self.latest_dmg),
             MOCK_LOG=str(self.log),
+            MOCK_ARGV_LOG=str(self.argv_log),
+            MOCK_KEYCHAIN_PASSWORD=str(self.keychain_password),
+            MOCK_SPLIT_SECURITY_LINE=SPLIT_SECURITY_LINE,
             MOCK_FAIL=fail_command,
         )
         return subprocess.run(
