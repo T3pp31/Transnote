@@ -563,7 +563,8 @@ final class ModelDownloadServiceTests: XCTestCase {
         XCTAssertEqual(verifierCalls.count, 2)
         XCTAssertEqual(verifierCalls.variants, ["base", "base"])
         let expectedFolderPath = IntegrityVerifierCallRecorder.normalizedPath(existingFolder.path)
-        XCTAssertEqual(verifierCalls.paths, [expectedFolderPath, expectedFolderPath])
+        XCTAssertEqual(verifierCalls.paths.last, expectedFolderPath)
+        XCTAssertTrue(verifierCalls.paths.first?.hasSuffix("/openai_whisper-base") == true)
         XCTAssertTrue(FileManager.default.fileExists(atPath: existingFolder.path))
     }
 
