@@ -458,6 +458,27 @@ final class ModelDownloadServiceTests: XCTestCase {
         }
     }
 
+    func testModelIntegrityValidatorHandlesSymlinkedParentDirectories() throws {
+        let realParent = temporaryRoot.appendingPathComponent("real-parent", isDirectory: true)
+        let linkedParent = temporaryRoot.appendingPathComponent("linked-parent", isDirectory: true)
+        try FileManager.default.createDirectory(at: realParent, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: linkedParent, withDestinationURL: realParent)
+
+        let folder = linkedParent.appendingPathComponent("openai_whisper-test", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("model".utf8).write(to: folder.appendingPathComponent("config.json"))
+
+        XCTAssertNoThrow(
+            try ModelIntegrityValidator.validate(
+                whisperKitModelName: "test",
+                downloadedFolder: folder,
+                expectedFiles: [
+                    "config.json": "9372c470eeadd5ecd9c3c74c2b3cb633f8e2f2fad799250a0f70d652b6b825e4"
+                ]
+            )
+        )
+    }
+
     func testModelIntegrityValidatorRejectsUnsupportedModelAndSymlink() throws {
         let folder = temporaryRoot.appendingPathComponent("openai_whisper-test", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
