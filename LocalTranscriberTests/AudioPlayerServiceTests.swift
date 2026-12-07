@@ -1,4 +1,5 @@
 import XCTest
+import Combine
 @testable import LocalTranscriber
 
 @MainActor
@@ -135,6 +136,29 @@ final class AudioPlayerServiceTests: XCTestCase {
             viewModel.playbackPositionText == "00:10"
         }
         XCTAssertTrue(updated, "再生位置コールバックで playbackPositionText が更新されること")
+    }
+
+    func testPlaybackPositionUpdatesPublishOnlyWhenDisplayedSecondChanges() {
+        var dependencies = AppDependencies()
+        dependencies.audioPlayer = service
+        let viewModel = MainWindowViewModel(dependencies: dependencies)
+
+        viewModel.updatePlaybackPosition(current: 0, duration: 10)
+        XCTAssertEqual(viewModel.playbackPositionText, "00:10")
+
+        var changeCount = 0
+        let cancellable = viewModel.objectWillChange.sink { _ in changeCount += 1 }
+        defer { cancellable.cancel() }
+
+        for step in 1...9 {
+            viewModel.updatePlaybackPosition(current: Double(step) * 0.05, duration: 10)
+        }
+        XCTAssertEqual(changeCount, 0, "表示上の残り秒数が変わらない更新では再描画を通知しないこと")
+        XCTAssertEqual(viewModel.playbackPositionText, "00:10")
+
+        viewModel.updatePlaybackPosition(current: 0.55, duration: 10)
+        XCTAssertEqual(changeCount, 1, "残り秒数が変わったときだけ通知すること")
+        XCTAssertEqual(viewModel.playbackPositionText, "00:09")
     }
 
     func testOnSegmentFinishedCallbackFires() async throws {
