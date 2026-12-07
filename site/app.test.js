@@ -380,9 +380,13 @@ test('renderReleaseList produces identical DOM regardless of fetch resolution or
   }
 });
 
-test('privacy statement documents update-check network access and opt-out', function () {
+test('privacy statement documents model and update-check network access', function () {
   const html = fs.readFileSync(require('path').join(__dirname, 'index.html'), 'utf8');
-  assert.ok(html.includes('アップデート確認時は GitHub API へネットワーク接続します'));
-  assert.ok(html.includes('アップデート確認は設定で無効化できます'));
-  assert.ok(!html.includes('モデルの取得時のみ'));
+  const privacyMatch = html.match(/<section class="panel">\s*<h2>プライバシー<\/h2>([\s\S]*?)<\/section>/);
+  assert.ok(privacyMatch, 'privacy section not found');
+  const privacyText = privacyMatch[1].replace(/\s+/g, ' ');
+  for (const keyword of ['Hugging Face', 'GitHub API', '無効化']) {
+    assert.ok(privacyText.includes(keyword), keyword + ' is not documented');
+  }
+  assert.ok(!privacyText.includes('モデルの取得時のみ'));
 });
