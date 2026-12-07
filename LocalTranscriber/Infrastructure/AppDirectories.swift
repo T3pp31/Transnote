@@ -67,12 +67,35 @@ enum AppDirectories {
         applicationSupport.appendingPathComponent("TempTranscripts", isDirectory: true)
     }
 
+    /// 以前の途中本文チェックポイントと同じ既存ディレクトリを、一時音声チャンク専用に再利用する。
+    /// 文字起こし本文は保存せず、起動時と設定画面のクリア操作で残存物を削除する。
     static var checkpointDirectory: URL {
         applicationSupport.appendingPathComponent("Checkpoints", isDirectory: true)
     }
 
+    /// 旧版の途中本文チェックポイントと、クラッシュ時に残った音声チャンクを削除する。
+    /// 文字起こし中に呼ばないこと。アプリ起動時に使用し、Settings からも同じディレクトリを空にできる。
+    @discardableResult
+    static func cleanupTransientCheckpointData(directory: URL = checkpointDirectory) -> Bool {
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        } catch {
+            return false
+        }
+        return clearDirectory(directory)
+    }
+
     static func ensureDirectoriesExist() {
-        let directories = [applicationSupport, modelsDirectory, exportsDirectory, importsDirectory, dropStagingDirectory, historyDirectory, tempTranscriptsDirectory, checkpointDirectory]
+        let directories = [
+            applicationSupport,
+            modelsDirectory,
+            exportsDirectory,
+            importsDirectory,
+            dropStagingDirectory,
+            historyDirectory,
+            tempTranscriptsDirectory,
+            checkpointDirectory,
+        ]
         for directory in directories {
             try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         }

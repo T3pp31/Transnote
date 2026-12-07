@@ -6,6 +6,14 @@ struct LocalTranscriberApp: App {
 
     init() {
         AppDirectories.ensureDirectoriesExist()
+        // 旧版が残した途中本文チェックポイントと、クラッシュ時に残った音声チャンクを起動時に除去する。
+        // 起動直後は文字起こしが実行されていないため、アクティブな一時ファイルは存在しない。
+        if !AppDirectories.cleanupTransientCheckpointData() {
+            AppLogger.error(
+                "Transient checkpoint cleanup failed",
+                logger: AppLogger.fileAccess
+            )
+        }
         // Imports/ に残った古い一時ファイルや完了済み音声を自動クリーンアップする。
         // 起動処理をブロックしないようバックグラウンドで実行する。
         Task.detached(priority: .utility) {

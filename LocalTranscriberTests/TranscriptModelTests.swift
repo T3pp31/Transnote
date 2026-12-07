@@ -186,6 +186,25 @@ final class TranscriptModelTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: root) }
     }
 
+    func testCleanupTransientCheckpointDataRemovesLegacyTextAndAudioChunks() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        XCTAssertTrue(AppDirectories.cleanupTransientCheckpointData(directory: root))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: root.path))
+
+        let nested = root.appendingPathComponent("nested", isDirectory: true)
+        try FileManager.default.createDirectory(at: nested, withIntermediateDirectories: true)
+        try Data("checkpoint text".utf8).write(to: root.appendingPathComponent("\(UUID().uuidString).json"))
+        try Data("audio".utf8).write(to: root.appendingPathComponent("chunk-test-0.m4a"))
+        try Data("nested audio".utf8).write(to: nested.appendingPathComponent("chunk-test-1.m4a"))
+
+        XCTAssertTrue(AppDirectories.cleanupTransientCheckpointData(directory: root))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: root.path))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path), [])
+    }
+
     func testAppDirectoriesClearDirectoryReturnsFalseWhenRemovingEntryFails() throws {
         let fileManager = FileManager.default
         let root = fileManager.temporaryDirectory
