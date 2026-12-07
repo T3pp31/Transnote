@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Portable installer regression tests using local bundles and mocked macOS tools."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import plistlib
@@ -14,6 +15,7 @@ import unittest
 ROOT = Path(__file__).resolve().parent.parent
 MOCK = r'''#!/usr/bin/env python3
 import hashlib
+import json
 import os
 from pathlib import Path
 import plistlib
@@ -26,6 +28,9 @@ args = sys.argv[2:]
 run = Path(os.environ["MOCK_RUN"])
 with (run / "events").open("a") as log:
     log.write(command + " " + " ".join(args) + "\n")
+if command == "osascript":
+    with (run / "osascript.jsonl").open("a") as log:
+        log.write(json.dumps(args) + "\n")
 if command == "PlistBuddy":
     try:
         with open(args[2], "rb") as file:
@@ -199,6 +204,50 @@ class InstallerTests(unittest.TestCase):
         self.assert_clean()
         retry, _ = self.start("retry")
         self.assertEqual(self.result(retry)[0], 0)
+        self.assertEqual((self.target / "marker").read_text(), "new")
+        self.assert_clean()
+
+    def osascript_calls(self, run):
+        log = run / "osascript.jsonl"
+        if not log.exists():
+            return []
+        return [json.loads(line) for line in log.read_text().splitlines()]
+
+    def assert_constant_applescript(self, calls, value):
+        for call in calls:
+            sources = [call[i + 1] for i, arg in enumerate(call[:-1]) if arg == "-e"]
+            self.assertEqual(sources[0], "on run argv", call)
+            self.assertEqual(sources[-1], "end run", call)
+            for source in sources:
+                self.assertNotIn(value, source, "untrusted value reached AppleScript source")
+
+    def test_malicious_app_name_is_rejected_before_checksum_without_applescript_injection(self):
+        payload = 'Transnote" & (do shell script "touch /tmp/transnote-pwned") & "\nx'
+        config = plistlib.loads((self.volume / "distribution.plist").read_bytes())
+        config["AppName"] = payload
+        (self.volume / "distribution.plist").write_bytes(plistlib.dumps(config))
+        proc, run = self.start("malicious-app-name")
+        self.assertNotEqual(self.result(proc)[0], 0)
+        self.assert_no_install(run)
+        events = (run / "events").read_text()
+        self.assertIn("AppName が不正です", events)
+        self.assertNotIn("shasum ", events)
+        self.assertNotIn("hdiutil ", events)
+        calls = self.osascript_calls(run)
+        self.assertEqual(len(calls), 1, calls)
+        self.assert_constant_applescript(calls, "do shell script")
+        self.assertEqual((self.target / "marker").read_text(), "old")
+        self.assert_clean()
+
+    def test_app_name_is_passed_to_applescript_as_argv(self):
+        proc, run = self.start("argv-app-name")
+        self.assertEqual(self.result(proc)[0], 0)
+        calls = self.osascript_calls(run)
+        self.assertIn("tell application (item 1 of argv) to quit", calls[0])
+        self.assertEqual(calls[0][-1], "Transnote")
+        self.assertEqual(calls[-1][-1], "Transnote")
+        self.assert_constant_applescript(calls, '"Transnote"')
+        self.assert_constant_applescript(calls, "Transnote を Applications")
         self.assertEqual((self.target / "marker").read_text(), "new")
         self.assert_clean()
 

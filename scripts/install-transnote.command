@@ -6,8 +6,11 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PLIST="${SCRIPT_DIR}/distribution.plist"
 APPLICATIONS_DIR="${TRANSNOTE_INSTALL_DIR:-/Applications}"
 
+# AppleScript のソースは固定し、可変値は argv として渡す（コード注入防止）。
 fail() {
-  osascript -e "display alert \"Transnote インストールエラー\" message \"${1}\" as critical" >/dev/null 2>&1 || true
+  osascript -e 'on run argv' \
+    -e 'display alert "Transnote インストールエラー" message (item 1 of argv) as critical' \
+    -e 'end run' "$1" >/dev/null 2>&1 || true
   exit 1
 }
 
@@ -135,6 +138,9 @@ if [[ ! -f "$PLIST" ]]; then
 fi
 
 APP_NAME="$(/usr/libexec/PlistBuddy -c "Print :AppName" "$PLIST")"
+if [[ ! "$APP_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+  fail "配布設定ファイル (distribution.plist) の AppName が不正です。インストールを中止しました。"
+fi
 BUNDLE_IDENTIFIER="$(/usr/libexec/PlistBuddy -c "Print :BundleIdentifier" "$PLIST" 2>/dev/null || true)"
 SOURCE_APP="${SCRIPT_DIR}/${APP_NAME}.app"
 TARGET_APP="${APPLICATIONS_DIR}/${APP_NAME}.app"
@@ -255,7 +261,8 @@ trap 'exit 143' TERM
 # 既存パス（シンボリックリンクを含む）を再利用せず、所有者だけが使える領域を作る。
 TMP_STAGE="$(mktemp -d "${TMPDIR:-/tmp}/transnote-install.XXXXXX")" || fail "一時ステージディレクトリを作成できませんでした。"
 BACKUP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/transnote-backup.XXXXXX")" || fail "バックアップディレクトリを作成できませんでした。"
-osascript -e "tell application \"${APP_NAME}\" to quit" >/dev/null 2>&1 || true
+osascript -e 'on run argv' -e 'tell application (item 1 of argv) to quit' -e 'end run' \
+  "$APP_NAME" >/dev/null 2>&1 || true
 sleep 1
 
 if ! ditto "$SOURCE_APP" "${TMP_STAGE}/${APP_NAME}.app"; then
@@ -297,5 +304,7 @@ rm -rf "$BACKUP_DIR" "$TMP_STAGE"
 
 eject_installer_volume
 
-osascript -e "display alert \"Transnote をインストールしました\" message \"${APP_NAME} を Applications フォルダに配置しました。\" buttons {\"OK\"} default button \"OK\"" >/dev/null 2>&1 || true
+osascript -e 'on run argv' \
+  -e 'display alert "Transnote をインストールしました" message ((item 1 of argv) & " を Applications フォルダに配置しました。") buttons {"OK"} default button "OK"' \
+  -e 'end run' "$APP_NAME" >/dev/null 2>&1 || true
 open "$TARGET_APP" || true
