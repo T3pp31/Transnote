@@ -918,9 +918,11 @@ final class MainWindowViewModel: ObservableObject {
                 }.value
                 guard activeJobID == job.id else { return }
                 currentTranscript = transcript
-                baselineTranscriptText = transcript.fullText
-                transcriptText = TranscriptTextSanitizer.presentableText(from: transcript.fullText)
+                let presentedText = TranscriptTextSanitizer.presentableText(from: transcript.fullText)
                     ?? TranscriptTextSanitizer.sanitize(transcript.fullText)
+                // 未編集の完了直後を dirty と誤判定しないよう、表示する本文を基準にする。
+                baselineTranscriptText = presentedText
+                transcriptText = presentedText
                 isEditingTranscript = !Self.hasPlayableSegments(in: transcript)
                 audioPlayer.load(url: file.url)
                 uiState = .done
