@@ -282,6 +282,26 @@ final class TranscriptModelTests: XCTestCase {
         XCTAssertTrue(partialUpdateConfig.validationErrors.contains("allowedUpdateDownloadHosts is empty"))
     }
 
+    func testAppConfigReportsRecommendedModelIDsMissingFromModels() {
+        func modelEntry(_ id: String) -> [String: Any] {
+            ["id": id, "displayName": id, "whisperKitModelName": id]
+        }
+        let completeConfig = AppConfig(dictionary: [
+            "DefaultModelID": "base",
+            "Models": RecommendedModelID.allCases.map { modelEntry($0.rawValue) }
+        ])
+        XCTAssertFalse(completeConfig.validationErrors.contains { $0.hasPrefix("recommended model ID") })
+
+        let missingSmallConfig = AppConfig(dictionary: [
+            "DefaultModelID": "base",
+            "Models": [modelEntry("tiny"), modelEntry("base")]
+        ])
+        let missingSmallErrors = missingSmallConfig.validationErrors
+        XCTAssertTrue(missingSmallErrors.contains("recommended model ID 'small' is not present in Models"))
+        XCTAssertFalse(missingSmallErrors.contains("recommended model ID 'tiny' is not present in Models"))
+        XCTAssertFalse(missingSmallErrors.contains("recommended model ID 'base' is not present in Models"))
+    }
+
     func testLargeV3ModelNamesMatchConfiguredVariants() throws {
         let appBundle = Bundle(for: MainWindowViewModel.self)
         let config = AppConfig(bundle: appBundle)
