@@ -138,7 +138,7 @@ if [[ ! -f "$PLIST" ]]; then
 fi
 
 APP_NAME="$(/usr/libexec/PlistBuddy -c "Print :AppName" "$PLIST")"
-if [[ ! "$APP_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+if [[ ! "$APP_NAME" =~ ^[0-9A-Za-z._-]+$ ]]; then
   fail "配布設定ファイル (distribution.plist) の AppName が不正です。インストールを中止しました。"
 fi
 BUNDLE_IDENTIFIER="$(/usr/libexec/PlistBuddy -c "Print :BundleIdentifier" "$PLIST" 2>/dev/null || true)"
