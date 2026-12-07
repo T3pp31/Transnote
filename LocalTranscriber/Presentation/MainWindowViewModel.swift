@@ -1111,8 +1111,11 @@ final class MainWindowViewModel: ObservableObject {
     }
 
     /// 現在の再生位置とセグメント長から残り時間を表示する。
+    /// 時刻監視は 0.05 秒間隔で呼ばれるため、秒単位の表示が変わるときだけ公開して再描画を間引く。
     func updatePlaybackPosition(current: TimeInterval, duration: TimeInterval) {
-        playbackPositionText = Self.remainingTimeText(current: current, duration: duration)
+        let text = Self.remainingTimeText(current: current, duration: duration)
+        guard text != playbackPositionText else { return }
+        playbackPositionText = text
     }
 
     private static func remainingTimeText(current: TimeInterval, duration: TimeInterval) -> String {

@@ -218,10 +218,11 @@ struct TranscriptEditorView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 4) {
                 ForEach(segments) { segment in
+                    let isPlaying = playingSegmentID == segment.id
                     SegmentPlaybackRow(
                         segment: segment,
-                        isPlaying: playingSegmentID == segment.id,
-                        playbackPositionText: playbackPositionText,
+                        isPlaying: isPlaying,
+                        playbackPositionText: isPlaying ? playbackPositionText : "",
                         isPaused: isSegmentPaused,
                         onTap: { onSegmentTap(segment) },
                         onPause: onSegmentPause,
@@ -314,10 +315,7 @@ private struct SegmentPlaybackRow: View {
             }
 
             if isPlaying, !playbackPositionText.isEmpty {
-                Text("残り \(playbackPositionText)")
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(Color.accentColor)
-                    .accessibilityLabel("残り時間 \(playbackPositionText)")
+                SegmentRemainingTimeLabel(text: playbackPositionText)
             }
 
             TextField("", text: Binding(
@@ -362,5 +360,16 @@ private struct SegmentPlaybackRow: View {
             return Color.secondary.opacity(0.08)
         }
         return Color.clear
+    }
+}
+
+private struct SegmentRemainingTimeLabel: View {
+    let text: String
+
+    var body: some View {
+        Text("残り \(text)")
+            .font(.caption2.monospacedDigit())
+            .foregroundStyle(Color.accentColor)
+            .accessibilityLabel("残り時間 \(text)")
     }
 }
