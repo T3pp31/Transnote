@@ -278,6 +278,7 @@ print("PASS: test-audit.md contains no local absolute paths or ephemeral /tmp/ l
 PY
 
 python3 "$ROOT/scripts/test-release-signing.py"
+python3 "$ROOT/scripts/test-release-trust-policy.py"
 python3 "$ROOT/scripts/test-release-action-security.py"
 python3 "$ROOT/scripts/test-release-ref-ancestry.py"
 python3 "$ROOT/scripts/test-release-checkout-ref.py"

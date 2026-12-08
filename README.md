@@ -165,7 +165,7 @@ plist のその他の設定は維持される。生成対象の設定は直接�
 `--check` はファイルを書き換えずに生成漏れを検出し、PR の CI と Pages デプロイ時にも実行される。
 生成処理の回帰テストは `python3 scripts/test-generate-site-config.py`（Release script tests にも含む）。
 
-Release ビルドと DMG 作成は `v*.*.*` タグの push で GitHub Actions が自動実行する。未署名配布のため GitHub Secrets は不要。運用詳細は [docs/distribution.md](docs/distribution.md) を参照。
+Release ビルドと DMG 作成は `v*.*.*` タグの push で GitHub Actions が自動実行する。通常のリリースには署名・公証用 GitHub Secrets が必要で、未署名リリースは `workflow_dispatch` の明示的な opt-in のみ許可される。運用詳細は [docs/distribution.md](docs/distribution.md) を参照。
 
 ## ドキュメント
 

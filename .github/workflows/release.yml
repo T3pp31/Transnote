@@ -10,6 +10,11 @@ on:
         description: 'Release version tag (e.g. v0.1.0). Defaults to the pushed tag.'
         required: false
         type: string
+      allow_unsigned_release:
+        description: 'Explicitly allow a release without Developer ID signing/notarization (development or emergency use only).'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -29,6 +34,7 @@ jobs:
       # Share only availability flags; raw credentials belong to their consuming steps.
       HAS_SIGNING_SECRETS: ${{ secrets.MACOS_CERTIFICATE != '' && secrets.MACOS_CERTIFICATE_PWD != '' && secrets.MACOS_CERTIFICATE_IDENTITY != '' }}
       HAS_NOTARIZATION_SECRETS: ${{ secrets.APPLE_API_KEY != '' && secrets.APPLE_API_KEY_ID != '' && secrets.APPLE_API_ISSUER != '' }}
+      ALLOW_UNSIGNED_RELEASE: ${{ github.event.inputs.allow_unsigned_release == 'true' }}
     steps:
       # バージョンの正規化・検証はこの1ステップに集約し、checkout 前に実行する。
       - name: Resolve release version
@@ -77,6 +83,12 @@ jobs:
             echo "Release ref $RELEASE_REF ($head_sha) must be an ancestor of main." >&2
             exit 1
           fi
+
+      - name: Require release trust secrets
+        run: |
+          set -euo pipefail
+          source ./scripts/release-trust-policy.sh
+          require_release_trust_secrets
 
       - name: Setup Xcode
         id: xcode_config
@@ -293,6 +305,14 @@ jobs:
           xcrun stapler staple "$VERSIONED_DMG"
           xcrun stapler validate "$VERSIONED_DMG"
           cp "$VERSIONED_DMG" "$LATEST_DMG"
+
+      - name: Verify signed and notarized release state
+        env:
+          VERSIONED_DMG: ${{ steps.dmg.outputs.dmg_path }}
+        run: |
+          set -euo pipefail
+          source ./scripts/release-trust-policy.sh
+          verify_release_trust_state "$VERSIONED_DMG"
 
       - name: Compute SHA256 checksums
         id: checksum
