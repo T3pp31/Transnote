@@ -173,6 +173,26 @@ def validate_config(config):
         raise ValueError("architecture config has no layers")
     if not isinstance(config.get("rules"), list):
         raise ValueError("architecture config has no rules list")
+
+    layer_paths = []
+    for layer, definition in config["layers"].items():
+        paths = definition.get("paths")
+        if not isinstance(paths, list) or not paths:
+            raise ValueError(f"architecture layer {layer} has no paths")
+        for raw_path in paths:
+            if not isinstance(raw_path, str) or not raw_path.strip("/"):
+                raise ValueError(f"architecture layer {layer} has an invalid path: {raw_path}")
+            normalized = raw_path.rstrip("/")
+            for existing_layer, existing_path in layer_paths:
+                if normalized == existing_path:
+                    raise ValueError(
+                        f"architecture layer paths overlap: {layer} and {existing_layer} both use {normalized}"
+                    )
+                if normalized.startswith(existing_path + "/") or existing_path.startswith(normalized + "/"):
+                    raise ValueError(
+                        f"architecture layer paths overlap: {normalized} ({layer}) and {existing_path} ({existing_layer})"
+                    )
+            layer_paths.append((layer, normalized))
     valid_kinds = {"forbidden_imports", "forbidden_symbols", "forbidden_patterns"}
     for rule in config["rules"]:
         missing = {"id", "layers", "kind", "message", "fix"} - set(rule)
@@ -194,7 +214,10 @@ def validate_config(config):
             for pattern in patterns:
                 if "name" not in pattern or "pattern" not in pattern:
                     raise ValueError(f"{rule['id']} has an incomplete pattern")
-                re.compile(pattern["pattern"])
+                try:
+                    re.compile(pattern["pattern"])
+                except re.error as error:
+                    raise ValueError(f"{rule['id']} has invalid regex for {pattern['name']}: {error}") from error
 
 
 def scan_file(path, root, config):
@@ -231,7 +254,11 @@ def scan_file(path, root, config):
         if rule["kind"] == "forbidden_imports":
             imports = set(rule["imports"])
             for line_number, line in enumerate(lines, start=1):
-                match = re.match(r"^\s*import\s+(?:class|struct|enum|protocol|func|var)?\s*([A-Za-z_][A-Za-z0-9_]*)", line)
+                match = re.match(
+                    r"^\s*(?:@[A-Za-z_][A-Za-z0-9_]*(?:\([^\n]*\))?\s+)*"
+                    r"import\s+(?:class|struct|enum|protocol|func|var)?\s*([A-Za-z_][A-Za-z0-9_]*)",
+                    line,
+                )
                 if match and match.group(1) in imports:
                     add(line_number, match.group(1))
         elif rule["kind"] == "forbidden_symbols":
@@ -263,8 +290,19 @@ def scan(root, config):
         source_root = root / source_root_name
         if not source_root.is_dir():
             raise ValueError(f"source root not found: {source_root}")
+        unclassified = []
         for path in sorted(source_root.rglob("*.swift")):
-            occurrences.extend(scan_file(path, root, config))
+            relative = path.relative_to(root).as_posix()
+            if layer_for(relative, config["layers"]) is None:
+                unclassified.append(relative)
+            else:
+                occurrences.extend(scan_file(path, root, config))
+        if unclassified:
+            raise ValueError(
+                "Swift files are not assigned to an architecture layer: "
+                + ", ".join(unclassified)
+                + ". Add the owning layer path to Config/architecture.json."
+            )
     return occurrences
 
 
@@ -293,6 +331,13 @@ def load_baseline(path):
 
 
 def write_baseline(path, occurrences):
+    existing_reasons = {}
+    if path.exists():
+        try:
+            _, existing_reasons = load_baseline(path)
+        except ValueError:
+            existing_reasons = {}
+
     grouped = defaultdict(list)
     for occurrence in occurrences:
         grouped[occurrence_key(occurrence)].append(occurrence.line_hash)
@@ -305,7 +350,8 @@ def write_baseline(path, occurrences):
                 "file": file,
                 "symbol": symbol,
                 "line_hashes": hashes,
-                "reason": "Existing violation accepted temporarily during the architecture migration.",
+                "reason": existing_reasons.get((rule, file, symbol))
+                or "Existing violation accepted temporarily during the architecture migration.",
             }
         )
     payload = {"version": 1, "entries": entries}
@@ -348,13 +394,16 @@ def print_uncovered(occurrences, uncovered):
     print(f"  total: {count} unapproved occurrence(s)")
 
 
-def print_stale(stale):
+def print_stale(stale, reasons):
     print("Architecture baseline contains entries for violations that no longer exist:")
     count = 0
     for (rule, file, symbol), hashes in sorted(stale.items()):
         amount = sum(hashes.values())
         count += amount
         print(f"  {file}: {rule}: {symbol}: {amount} stale occurrence(s)")
+        reason = reasons.get((rule, file, symbol))
+        if reason:
+            print(f"    accepted reason: {reason}")
     print(f"  total: {count} stale occurrence(s)")
     print("  fix: remove or regenerate only the cleared baseline entries after confirming no replacement violation was introduced.")
 
@@ -388,7 +437,7 @@ def main(argv=None):
             print(f"Wrote {len(occurrences)} architecture baseline occurrence(s) to {baseline_path}")
             return 0
 
-        baseline, _ = load_baseline(baseline_path)
+        baseline, baseline_reasons = load_baseline(baseline_path)
         unknown_rules = sorted({key[0] for key in baseline} - {rule["id"] for rule in config["rules"]})
         if unknown_rules:
             raise ValueError(f"baseline references unknown architecture rules: {', '.join(unknown_rules)}")
@@ -401,7 +450,7 @@ def main(argv=None):
         if stale:
             if uncovered:
                 print()
-            print_stale(stale)
+            print_stale(stale, baseline_reasons)
             failed = True
         if failed:
             return 1

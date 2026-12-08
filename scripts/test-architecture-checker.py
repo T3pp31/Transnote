@@ -235,6 +235,173 @@ class ArchitectureCheckerTests(unittest.TestCase):
             self.assertEqual(status, 2)
             self.assertIn("unknown architecture rules", stderr)
 
+    def test_unclassified_swift_file_is_configuration_error(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.write_fixture(
+                root,
+                {"LocalTranscriber/Unclassified.swift": "struct OutsideLayers {}\n"},
+            )
+
+            status, _, stderr = self.run_checker(root)
+
+            self.assertEqual(status, 2)
+            self.assertIn("not assigned to an architecture layer", stderr)
+            self.assertIn("LocalTranscriber/Unclassified.swift", stderr)
+
+    def test_overlapping_layer_paths_are_configuration_error(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.make_config()
+            config["layers"]["services"]["paths"] = ["LocalTranscriber/Presentation/GeneratedServices"]
+            self.write_fixture(
+                root,
+                {"LocalTranscriber/Presentation/View.swift": "struct View {}\n"},
+                config=config,
+            )
+
+            status, _, stderr = self.run_checker(root)
+
+            self.assertEqual(status, 2)
+            self.assertIn("layer paths overlap", stderr)
+
+    def test_unknown_layer_in_rule_is_configuration_error(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.make_config()
+            config["rules"][0]["layers"] = ["presentaton"]
+            self.write_fixture(
+                root,
+                {"LocalTranscriber/Presentation/View.swift": "struct View {}\n"},
+                config=config,
+            )
+
+            status, _, stderr = self.run_checker(root)
+
+            self.assertEqual(status, 2)
+            self.assertIn("unknown layers: presentaton", stderr)
+
+    def test_invalid_pattern_is_configuration_error_without_traceback(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.make_config()
+            config["rules"][2]["patterns"][0]["pattern"] = "["
+            self.write_fixture(
+                root,
+                {"LocalTranscriber/Presentation/View.swift": "struct View {}\n"},
+                config=config,
+            )
+
+            status, _, stderr = self.run_checker(root)
+
+            self.assertEqual(status, 2)
+            self.assertIn("invalid regex", stderr)
+            self.assertNotIn("Traceback", stderr)
+
+    def test_attributed_import_is_scanned(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.write_fixture(
+                root,
+                {
+                    "LocalTranscriber/Presentation/View.swift": (
+                        "@preconcurrency import SwiftUI\n"
+                        "@testable import WhisperKit\n"
+                    )
+                },
+            )
+
+            status, stdout, _ = self.run_checker(root)
+
+            self.assertEqual(status, 1)
+            self.assertIn("View.swift:1: TEST-IMPORTS: SwiftUI", stdout)
+            self.assertIn("View.swift:2: TEST-IMPORTS: WhisperKit", stdout)
+            self.assertIn("total: 2 unapproved occurrence(s)", stdout)
+
+    def test_multiline_and_raw_string_scanning_resumes_after_delimiter(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.write_fixture(
+                root,
+                {
+                    "LocalTranscriber/Presentation/View.swift": (
+                        "let note = \"\"\"\n"
+                        "FileManager inside a multiline string\n"
+                        "\"\"\"\n"
+                        "let manager = FileManager.default\n"
+                        "let raw = #\"UserDefaults inside a raw string\"#\n"
+                        "let defaults = UserDefaults.standard\n"
+                    )
+                },
+            )
+
+            status, stdout, _ = self.run_checker(root)
+
+            self.assertEqual(status, 1)
+            self.assertIn("View.swift:4: TEST-SYMBOLS: FileManager", stdout)
+            self.assertIn("View.swift:6: TEST-SYMBOLS: UserDefaults", stdout)
+            self.assertIn("total: 2 unapproved occurrence(s)", stdout)
+
+    def test_baseline_allows_whitespace_only_formatting(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            file_name = "LocalTranscriber/Presentation/View.swift"
+            self.write_fixture(
+                root,
+                {file_name: "struct View { let manager = FileManager.default }\n"},
+            )
+            self.assertEqual(self.run_checker(root, "--write-baseline")[0], 0)
+            (root / file_name).write_text(
+                "  struct   View { let manager = FileManager.default }\n",
+                encoding="utf-8",
+            )
+
+            status, stdout, _ = self.run_checker(root)
+
+            self.assertEqual(status, 0)
+            self.assertIn("1 existing violation occurrence(s)", stdout)
+
+    def test_changed_baseline_line_reports_uncovered_and_stale(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            file_name = "LocalTranscriber/Presentation/View.swift"
+            self.write_fixture(
+                root,
+                {file_name: "struct View { let manager = FileManager.default }\n"},
+            )
+            self.assertEqual(self.run_checker(root, "--write-baseline")[0], 0)
+            (root / file_name).write_text(
+                "struct View { let manager = FileManager() }\n",
+                encoding="utf-8",
+            )
+
+            status, stdout, _ = self.run_checker(root)
+
+            self.assertEqual(status, 1)
+            self.assertIn("total: 1 unapproved occurrence(s)", stdout)
+            self.assertIn("total: 1 stale occurrence(s)", stdout)
+
+    def test_write_baseline_preserves_existing_reason(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.write_fixture(
+                root,
+                {"LocalTranscriber/Presentation/View.swift": "struct View { let manager = FileManager.default }\n"},
+            )
+            self.assertEqual(self.run_checker(root, "--write-baseline")[0], 0)
+            baseline_path = root / "Config/architecture-baseline.json"
+            baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+            baseline["entries"][0]["reason"] = "Legacy composition root migration is still in progress."
+            baseline_path.write_text(json.dumps(baseline), encoding="utf-8")
+
+            self.assertEqual(self.run_checker(root, "--write-baseline")[0], 0)
+
+            rewritten = json.loads(baseline_path.read_text(encoding="utf-8"))
+            self.assertEqual(
+                rewritten["entries"][0]["reason"],
+                "Legacy composition root migration is still in progress.",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
