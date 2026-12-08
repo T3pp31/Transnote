@@ -41,7 +41,7 @@ struct ModelDownloadService: Sendable {
         retryDelayNanoseconds: @escaping @Sendable (Int) -> UInt64 = { attempt in
             UInt64(pow(2.0, Double(attempt - 1))) * 1_000_000_000
         },
-        sleepClock: any SleepClock = ContinuousSleepClock()
+        sleepClock: any SleepClock
     ) {
         self.modelsRoot = modelsRoot
         self.modelAvailability = modelAvailability ?? ModelAvailabilityService(modelsRoot: modelsRoot)

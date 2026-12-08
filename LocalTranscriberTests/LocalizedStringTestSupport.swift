@@ -54,7 +54,7 @@ func makeTestMainWindowViewModel(
     if let modelDownloadService {
         resolvedDownloadService = modelDownloadService
     } else {
-        resolvedDownloadService = ModelDownloadService(modelAvailability: resolvedAvailability)
+        resolvedDownloadService = ModelDownloadService(modelAvailability: resolvedAvailability, sleepClock: sleepClock)
     }
 
     return MainWindowViewModel(

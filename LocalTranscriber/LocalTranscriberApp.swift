@@ -44,13 +44,13 @@ struct SharedDependencies {
             savePanelPresenter: NSSavePanelPresenter(),
             settings: settings,
             modelAvailability: modelAvailability,
-            modelDownloadService: ModelDownloadService(modelAvailability: modelAvailability),
+            modelDownloadService: ModelDownloadService(modelAvailability: modelAvailability, sleepClock: sleepClock),
             audioPlayer: AudioPlayerService(),
             historyStore: historyStore,
             fileExistsChecker: { FileManager.default.fileExists(atPath: $0) },
             audioDurationLoader: AVAudioDurationLoader(),
             systemActions: systemActions,
-            sleepClock: ContinuousSleepClock()
+            sleepClock: sleepClock
         )
     }
 }

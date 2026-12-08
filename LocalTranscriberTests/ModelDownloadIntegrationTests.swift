@@ -10,7 +10,7 @@ final class ModelDownloadIntegrationTests: XCTestCase {
 
         // 保存結果と進捗通知は同じ実ダウンロードで検証し、tiny の二重取得を避ける。
         let progress = DownloadProgressRecorder()
-        let service = ModelDownloadService(modelsRoot: modelsRoot)
+        let service = ModelDownloadService(modelsRoot: modelsRoot, sleepClock: ContinuousSleepClock())
         let path = try await service.downloadIfNeeded(
             whisperKitModelName: "tiny",
             modelDisplayName: "Tiny"

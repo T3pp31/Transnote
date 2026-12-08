@@ -67,6 +67,7 @@ APP_SOURCES = [
 
 TEST_SOURCES = [
     "LocalTranscriberTests/WorkflowReducerTests.swift",
+    "LocalTranscriberTests/OffMainActorTests.swift",
     "LocalTranscriberTests/DocumentReducerTests.swift",
     "LocalTranscriberTests/PlaybackReducerTests.swift",
     "LocalTranscriberTests/FeedbackReducerTests.swift",

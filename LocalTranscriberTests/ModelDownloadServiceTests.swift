@@ -14,7 +14,8 @@ final class ModelDownloadServiceTests: XCTestCase {
         service = ModelDownloadService(
             modelsRoot: temporaryRoot,
             modelAvailability: availability,
-            verifyModelIntegrity: { _, _ in }
+            verifyModelIntegrity: { _, _ in },
+            sleepClock: ContinuousSleepClock()
         )
     }
 
@@ -82,7 +83,8 @@ final class ModelDownloadServiceTests: XCTestCase {
         let failingService = ModelDownloadService(
             modelsRoot: temporaryRoot,
             modelAvailability: availability,
-            fileManager: ModelDeletionFailingFileManager()
+            fileManager: ModelDeletionFailingFileManager(),
+            sleepClock: ContinuousSleepClock()
         )
 
         XCTAssertThrowsError(try failingService.deleteModel(whisperKitModelName: "base")) { error in
@@ -294,7 +296,8 @@ final class ModelDownloadServiceTests: XCTestCase {
                 try FileManager.default.createDirectory(at: createdHidden, withIntermediateDirectories: true)
                 throw URLError(.timedOut)
             },
-            retryDelayNanoseconds: { _ in 0 }
+            retryDelayNanoseconds: { _ in 0 },
+            sleepClock: ContinuousSleepClock()
         )
 
         do {
@@ -325,7 +328,8 @@ final class ModelDownloadServiceTests: XCTestCase {
                 try FileManager.default.createDirectory(at: createdPartial, withIntermediateDirectories: true)
                 throw AppError.fileAccessDenied
             },
-            retryDelayNanoseconds: { _ in 0 }
+            retryDelayNanoseconds: { _ in 0 },
+            sleepClock: ContinuousSleepClock()
         )
 
         do {
@@ -349,7 +353,8 @@ final class ModelDownloadServiceTests: XCTestCase {
                 try FileManager.default.createDirectory(at: invalidFolder, withIntermediateDirectories: true)
                 return invalidFolder
             },
-            retryDelayNanoseconds: { _ in 0 }
+            retryDelayNanoseconds: { _ in 0 },
+            sleepClock: ContinuousSleepClock()
         )
 
         do {
@@ -390,7 +395,8 @@ final class ModelDownloadServiceTests: XCTestCase {
                 return finalFolder
             },
             verifyModelIntegrity: { _, _ in },
-            retryDelayNanoseconds: { _ in 0 }
+            retryDelayNanoseconds: { _ in 0 },
+            sleepClock: ContinuousSleepClock()
         )
 
         let result = try await service.downloadIfNeeded(whisperKitModelName: "base", modelDisplayName: "Base")
@@ -553,7 +559,8 @@ final class ModelDownloadServiceTests: XCTestCase {
                     throw ModelIntegrityError.hashMismatch("config.json")
                 }
             },
-            retryDelayNanoseconds: { _ in 0 }
+            retryDelayNanoseconds: { _ in 0 },
+            sleepClock: ContinuousSleepClock()
         )
 
         let result = try await service.downloadIfNeeded(whisperKitModelName: "base", modelDisplayName: "Base")
@@ -583,7 +590,8 @@ final class ModelDownloadServiceTests: XCTestCase {
             verifyModelIntegrity: { _, _ in
                 throw CancellationError()
             },
-            retryDelayNanoseconds: { _ in 0 }
+            retryDelayNanoseconds: { _ in 0 },
+            sleepClock: ContinuousSleepClock()
         )
 
         do {
@@ -611,7 +619,8 @@ final class ModelDownloadServiceTests: XCTestCase {
             verifyModelIntegrity: { _, _ in
                 throw ModelIntegrityError.hashMismatch("config.json")
             },
-            retryDelayNanoseconds: { _ in 0 }
+            retryDelayNanoseconds: { _ in 0 },
+            sleepClock: ContinuousSleepClock()
         )
 
         do {
