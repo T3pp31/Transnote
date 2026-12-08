@@ -3,7 +3,6 @@ import Foundation
 /// AppDirectories 上の容量計測とクリアを行う Infrastructure adapter。
 /// いずれの操作も MainActor に隔離しないため、呼び出し側は await するだけで cooperative pool 上で実行される。
 struct AppDirectoriesStorageManager: AppStorageManaging {
-    init() {}
 
     func sizeBytes(of category: AppStorageCategory) async -> Int64 {
         AppDirectories.directorySize(of: directory(for: category))
