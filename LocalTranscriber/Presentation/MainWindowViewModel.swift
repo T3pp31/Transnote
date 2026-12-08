@@ -117,7 +117,7 @@ final class MainWindowViewModel: ObservableObject {
     }
 
     private var lastRecoverableAction: RecoverableAction?
-    private var workflowState = WorkflowState()
+    @Published private var workflowState = WorkflowState()
     private(set) var transcriptionTask: Task<Void, Never>?
     private var modelDownloadTask: Task<Void, Never>?
     private(set) var importTask: Task<Void, Never>?
@@ -330,7 +330,6 @@ final class MainWindowViewModel: ObservableObject {
         let effect = WorkflowReducer.reduce(&nextState, event: event)
         switch effect {
         case .started, .finished, .cancelled:
-            objectWillChange.send()
             workflowState = nextState
         case .rejectedBusy, .ignored:
             break
