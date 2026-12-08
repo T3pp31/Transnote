@@ -42,7 +42,8 @@ func makeTestMainWindowViewModel(
     historyStore: any TranscriptHistoryStoring = HistoryStore(),
     fileExistsChecker: @escaping (String) -> Bool = { FileManager.default.fileExists(atPath: $0) },
     audioDurationLoader: any AudioDurationLoading = AVAudioDurationLoader(),
-    systemActions: (any SystemActionPerforming)? = nil
+    systemActions: (any SystemActionPerforming)? = nil,
+    sleepClock: any SleepClock = ContinuousSleepClock()
 ) -> MainWindowViewModel {
     let resolvedSavePanelPresenter: any SavePanelPresenting = savePanelPresenter ?? NSSavePanelPresenter()
     let resolvedSystemActions: any SystemActionPerforming = systemActions ?? AppKitSystemActions()
@@ -70,6 +71,7 @@ func makeTestMainWindowViewModel(
         historyStore: historyStore,
         fileExistsChecker: fileExistsChecker,
         audioDurationLoader: audioDurationLoader,
-        systemActions: resolvedSystemActions
+        systemActions: resolvedSystemActions,
+        sleepClock: sleepClock
     )
 }

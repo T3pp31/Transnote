@@ -53,15 +53,25 @@
   "rules": [
     {
       "id": "ARCH-APPLICATION-001",
-      "layers": ["application"],
+      "layers": [
+        "application"
+      ],
       "kind": "forbidden_imports",
-      "imports": ["SwiftUI", "AppKit", "AVFoundation", "WhisperKit", "Combine"],
+      "imports": [
+        "SwiftUI",
+        "AppKit",
+        "AVFoundation",
+        "WhisperKit",
+        "Combine"
+      ],
       "message": "Application workflow logic must remain independent of UI, media, reactive, and transcription frameworks.",
       "fix": "Keep reducers and use-case decisions in Application as pure state transitions. Move framework integration to Presentation or Infrastructure adapters."
     },
     {
       "id": "ARCH-APPLICATION-002",
-      "layers": ["application"],
+      "layers": [
+        "application"
+      ],
       "kind": "forbidden_symbols",
       "symbols": [
         "FileManager",
@@ -91,7 +101,9 @@
     },
     {
       "id": "ARCH-APPLICATION-003",
-      "layers": ["application"],
+      "layers": [
+        "application"
+      ],
       "kind": "forbidden_symbols",
       "symbols": [
         "MainWindowViewModel",
@@ -117,31 +129,55 @@
     },
     {
       "id": "ARCH-DOMAIN-001",
-      "layers": ["domain"],
+      "layers": [
+        "domain"
+      ],
       "kind": "forbidden_imports",
-      "imports": ["SwiftUI", "AppKit", "AVFoundation", "WhisperKit", "Combine"],
+      "imports": [
+        "SwiftUI",
+        "AppKit",
+        "AVFoundation",
+        "WhisperKit",
+        "Combine"
+      ],
       "message": "Domain must remain platform-independent and must not import UI, media, reactive, or transcription frameworks.",
       "fix": "Move the dependent behavior to Application, Presentation, or Infrastructure. Keep Domain types pure and synchronously testable."
     },
     {
       "id": "ARCH-DOMAIN-002",
-      "layers": ["domain"],
+      "layers": [
+        "domain"
+      ],
       "kind": "forbidden_symbols",
-      "symbols": ["UserDefaults", "ProcessInfo", "FileManager", "URLSession", "NSLocalizedString"],
+      "symbols": [
+        "UserDefaults",
+        "ProcessInfo",
+        "FileManager",
+        "URLSession",
+        "NSLocalizedString"
+      ],
       "message": "Domain code must not perform I/O, read process state, observe framework events, or own user-facing localization.",
       "fix": "Move persistence and process inspection behind Infrastructure adapters, move use-case orchestration to Application, and move display strings to Presentation. Inject values as plain domain data."
     },
     {
       "id": "ARCH-PRESENTATION-001",
-      "layers": ["presentation"],
+      "layers": [
+        "presentation"
+      ],
       "kind": "forbidden_imports",
-      "imports": ["AppKit", "AVFoundation", "WhisperKit"],
+      "imports": [
+        "AppKit",
+        "AVFoundation",
+        "WhisperKit"
+      ],
       "message": "Presentation must not import platform service APIs or the transcription engine directly.",
       "fix": "Put the platform interaction behind an Application port and an Infrastructure adapter. Presentation should only render state and emit user intents."
     },
     {
       "id": "ARCH-PRESENTATION-002",
-      "layers": ["presentation"],
+      "layers": [
+        "presentation"
+      ],
       "kind": "forbidden_symbols",
       "symbols": [
         "WhisperKitTranscriber",
@@ -164,7 +200,9 @@
     },
     {
       "id": "ARCH-PRESENTATION-003",
-      "layers": ["presentation"],
+      "layers": [
+        "presentation"
+      ],
       "kind": "forbidden_symbols",
       "symbols": [
         "FileManager",
@@ -182,23 +220,35 @@
     },
     {
       "id": "ARCH-SERVICES-001",
-      "layers": ["services"],
+      "layers": [
+        "services"
+      ],
       "kind": "forbidden_imports",
-      "imports": ["SwiftUI", "AppKit"],
+      "imports": [
+        "SwiftUI",
+        "AppKit"
+      ],
       "message": "Services must not depend on UI frameworks.",
       "fix": "Move UI state and rendering back to Presentation. Services should expose framework-independent operations and data."
     },
     {
       "id": "ARCH-INFRA-001",
-      "layers": ["infrastructure"],
+      "layers": [
+        "infrastructure"
+      ],
       "kind": "forbidden_imports",
-      "imports": ["SwiftUI", "WhisperKit"],
+      "imports": [
+        "SwiftUI",
+        "WhisperKit"
+      ],
       "message": "Infrastructure must not depend on SwiftUI view composition or cross the transcription engine boundary.",
       "fix": "Keep AppKit/Foundation adapters small and platform-specific in Infrastructure. Put transcription integration in the designated WhisperKit adapter boundary."
     },
     {
       "id": "ARCH-DOMAIN-003",
-      "layers": ["domain"],
+      "layers": [
+        "domain"
+      ],
       "kind": "forbidden_symbols",
       "symbols": [
         "AppDirectories",
@@ -223,7 +273,9 @@
     },
     {
       "id": "ARCH-SERVICES-002",
-      "layers": ["services"],
+      "layers": [
+        "services"
+      ],
       "kind": "forbidden_symbols",
       "symbols": [
         "WorkflowReducer",
@@ -269,7 +321,9 @@
     },
     {
       "id": "ARCH-INFRA-002",
-      "layers": ["infrastructure"],
+      "layers": [
+        "infrastructure"
+      ],
       "kind": "forbidden_symbols",
       "symbols": [
         "WhisperKitTranscriber",
@@ -310,9 +364,18 @@
     },
     {
       "id": "ARCH-WHISPERKIT-001",
-      "layers": ["app", "presentation", "application", "domain", "infrastructure", "services"],
+      "layers": [
+        "app",
+        "presentation",
+        "application",
+        "domain",
+        "infrastructure",
+        "services"
+      ],
       "kind": "forbidden_imports",
-      "imports": ["WhisperKit"],
+      "imports": [
+        "WhisperKit"
+      ],
       "exempt_files": [
         "LocalTranscriber/Services/WhisperKitTranscriber.swift",
         "LocalTranscriber/Services/ModelDownloadService.swift"
@@ -322,9 +385,21 @@
     },
     {
       "id": "ARCH-WHISPERKIT-002",
-      "layers": ["app", "presentation", "application", "domain", "infrastructure", "services"],
+      "layers": [
+        "app",
+        "presentation",
+        "application",
+        "domain",
+        "infrastructure",
+        "services"
+      ],
       "kind": "forbidden_symbols",
-      "symbols": ["WhisperKit", "WhisperKitConfig", "WhisperTokenizer", "TranscriptionSegment"],
+      "symbols": [
+        "WhisperKit",
+        "WhisperKitConfig",
+        "WhisperTokenizer",
+        "TranscriptionSegment"
+      ],
       "exempt_files": [
         "LocalTranscriber/Services/WhisperKitTranscriber.swift",
         "LocalTranscriber/Services/ModelDownloadService.swift"
@@ -334,15 +409,30 @@
     },
     {
       "id": "ARCH-COMPOSITION-001",
-      "layers": ["presentation", "application", "domain", "infrastructure", "services"],
+      "layers": [
+        "presentation",
+        "application",
+        "domain",
+        "infrastructure",
+        "services"
+      ],
       "kind": "forbidden_symbols",
-      "symbols": ["SharedDependencies"],
+      "symbols": [
+        "SharedDependencies"
+      ],
       "message": "The composition root dependency container must not leak into lower layers.",
       "fix": "Inject only the narrow dependency each lower-layer type needs from the App composition root. Tests may construct SharedDependencies directly to verify composition wiring."
     },
     {
       "id": "ARCH-SINGLETON-001",
-      "layers": ["presentation", "application", "domain", "infrastructure", "services", "tests"],
+      "layers": [
+        "presentation",
+        "application",
+        "domain",
+        "infrastructure",
+        "services",
+        "tests"
+      ],
       "kind": "forbidden_patterns",
       "patterns": [
         {
@@ -364,6 +454,73 @@
       ],
       "message": "A global singleton is being used as a service locator, hiding the real dependency graph and contaminating tests.",
       "fix": "Inject the dependency through an initializer from the App composition root. Tests should construct isolated fixtures instead of mutating shared process state."
+    },
+    {
+      "id": "ARCH-CONC-001",
+      "layers": [
+        "domain",
+        "application",
+        "presentation",
+        "services",
+        "infrastructure"
+      ],
+      "kind": "forbidden_symbols",
+      "symbols": [
+        "Task.sleep"
+      ],
+      "message": "Direct Task.sleep in product code hides timing dependencies and makes tests slow or flaky.",
+      "fix": "Inject the SleepClock port and await clock.sleep(nanoseconds:) instead. ContinuousSleepClock in Infrastructure is the single containment point."
+    },
+    {
+      "id": "ARCH-CONC-002",
+      "layers": [
+        "domain",
+        "application",
+        "presentation",
+        "services",
+        "infrastructure"
+      ],
+      "kind": "forbidden_symbols",
+      "symbols": [
+        "Task.detached"
+      ],
+      "message": "Task.detached escapes structured concurrency: it inherits no actor, priority, or cancellation and is easy to leak.",
+      "fix": "Prefer a plain Task in the caller's context plus an injected nonisolated async port for blocking I/O, or a nonisolated async function. Keep unavoidable detached use inside a reviewed abstraction."
+    },
+    {
+      "id": "ARCH-CONC-003",
+      "layers": [
+        "domain",
+        "application",
+        "presentation",
+        "services",
+        "infrastructure"
+      ],
+      "kind": "forbidden_symbols",
+      "symbols": [
+        "@unchecked Sendable"
+      ],
+      "message": "@unchecked Sendable opts out of compiler-enforced concurrency safety.",
+      "fix": "Protect mutable state with a lock or actor and conform to Sendable safely, or isolate the type to an actor. New unchecked conformances are not accepted."
+    },
+    {
+      "id": "ARCH-CONC-004",
+      "layers": [
+        "domain",
+        "application",
+        "presentation",
+        "services",
+        "infrastructure"
+      ],
+      "kind": "forbidden_symbols",
+      "symbols": [
+        "try!",
+        "fatalError",
+        "preconditionFailure",
+        "as!"
+      ],
+      "message": "Force operations crash the app on unexpected input instead of surfacing a recoverable error.",
+      "fix": "Model the failure in the type system or throw a typed error. Compile-time-constant regex compilation is the only accepted try! use and must stay in the baseline."
     }
   ]
 }

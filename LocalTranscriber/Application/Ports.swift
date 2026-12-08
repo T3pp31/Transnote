@@ -99,6 +99,12 @@ protocol UpdateChecking: Sendable {
     func checkForUpdate() async -> UpdateOffer?
 }
 
+/// 時間経過を提供するポート。debounce・retry・auto-dismiss のタイミングをテストで決定化するために使う。
+/// 製品コードで生の sleep を直接呼ばず、この port を注入する。
+protocol SleepClock: Sendable {
+    func sleep(nanoseconds: UInt64) async throws
+}
+
 /// OS のユーザー可視操作を提供するポート。
 @MainActor
 protocol SystemActionPerforming: Sendable {

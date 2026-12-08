@@ -8,7 +8,7 @@ struct MainWindowView: View {
     @ObservedObject private var settings: AppSettings
     private let audioImportService: any AudioImporting
     private let copyDiagnostics: () -> Void
-    private let transcriptSearcher: any TranscriptSearching
+    private let makeHistorySearchViewModel: () -> HistorySearchViewModel
     private let appStorage: any AppStorageManaging
     private let becameActivePublisher: AnyPublisher<Void, Never>
     @State private var showingSettings = false
@@ -24,7 +24,7 @@ struct MainWindowView: View {
         updateChecker: UpdateCheckViewModel,
         audioImportService: any AudioImporting,
         copyDiagnostics: @escaping () -> Void,
-        transcriptSearcher: any TranscriptSearching,
+        makeHistorySearchViewModel: @escaping () -> HistorySearchViewModel,
         appStorage: any AppStorageManaging,
         becameActivePublisher: AnyPublisher<Void, Never>
     ) {
@@ -33,7 +33,7 @@ struct MainWindowView: View {
         _updateChecker = ObservedObject(wrappedValue: updateChecker)
         self.audioImportService = audioImportService
         self.copyDiagnostics = copyDiagnostics
-        self.transcriptSearcher = transcriptSearcher
+        self.makeHistorySearchViewModel = makeHistorySearchViewModel
         self.appStorage = appStorage
         self.becameActivePublisher = becameActivePublisher
     }
@@ -160,7 +160,7 @@ struct MainWindowView: View {
             )
         }
         .sheet(isPresented: $showingHistory) {
-            HistorySheet(transcriptSearcher: transcriptSearcher)
+            HistorySheet(makeSearchModel: makeHistorySearchViewModel)
         }
         .overlay(alignment: .top) {
             if let toast = viewModel.toast {
@@ -496,8 +496,8 @@ private struct HistorySheet: View {
     @StateObject private var searchModel: HistorySearchViewModel
     @State private var query: String = ""
 
-    init(transcriptSearcher: any TranscriptSearching) {
-        _searchModel = StateObject(wrappedValue: HistorySearchViewModel(historyStore: transcriptSearcher))
+    init(makeSearchModel: () -> HistorySearchViewModel) {
+        _searchModel = StateObject(wrappedValue: makeSearchModel())
     }
 
     var body: some View {
