@@ -7,13 +7,21 @@ struct SharedDependencies {
     let updateCheckService: any UpdateChecking
 
     init(
-        fileAccess: SecurityScopedFileAccess = SecurityScopedFileAccess(),
-        settings: AppSettings = AppSettings(),
-        updateCheckService: any UpdateChecking = UpdateCheckService()
+        fileAccess: SecurityScopedFileAccess,
+        settings: AppSettings,
+        updateCheckService: any UpdateChecking
     ) {
         self.fileAccess = fileAccess
         self.settings = settings
         self.updateCheckService = updateCheckService
+    }
+
+    static func makeDefault() -> SharedDependencies {
+        SharedDependencies(
+            fileAccess: SecurityScopedFileAccess(),
+            settings: AppSettings(),
+            updateCheckService: UpdateCheckService()
+        )
     }
 
     func makeMainWindowViewModel() -> MainWindowViewModel {
@@ -31,7 +39,7 @@ struct LocalTranscriberApp: App {
 
     @MainActor
     init() {
-        let sharedDependencies = SharedDependencies()
+        let sharedDependencies = SharedDependencies.makeDefault()
         self.sharedDependencies = sharedDependencies
         _updateChecker = StateObject(
             wrappedValue: UpdateCheckViewModel(

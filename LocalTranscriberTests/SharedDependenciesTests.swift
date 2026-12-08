@@ -17,7 +17,11 @@ final class SharedDependenciesTests: XCTestCase {
 
     func testWindowViewModelsUseInjectedFileAccess() {
         let fileAccess = SecurityScopedFileAccess()
-        let dependencies = SharedDependencies(fileAccess: fileAccess)
+        let dependencies = SharedDependencies(
+            fileAccess: fileAccess,
+            settings: AppSettings(),
+            updateCheckService: UpdateCheckService()
+        )
         let firstViewModel = dependencies.makeMainWindowViewModel()
         let secondViewModel = dependencies.makeMainWindowViewModel()
 
@@ -32,7 +36,11 @@ final class SharedDependenciesTests: XCTestCase {
 
         let settings = AppSettings(defaults: defaults)
         let targetModel = try XCTUnwrap(settings.models.first { $0.id != settings.selectedModelID })
-        let dependencies = SharedDependencies(settings: settings)
+        let dependencies = SharedDependencies(
+            fileAccess: SecurityScopedFileAccess(),
+            settings: settings,
+            updateCheckService: UpdateCheckService()
+        )
         let firstViewModel = dependencies.makeMainWindowViewModel()
         let secondViewModel = dependencies.makeMainWindowViewModel()
         XCTAssertFalse(firstViewModel === secondViewModel)
