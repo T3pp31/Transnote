@@ -6,16 +6,6 @@ struct SharedDependencies {
     let settings: AppSettings
     let updateCheckService: any UpdateChecking
 
-    init(
-        fileAccess: SecurityScopedFileAccess,
-        settings: AppSettings,
-        updateCheckService: any UpdateChecking
-    ) {
-        self.fileAccess = fileAccess
-        self.settings = settings
-        self.updateCheckService = updateCheckService
-    }
-
     static func makeDefault() -> SharedDependencies {
         SharedDependencies(
             fileAccess: SecurityScopedFileAccess(),
