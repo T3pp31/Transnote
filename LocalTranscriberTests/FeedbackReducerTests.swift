@@ -62,6 +62,26 @@ final class FeedbackReducerTests: XCTestCase {
         XCTAssertEqual(state.criticalErrorMessage, "critical message")
     }
 
+    func testDismissCriticalClearsCriticalErrorAndKeepsToast() {
+        var state = FeedbackState()
+        let toastID = UUID()
+        _ = FeedbackReducer.reduce(&state, event: .presentCritical(title: "critical", message: "critical message"))
+        _ = FeedbackReducer.reduce(
+            &state,
+            event: .showToast(id: toastID, text: "toast", icon: "info", hasAction: false)
+        )
+
+        _ = FeedbackReducer.reduce(&state, event: .dismissCritical)
+
+        XCTAssertNil(state.errorMessage)
+        XCTAssertNil(state.criticalErrorTitle)
+        XCTAssertNil(state.criticalErrorMessage)
+        XCTAssertNil(state.inlineErrorTitle)
+        XCTAssertNil(state.inlineErrorMessage)
+        XCTAssertFalse(state.canRetryError)
+        XCTAssertEqual(state.toast?.id, toastID)
+    }
+
     func testToastDurationDependsOnAction() {
         var state = FeedbackState()
         let plainID = UUID()
@@ -78,6 +98,20 @@ final class FeedbackReducerTests: XCTestCase {
             event: .showToast(id: actionID, text: "action", icon: "info", hasAction: true)
         )
         XCTAssertEqual(state.toast?.dismissAfterNanoseconds, 7_000_000_000)
+    }
+
+    func testMatchingToastDismissalClearsToast() {
+        var state = FeedbackState()
+        let toastID = UUID()
+        _ = FeedbackReducer.reduce(
+            &state,
+            event: .showToast(id: toastID, text: "toast", icon: "info", hasAction: false)
+        )
+
+        let effect = FeedbackReducer.reduce(&state, event: .dismissToast(id: toastID))
+
+        XCTAssertEqual(effect, .changed)
+        XCTAssertNil(state.toast)
     }
 
     func testStaleToastDismissalIsIgnored() {

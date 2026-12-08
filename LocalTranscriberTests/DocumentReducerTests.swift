@@ -83,6 +83,38 @@ final class DocumentReducerTests: XCTestCase {
         XCTAssertFalse(state.hasNonEmptyTranscriptText)
     }
 
+    func testPrepareTranscriptionClearsTranscriptAndEditingStateWhilePreservingBaseline() throws {
+        var state = DocumentState()
+        let transcript = makeTranscript(segmentTexts: ["first", "second"])
+        _ = DocumentReducer.reduce(&state, event: .completeTranscription(transcript, presentedText: "first\nsecond"))
+        let firstID = try XCTUnwrap(state.currentTranscript?.segments[0].id)
+        _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: firstID, text: "first edit"))
+
+        _ = DocumentReducer.reduce(&state, event: .prepareTranscription)
+
+        XCTAssertNil(state.currentTranscript)
+        XCTAssertEqual(state.transcriptText, "")
+        XCTAssertEqual(state.baselineTranscriptText, "first\nsecond")
+        XCTAssertFalse(state.isEditingTranscript)
+        XCTAssertFalse(state.hasSegmentTextEdits)
+        XCTAssertFalse(state.hasNonEmptyTranscriptText)
+        XCTAssertNil(state.activeSegmentDraftID)
+    }
+
+    func testCompleteTranscriptionResetsSegmentEditFlag() throws {
+        var state = DocumentState()
+        let firstTranscript = makeTranscript(segmentTexts: ["first"])
+        _ = DocumentReducer.reduce(&state, event: .completeTranscription(firstTranscript, presentedText: "first"))
+        let segmentID = try XCTUnwrap(state.currentTranscript?.segments[0].id)
+        _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: segmentID, text: "edited"))
+        XCTAssertTrue(state.hasSegmentTextEdits)
+
+        let nextTranscript = makeTranscript(segmentTexts: ["next"])
+        _ = DocumentReducer.reduce(&state, event: .completeTranscription(nextTranscript, presentedText: "next"))
+
+        XCTAssertFalse(state.hasSegmentTextEdits)
+    }
+
     func testWhitespaceOnlyTranscriptIsNotExportableContent() {
         var state = DocumentState()
 
@@ -147,6 +179,20 @@ final class DocumentReducerTests: XCTestCase {
         XCTAssertNil(state.activeSegmentDraftID)
         XCTAssertEqual(state.transcriptText, "first edit\nsecond")
         XCTAssertTrue(state.hasNonEmptyTranscriptText)
+    }
+
+    func testCommitExportSynchronizesStoredTextWithExportedTranscript() throws {
+        var state = DocumentState()
+        let transcript = makeTranscript(segmentTexts: ["first", "second"])
+        _ = DocumentReducer.reduce(&state, event: .completeTranscription(transcript, presentedText: "first\nsecond"))
+        _ = DocumentReducer.reduce(&state, event: .updateFullText("first edited\nsecond"))
+        var exportedTranscript = try XCTUnwrap(state.currentTranscript)
+        exportedTranscript.applyFullTextEdit("exported\nsecond")
+
+        _ = DocumentReducer.reduce(&state, event: .commitExport(exportedTranscript))
+
+        XCTAssertEqual(state.transcriptText, "exported\nsecond")
+        XCTAssertEqual(state.baselineTranscriptText, "exported\nsecond")
     }
 
     func testRestoreSetsBaselineEditingModeAndCleanSegmentState() {
