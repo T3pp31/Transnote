@@ -43,7 +43,7 @@ final class MainWindowViewModelProgressTests: XCTestCase {
     ) -> MainWindowViewModel {
         let root = modelsRoot ?? isolatedRoot.appendingPathComponent("Models", isDirectory: true)
         let availability = modelAvailability ?? ModelAvailabilityService(modelsRoot: root)
-        return MainWindowViewModel(
+        return makeTestMainWindowViewModel(
             transcriber: transcriber,
             audioImportService: AudioImportService(importsRoot: isolatedRoot.appendingPathComponent("Imports", isDirectory: true)),
             fileAccess: SecurityScopedFileAccess(),
@@ -621,7 +621,7 @@ final class MainWindowViewModelProgressTests: XCTestCase {
     // MARK: - Full Text & segment synchronization (#195)
 
     func testUpdateTranscriptTextSyncsMultiSegmentLinesOneToOne() {
-        viewModel = MainWindowViewModel(
+        viewModel = makeTestMainWindowViewModel(
             fileAccess: SecurityScopedFileAccess(),
             settings: AppSettings()
         )
@@ -644,7 +644,7 @@ final class MainWindowViewModelProgressTests: XCTestCase {
     }
 
     func testUpdateTranscriptTextSyncsInsertedAndDeletedLinesAnchoringUnchangedSegments() {
-        viewModel = MainWindowViewModel(
+        viewModel = makeTestMainWindowViewModel(
             fileAccess: SecurityScopedFileAccess(),
             settings: AppSettings()
         )
@@ -667,7 +667,7 @@ final class MainWindowViewModelProgressTests: XCTestCase {
     }
 
     func testUpdateTranscriptTextSyncsSingleLineEditAcrossMultipleSegments() {
-        viewModel = MainWindowViewModel(
+        viewModel = makeTestMainWindowViewModel(
             fileAccess: SecurityScopedFileAccess(),
             settings: AppSettings()
         )

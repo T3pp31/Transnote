@@ -1,4 +1,3 @@
-import UniformTypeIdentifiers
 import XCTest
 @testable import LocalTranscriber
 
@@ -584,7 +583,7 @@ final class MainWindowViewModelExportTests: XCTestCase {
             updatedAt: Date(timeIntervalSince1970: 1_700_000_000)
         )
         let editedMultiLineText = "編集後の前半\n編集後の後半"
-        let viewModel = MainWindowViewModel(
+        let viewModel = makeTestMainWindowViewModel(
             fileAccess: SecurityScopedFileAccess(),
             savePanelPresenter: StubSavePanelPresenter(url: destination),
             settings: AppSettings()
@@ -635,7 +634,7 @@ final class MainWindowViewModelExportTests: XCTestCase {
             segments: [firstSegment, secondSegment]
         )
 
-        let srtViewModel = MainWindowViewModel(
+        let srtViewModel = makeTestMainWindowViewModel(
             fileAccess: SecurityScopedFileAccess(),
             savePanelPresenter: StubSavePanelPresenter(url: srtDestination),
             settings: AppSettings()
@@ -662,7 +661,7 @@ final class MainWindowViewModelExportTests: XCTestCase {
         XCTAssertEqual(srtCommitted.segments.map(\.startTime), [0, 1.5])
         XCTAssertEqual(srtCommitted.segments.map(\.endTime), [1.5, 3.0])
 
-        let txtViewModel = MainWindowViewModel(
+        let txtViewModel = makeTestMainWindowViewModel(
             fileAccess: SecurityScopedFileAccess(),
             savePanelPresenter: StubSavePanelPresenter(url: txtDestination),
             settings: AppSettings()
@@ -681,7 +680,7 @@ final class MainWindowViewModelExportTests: XCTestCase {
     }
 
     private func makeViewModel(exportURL: URL?) -> MainWindowViewModel {
-        let viewModel = MainWindowViewModel(
+        let viewModel = makeTestMainWindowViewModel(
             fileAccess: SecurityScopedFileAccess(),
             savePanelPresenter: StubSavePanelPresenter(url: exportURL),
             settings: AppSettings()
@@ -709,7 +708,7 @@ final class MainWindowViewModelExportTests: XCTestCase {
 private struct StubSavePanelPresenter: SavePanelPresenting {
     let url: URL?
 
-    func presentSavePanel(defaultFileName: String, allowedContentTypes: [UTType], initialDirectoryURL: URL?) -> URL? {
+    func presentSavePanel(defaultFileName: String, allowedFileExtensions: [String], initialDirectoryURL: URL?) -> URL? {
         url
     }
 }

@@ -120,7 +120,7 @@ final class StorageSizeStateTests: XCTestCase {
         }
         // 初回判定でディレクトリ索引をキャッシュした状態から削除する。
         let availability = ModelAvailabilityService(modelsRoot: root)
-        let viewModel = MainWindowViewModel(
+        let viewModel = makeTestMainWindowViewModel(
             fileAccess: SecurityScopedFileAccess(),
             settings: settings,
             modelAvailability: availability
@@ -245,7 +245,7 @@ final class StorageSizeStateTests: XCTestCase {
             modelsRoot: root,
             directoryScanner: { _ in probe.scan() }
         )
-        let viewModel = MainWindowViewModel(
+        let viewModel = makeTestMainWindowViewModel(
             fileAccess: SecurityScopedFileAccess(),
             settings: settings,
             modelAvailability: availability

@@ -20,7 +20,8 @@ final class SharedDependenciesTests: XCTestCase {
         let dependencies = SharedDependencies(
             fileAccess: fileAccess,
             settings: AppSettings(),
-            updateCheckService: UpdateCheckService()
+            updateCheckService: UpdateCheckService(),
+            systemActions: AppKitSystemActions()
         )
         let firstViewModel = dependencies.makeMainWindowViewModel()
         let secondViewModel = dependencies.makeMainWindowViewModel()
@@ -39,7 +40,8 @@ final class SharedDependenciesTests: XCTestCase {
         let dependencies = SharedDependencies(
             fileAccess: SecurityScopedFileAccess(),
             settings: settings,
-            updateCheckService: UpdateCheckService()
+            updateCheckService: UpdateCheckService(),
+            systemActions: AppKitSystemActions()
         )
         let firstViewModel = dependencies.makeMainWindowViewModel()
         let secondViewModel = dependencies.makeMainWindowViewModel()

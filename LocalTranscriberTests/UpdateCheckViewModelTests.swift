@@ -7,7 +7,11 @@ final class UpdateCheckViewModelTests: XCTestCase {
     func testCheckOnLaunchCanRunAfterInitiallyDisabled() async {
         let settings = StubAppSettings(updateCheckEnabled: false)
         let checker = StubUpdateChecker(offer: makeOffer())
-        let viewModel = UpdateCheckViewModel(updateChecker: checker, settings: settings)
+        let viewModel = UpdateCheckViewModel(
+            updateChecker: checker,
+            settings: settings,
+            systemActions: AppKitSystemActions()
+        )
 
         // 無効時の複数回の呼び出しは、通信も起動時チェックの消費もしない。
         await assertNoCheck(checker) {
@@ -40,7 +44,11 @@ final class UpdateCheckViewModelTests: XCTestCase {
     func testCheckOnLaunchRunsOnlyOnceEvenWhenNoOfferIsReturned() async {
         let settings = StubAppSettings(updateCheckEnabled: true)
         let checker = StubUpdateChecker(offer: nil)
-        let viewModel = UpdateCheckViewModel(updateChecker: checker, settings: settings)
+        let viewModel = UpdateCheckViewModel(
+            updateChecker: checker,
+            settings: settings,
+            systemActions: AppKitSystemActions()
+        )
 
         await waitForResult(from: viewModel) {
             viewModel.checkOnLaunch()
@@ -58,7 +66,11 @@ final class UpdateCheckViewModelTests: XCTestCase {
     func testCheckNowCanRunRepeatedlyWhileAutomaticChecksAreDisabled() async {
         let settings = StubAppSettings(updateCheckEnabled: false)
         let checker = StubUpdateChecker(offer: makeOffer())
-        let viewModel = UpdateCheckViewModel(updateChecker: checker, settings: settings)
+        let viewModel = UpdateCheckViewModel(
+            updateChecker: checker,
+            settings: settings,
+            systemActions: AppKitSystemActions()
+        )
 
         viewModel.checkOnLaunch()
         for expectedCount in 1...2 {
