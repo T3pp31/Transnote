@@ -11,6 +11,9 @@ MARKETING_VERSION = "0.1.5"
 APP_SOURCES = [
     "LocalTranscriber/LocalTranscriberApp.swift",
     "LocalTranscriber/Application/WorkflowReducer.swift",
+    "LocalTranscriber/Application/DocumentReducer.swift",
+    "LocalTranscriber/Application/PlaybackReducer.swift",
+    "LocalTranscriber/Application/FeedbackReducer.swift",
     "LocalTranscriber/Domain/TranscriptionJob.swift",
     "LocalTranscriber/Domain/Transcript.swift",
     "LocalTranscriber/Domain/TranscriptSegment.swift",
@@ -55,6 +58,9 @@ APP_SOURCES = [
 
 TEST_SOURCES = [
     "LocalTranscriberTests/WorkflowReducerTests.swift",
+    "LocalTranscriberTests/DocumentReducerTests.swift",
+    "LocalTranscriberTests/PlaybackReducerTests.swift",
+    "LocalTranscriberTests/FeedbackReducerTests.swift",
     "LocalTranscriberTests/ExportServiceTests.swift",
     "LocalTranscriberTests/TranscriptModelTests.swift",
     "LocalTranscriberTests/HistorySearchViewModelTests.swift",

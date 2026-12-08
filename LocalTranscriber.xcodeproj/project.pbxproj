@@ -6,6 +6,9 @@
 	objects = {
 		F4177672BB524B0591D34938 /* LocalTranscriberApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 437307A109894F5488460299 /* LocalTranscriberApp.swift */; };
 		D847B1F7BCAFF74038C1ABBD /* WorkflowReducer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F938782F2E612E10E60D910E /* WorkflowReducer.swift */; };
+		E0E2E806D34148B0BE6E06F4 /* DocumentReducer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B30A4EE19214463993492CC7 /* DocumentReducer.swift */; };
+		49E2A6B088A24F11833335EC /* PlaybackReducer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAACD5880D7F442A9282FBFD /* PlaybackReducer.swift */; };
+		B6CF615DEB1246919EAE0EE8 /* FeedbackReducer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD4CC9FEF08A42499A7831C7 /* FeedbackReducer.swift */; };
 		FFE74DC643AA4F3A8861213C /* TranscriptionJob.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6CB8C460B9A448385B002F9 /* TranscriptionJob.swift */; };
 		A80E898095E3496AB6365C0D /* Transcript.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDD8963B208A4562B1B0056C /* Transcript.swift */; };
 		82268B121DAA42BE95A82356 /* TranscriptSegment.swift in Sources */ = {isa = PBXBuildFile; fileRef = E05CE073E6A44463A041E226 /* TranscriptSegment.swift */; };
@@ -75,6 +78,9 @@
 		A1B2C3D4E5F64789ABCDEF01 /* AudioFileNameResolverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C3D4E5F6A74889ABCDEF01 /* AudioFileNameResolverTests.swift */; };
 		AA01B001BF01A2B3C4D5E601 /* PerformanceBaselineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA01B001F101A2B3C4D5E602 /* PerformanceBaselineTests.swift */; };
 		DE6A6CA173B78B5A689ED8CE /* WorkflowReducerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AAC473849D77B8DD37FB295 /* WorkflowReducerTests.swift */; };
+		821BDAECBC404D5BA46D2B56 /* DocumentReducerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6FC1D69DDFC4043BEAF94F1 /* DocumentReducerTests.swift */; };
+		736B62C6E15E41A89FCE5BDF /* PlaybackReducerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 924F97BFB5E94F178AB81344 /* PlaybackReducerTests.swift */; };
+		FA6E87EAE3F14DBABFF7BF77 /* FeedbackReducerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0287084FF34A128A2395FB /* FeedbackReducerTests.swift */; };
 		F5326CA6E50F49C495FC25A5 /* Defaults.plist in Resources */ = {isa = PBXBuildFile; fileRef = 74BBA14A188041BFB33CAF0A /* Defaults.plist */; };
 		8F3B3951F2564EABA8D4178B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 558F41849BB04A75BA3E7CED /* Assets.xcassets */; };
 		DEADBEEF0324456089ABCDEF /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = DEADBEEF0424456089ABCDEF /* Localizable.xcstrings */; };
@@ -85,6 +91,9 @@
 		F1F2F3F4F5F60718293E4F03 /* LocalTranscriberUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LocalTranscriberUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		437307A109894F5488460299 /* LocalTranscriberApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalTranscriberApp.swift; sourceTree = "<group>"; };
 		F938782F2E612E10E60D910E /* WorkflowReducer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkflowReducer.swift; sourceTree = "<group>"; };
+		B30A4EE19214463993492CC7 /* DocumentReducer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentReducer.swift; sourceTree = "<group>"; };
+		CAACD5880D7F442A9282FBFD /* PlaybackReducer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackReducer.swift; sourceTree = "<group>"; };
+		BD4CC9FEF08A42499A7831C7 /* FeedbackReducer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedbackReducer.swift; sourceTree = "<group>"; };
 		D6CB8C460B9A448385B002F9 /* TranscriptionJob.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptionJob.swift; sourceTree = "<group>"; };
 		BDD8963B208A4562B1B0056C /* Transcript.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Transcript.swift; sourceTree = "<group>"; };
 		E05CE073E6A44463A041E226 /* TranscriptSegment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptSegment.swift; sourceTree = "<group>"; };
@@ -154,6 +163,9 @@
 		F1F2F3F4F5F60718293E4F02 /* LocalTranscriberUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalTranscriberUITests.swift; sourceTree = "<group>"; };
 		AA01B001F101A2B3C4D5E602 /* PerformanceBaselineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformanceBaselineTests.swift; sourceTree = "<group>"; };
 		9AAC473849D77B8DD37FB295 /* WorkflowReducerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkflowReducerTests.swift; sourceTree = "<group>"; };
+		A6FC1D69DDFC4043BEAF94F1 /* DocumentReducerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentReducerTests.swift; sourceTree = "<group>"; };
+		924F97BFB5E94F178AB81344 /* PlaybackReducerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackReducerTests.swift; sourceTree = "<group>"; };
+		AC0287084FF34A128A2395FB /* FeedbackReducerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedbackReducerTests.swift; sourceTree = "<group>"; };
 		B2C3D4E5F6A74889ABCDEF01 /* AudioFileNameResolverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioFileNameResolverTests.swift; sourceTree = "<group>"; };
 		74BBA14A188041BFB33CAF0A /* Defaults.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Defaults.plist; sourceTree = "<group>"; };
 		558F41849BB04A75BA3E7CED /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -184,6 +196,9 @@
 			isa = PBXGroup;
 			children = (
 				F938782F2E612E10E60D910E /* WorkflowReducer.swift */,
+				B30A4EE19214463993492CC7 /* DocumentReducer.swift */,
+				CAACD5880D7F442A9282FBFD /* PlaybackReducer.swift */,
+				BD4CC9FEF08A42499A7831C7 /* FeedbackReducer.swift */,
 			);
 			path = Application;
 			sourceTree = "<group>";
@@ -313,6 +328,9 @@
 				F4B02D58C9E3507B0D1F2C66 /* LocalizedStringTestSupport.swift */,
 				AA01B001F101A2B3C4D5E602 /* PerformanceBaselineTests.swift */,
 				9AAC473849D77B8DD37FB295 /* WorkflowReducerTests.swift */,
+				A6FC1D69DDFC4043BEAF94F1 /* DocumentReducerTests.swift */,
+				924F97BFB5E94F178AB81344 /* PlaybackReducerTests.swift */,
+				AC0287084FF34A128A2395FB /* FeedbackReducerTests.swift */,
 			);
 			path = LocalTranscriberTests;
 			sourceTree = "<group>";
@@ -463,6 +481,9 @@
 			files = (
 				F4177672BB524B0591D34938 /* LocalTranscriberApp.swift in Sources */,
 				D847B1F7BCAFF74038C1ABBD /* WorkflowReducer.swift in Sources */,
+				E0E2E806D34148B0BE6E06F4 /* DocumentReducer.swift in Sources */,
+				49E2A6B088A24F11833335EC /* PlaybackReducer.swift in Sources */,
+				B6CF615DEB1246919EAE0EE8 /* FeedbackReducer.swift in Sources */,
 				FFE74DC643AA4F3A8861213C /* TranscriptionJob.swift in Sources */,
 				A80E898095E3496AB6365C0D /* Transcript.swift in Sources */,
 				82268B121DAA42BE95A82356 /* TranscriptSegment.swift in Sources */,
@@ -547,6 +568,9 @@
 				E3A91C47B8D24F6A9C0E1B55 /* LocalizedStringTestSupport.swift in Sources */,
 				AA01B001BF01A2B3C4D5E601 /* PerformanceBaselineTests.swift in Sources */,
 				DE6A6CA173B78B5A689ED8CE /* WorkflowReducerTests.swift in Sources */,
+				821BDAECBC404D5BA46D2B56 /* DocumentReducerTests.swift in Sources */,
+				736B62C6E15E41A89FCE5BDF /* PlaybackReducerTests.swift in Sources */,
+				FA6E87EAE3F14DBABFF7BF77 /* FeedbackReducerTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
