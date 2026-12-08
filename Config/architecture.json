@@ -91,7 +91,6 @@
       "kind": "forbidden_symbols",
       "symbols": [
         "MainWindowViewModel",
-        "SavePanelPresenting",
         "NSSavePanelPresenter",
         "MainWindowView",
         "HistorySheetEmptyState",
@@ -185,9 +184,9 @@
       "id": "ARCH-INFRA-001",
       "layers": ["infrastructure"],
       "kind": "forbidden_imports",
-      "imports": ["SwiftUI", "AppKit", "WhisperKit"],
-      "message": "Infrastructure must not depend on UI frameworks or the transcription engine boundary.",
-      "fix": "Keep Infrastructure adapters small and platform-specific. Put transcription integration in the designated WhisperKit adapter boundary."
+      "imports": ["SwiftUI", "WhisperKit"],
+      "message": "Infrastructure must not depend on SwiftUI view composition or cross the transcription engine boundary.",
+      "fix": "Keep AppKit/Foundation adapters small and platform-specific in Infrastructure. Put transcription integration in the designated WhisperKit adapter boundary."
     },
     {
       "id": "ARCH-DOMAIN-003",
@@ -202,7 +201,6 @@
         "SupportedAudioTypes",
         "WhisperKitTranscriber",
         "AudioFileService",
-        "AudioFileInfo",
         "AudioImportService",
         "ExportService",
         "ModelAvailabilityService",
@@ -241,7 +239,6 @@
         "FeedbackToastState",
         "AppDependencies",
         "MainWindowViewModel",
-        "SavePanelPresenting",
         "NSSavePanelPresenter",
         "MainWindowView",
         "HistorySheetEmptyState",

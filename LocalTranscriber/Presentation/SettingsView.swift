@@ -14,6 +14,7 @@ struct SettingsView: View {
     let modelsRevision: Int
     let onModelsCleared: () -> Void
     let onImportsCleared: () -> Void
+    let onCopyDiagnostics: () -> Void
 
     init(
         settings: AppSettings,
@@ -26,7 +27,8 @@ struct SettingsView: View {
         onRefreshDiskUsage: @escaping (ModelOption) -> Void,
         modelsRevision: Int,
         onModelsCleared: @escaping () -> Void,
-        onImportsCleared: @escaping () -> Void
+        onImportsCleared: @escaping () -> Void,
+        onCopyDiagnostics: @escaping () -> Void
     ) {
         _settings = ObservedObject(wrappedValue: settings)
         self.isBusy = isBusy
@@ -39,6 +41,7 @@ struct SettingsView: View {
         self.modelsRevision = modelsRevision
         self.onModelsCleared = onModelsCleared
         self.onImportsCleared = onImportsCleared
+        self.onCopyDiagnostics = onCopyDiagnostics
     }
 
     @State private var isConfirmingModelDelete = false
@@ -73,10 +76,7 @@ struct SettingsView: View {
             }
 
             HStack {
-                Button("診断情報をコピー") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(AppDiagnostics.summary, forType: .string)
-                }
+                Button("診断情報をコピー", action: onCopyDiagnostics)
                 .buttonStyle(.bordered)
                 Spacer()
                 Button("閉じる") {

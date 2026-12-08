@@ -3,28 +3,28 @@
    <BuildAction parallelizeBuildables="YES" buildImplicitDependencies="YES">
       <BuildActionEntries>
          <BuildActionEntry buildForTesting="YES" buildForRunning="YES" buildForProfiling="YES" buildForArchiving="YES" buildForAnalyzing="YES">
-            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="C03E9C1AA4674E7DAF75E1B4" BuildableName="Transnote.app" BlueprintName="LocalTranscriber" ReferencedContainer="container:LocalTranscriber.xcodeproj"/>
+            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="CB7FAE16F6AA6B12C280B0E1" BuildableName="Transnote.app" BlueprintName="LocalTranscriber" ReferencedContainer="container:LocalTranscriber.xcodeproj"/>
          </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB" shouldUseLaunchSchemeArgsEnv="YES">
       <Testables>
          <TestableReference skipped="NO" testExecutionOrdering="random">
-            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="35EC6452BF5049B4B1D6AD5F" BuildableName="LocalTranscriberTests.xctest" BlueprintName="LocalTranscriberTests" ReferencedContainer="container:LocalTranscriber.xcodeproj"/>
+            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="8266701F217A1B009BE1824A" BuildableName="LocalTranscriberTests.xctest" BlueprintName="LocalTranscriberTests" ReferencedContainer="container:LocalTranscriber.xcodeproj"/>
          </TestableReference>
          <TestableReference skipped="NO" testExecutionOrdering="random">
-            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="F1F2F3F4F5F60718293E4F04" BuildableName="LocalTranscriberUITests.xctest" BlueprintName="LocalTranscriberUITests" ReferencedContainer="container:LocalTranscriber.xcodeproj"/>
+            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="39A03D31FE7B088605DEEDDE" BuildableName="LocalTranscriberUITests.xctest" BlueprintName="LocalTranscriberUITests" ReferencedContainer="container:LocalTranscriber.xcodeproj"/>
          </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB" launchStyle="0" useCustomWorkingDirectory="NO">
       <BuildableProductRunnable runnableDebuggingMode="0">
-         <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="C03E9C1AA4674E7DAF75E1B4" BuildableName="Transnote.app" BlueprintName="LocalTranscriber" ReferencedContainer="container:LocalTranscriber.xcodeproj"/>
+         <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="CB7FAE16F6AA6B12C280B0E1" BuildableName="Transnote.app" BlueprintName="LocalTranscriber" ReferencedContainer="container:LocalTranscriber.xcodeproj"/>
       </BuildableProductRunnable>
    </LaunchAction>
    <ArchiveAction buildConfiguration="Release" revealArchiveInOrganizer="NO">
       <BuildableProductRunnable runnableDebuggingMode="0">
-         <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="C03E9C1AA4674E7DAF75E1B4" BuildableName="Transnote.app" BlueprintName="LocalTranscriber" ReferencedContainer="container:LocalTranscriber.xcodeproj"/>
+         <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="CB7FAE16F6AA6B12C280B0E1" BuildableName="Transnote.app" BlueprintName="LocalTranscriber" ReferencedContainer="container:LocalTranscriber.xcodeproj"/>
       </BuildableProductRunnable>
    </ArchiveAction>
 </Scheme>

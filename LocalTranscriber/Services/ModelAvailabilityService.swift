@@ -278,3 +278,5 @@ final class ModelAvailabilityService: @unchecked Sendable {
         return total
     }
 }
+
+extension ModelAvailabilityService: ModelAvailabilityChecking {}

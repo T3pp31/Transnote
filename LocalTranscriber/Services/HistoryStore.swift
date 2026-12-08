@@ -461,3 +461,5 @@ struct HistoryStore: Sendable {
         try? fileManager.removeItem(at: url)
     }
 }
+
+extension HistoryStore: TranscriptHistoryStoring {}

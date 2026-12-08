@@ -280,3 +280,5 @@ struct ExportService {
         return String(format: "%02d:%02d:%02d\(separator)%03d", hours, minutes, seconds, milliseconds)
     }
 }
+
+extension ExportService: TranscriptExporting {}

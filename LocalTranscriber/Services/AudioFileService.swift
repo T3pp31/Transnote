@@ -1,14 +1,6 @@
 import CryptoKit
 import Foundation
 
-struct AudioFileInfo: Sendable, Equatable {
-    let url: URL
-    let fileName: String
-    let fileExtension: String
-    let fileSizeBytes: Int64
-    let formattedFileSize: String
-}
-
 struct AudioFileService: Sendable {
     let supportedExtensions: [String]
 
@@ -74,3 +66,5 @@ struct AudioFileService: Sendable {
         }
     }
 }
+
+extension AudioFileService: AudioFileValidating {}

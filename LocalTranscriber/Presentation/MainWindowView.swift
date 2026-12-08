@@ -5,6 +5,7 @@ struct MainWindowView: View {
     @StateObject private var viewModel: MainWindowViewModel
     @ObservedObject var updateChecker: UpdateCheckViewModel
     @ObservedObject private var settings: AppSettings
+    private let audioImportService: any AudioImporting
     @State private var showingSettings = false
     @State private var showingHistory = false
     @State private var recoveryTranscript: Transcript?
@@ -15,11 +16,13 @@ struct MainWindowView: View {
     init(
         makeViewModel: @escaping () -> MainWindowViewModel,
         settings: AppSettings,
-        updateChecker: UpdateCheckViewModel
+        updateChecker: UpdateCheckViewModel,
+        audioImportService: any AudioImporting
     ) {
         _viewModel = StateObject(wrappedValue: makeViewModel())
         _settings = ObservedObject(wrappedValue: settings)
         _updateChecker = ObservedObject(wrappedValue: updateChecker)
+        self.audioImportService = audioImportService
     }
 
     var body: some View {
@@ -138,7 +141,8 @@ struct MainWindowView: View {
                 onRefreshDiskUsage: viewModel.refreshModelDiskUsage,
                 modelsRevision: viewModel.downloadedModelIDs.count,
                 onModelsCleared: viewModel.refreshModelAvailability,
-                onImportsCleared: viewModel.handleImportsCleared
+                onImportsCleared: viewModel.handleImportsCleared,
+                onCopyDiagnostics: viewModel.copyDiagnostics
             )
         }
         .sheet(isPresented: $showingHistory) {
@@ -180,7 +184,7 @@ struct MainWindowView: View {
                 supportedExtensions: settings.supportedExtensions,
                 selectedFile: viewModel.selectedFile,
                 onFileSelected: viewModel.selectFile(url:preferredFileName:),
-                audioImportService: AudioImportService(),
+                audioImportService: audioImportService,
                 isBusy: viewModel.isBusy,
                 externalSelectionGeneration: externalSelectionGeneration
             )

@@ -1,6 +1,4 @@
-import AVFoundation
 import SwiftUI
-import UniformTypeIdentifiers
 
 @MainActor
 final class MainWindowViewModel: ObservableObject {
@@ -154,32 +152,36 @@ final class MainWindowViewModel: ObservableObject {
     private var lastAnnouncedPhase: TranscriptionProgressPhase?
     private var toastDismissTask: Task<Void, Never>?
 
-    private let transcriber: Transcriber
-    private let audioFileService: AudioFileService
-    private let audioImportService: AudioImportService
-    private let exportService: ExportService
-    private let fileAccess: SecurityScopedFileAccess
+    private let transcriber: any Transcriber
+    private let audioFileService: any AudioFileValidating
+    private let audioImportService: any AudioImporting
+    private let exportService: any TranscriptExporting
+    private let fileAccess: any SecurityScopedFileAccessing
     private let savePanelPresenter: any SavePanelPresenting
     private let settings: any AppSettingsProviding
-    private let modelAvailability: ModelAvailabilityService
-    private let modelDownloadService: ModelDownloadService
-    private let audioPlayer: AudioPlayerService
-    private let historyStore: HistoryStore
+    private let modelAvailability: any ModelAvailabilityChecking
+    private let modelDownloadService: any ModelDownloading
+    private let audioPlayer: any AudioPlaying
+    private let historyStore: any TranscriptHistoryStoring
     private let fileExistsChecker: (String) -> Bool
+    private let audioDurationLoader: any AudioDurationLoading
+    private let systemActions: any SystemActionPerforming
 
     init(
-        transcriber: Transcriber = WhisperKitTranscriber(),
-        audioFileService: AudioFileService = AudioFileService(),
-        audioImportService: AudioImportService = AudioImportService(),
-        exportService: ExportService = ExportService(),
-        fileAccess: SecurityScopedFileAccess,
-        savePanelPresenter: any SavePanelPresenting = NSSavePanelPresenter(),
+        transcriber: any Transcriber,
+        audioFileService: any AudioFileValidating,
+        audioImportService: any AudioImporting,
+        exportService: any TranscriptExporting,
+        fileAccess: any SecurityScopedFileAccessing,
+        savePanelPresenter: any SavePanelPresenting,
         settings: any AppSettingsProviding,
-        modelAvailability: ModelAvailabilityService = ModelAvailabilityService(),
-        modelDownloadService: ModelDownloadService = ModelDownloadService(),
-        audioPlayer: AudioPlayerService? = nil,
-        historyStore: HistoryStore = HistoryStore(),
-        fileExistsChecker: @escaping (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }
+        modelAvailability: any ModelAvailabilityChecking,
+        modelDownloadService: any ModelDownloading,
+        audioPlayer: any AudioPlaying,
+        historyStore: any TranscriptHistoryStoring,
+        fileExistsChecker: @escaping (String) -> Bool,
+        audioDurationLoader: any AudioDurationLoading,
+        systemActions: any SystemActionPerforming
     ) {
         self.transcriber = transcriber
         self.audioFileService = audioFileService
@@ -190,9 +192,11 @@ final class MainWindowViewModel: ObservableObject {
         self.settings = settings
         self.modelAvailability = modelAvailability
         self.modelDownloadService = modelDownloadService
-        self.audioPlayer = audioPlayer ?? AudioPlayerService()
+        self.audioPlayer = audioPlayer
         self.historyStore = historyStore
         self.fileExistsChecker = fileExistsChecker
+        self.audioDurationLoader = audioDurationLoader
+        self.systemActions = systemActions
         configureAudioPlayerCallbacks()
         refreshModelAvailability()
     }
@@ -669,7 +673,7 @@ final class MainWindowViewModel: ObservableObject {
                         return (info, createdCopy)
                     } catch {
                         if let createdCopy {
-                            try? FileManager.default.removeItem(at: createdCopy)
+                            try? importService.removeFileIfExists(createdCopy)
                         }
                         throw error
                     }
@@ -677,7 +681,7 @@ final class MainWindowViewModel: ObservableObject {
 
                 guard isActiveWorkflowOperation(.importing, id: importID), !Task.isCancelled else {
                     if let createdCopy = outcome.createdCopy {
-                        try? FileManager.default.removeItem(at: createdCopy)
+                        try? importService.removeFileIfExists(createdCopy)
                     }
                     return
                 }
@@ -722,11 +726,11 @@ final class MainWindowViewModel: ObservableObject {
         let importsPath = audioImportService.importsRoot.standardizedFileURL.path
         let previousPath = previousURL.standardizedFileURL.path
         guard previousPath.hasPrefix(importsPath + "/"),
-              FileManager.default.fileExists(atPath: previousPath) else {
+              fileExistsChecker(previousPath) else {
             return
         }
         do {
-            try FileManager.default.removeItem(at: previousURL)
+            try audioImportService.removeFileIfExists(previousURL)
             AppLogger.info(
                 "Removed previous sandbox copy: \(previousURL.lastPathComponent)",
                 logger: AppLogger.fileAccess
@@ -843,7 +847,8 @@ final class MainWindowViewModel: ObservableObject {
 
                 transcript = await Self.transcriptWithPlaybackSegments(
                     transcript,
-                    audioURL: file.url
+                    audioURL: file.url,
+                    durationLoader: audioDurationLoader
                 )
 
                 guard isActiveWorkflowOperation(.transcription, id: job.id) else { return }
@@ -928,9 +933,12 @@ final class MainWindowViewModel: ObservableObject {
     }
 
     func copyTranscript() {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(transcriptText, forType: .string)
+        systemActions.copyText(transcriptText)
         showToast(NSLocalizedString("文字起こし結果をコピーしました", comment: "Transcript copied toast"))
+    }
+
+    func copyDiagnostics() {
+        systemActions.copyText(AppDiagnostics.summary)
     }
 
     private func applyFeedbackEvent(_ event: FeedbackEvent) {
@@ -1045,7 +1053,7 @@ final class MainWindowViewModel: ObservableObject {
     func handleImportsCleared() {
         guard let file = selectedFile,
               file.url.standardizedFileURL.path.hasPrefix(
-                AppDirectories.importsDirectory.standardizedFileURL.path + "/"
+                audioImportService.importsRoot.standardizedFileURL.path + "/"
               ) else { return }
         stopPlayback()
         selectedFile = nil
@@ -1077,7 +1085,7 @@ final class MainWindowViewModel: ObservableObject {
 
         let url = savePanelPresenter.presentSavePanel(
             defaultFileName: defaultExportFilename(for: transcript, format: format),
-            allowedContentTypes: [UTType(filenameExtension: format.fileExtension) ?? .plainText],
+            allowedFileExtensions: [format.fileExtension],
             initialDirectoryURL: didBeginSavedDirectoryAccess ? savedExportDirectory : nil
         )
         guard let url else { return }
@@ -1101,7 +1109,7 @@ final class MainWindowViewModel: ObservableObject {
                 action: (
                     label: NSLocalizedString("Finder で表示", comment: "Reveal in Finder toast action"),
                     handler: { [weak self] in
-                        NSWorkspace.shared.activateFileViewerSelecting([url])
+                        systemActions.revealFile(at: url)
                         Task { @MainActor in
                             self?.dismissToast()
                         }
@@ -1305,7 +1313,8 @@ final class MainWindowViewModel: ObservableObject {
 
     private static func transcriptWithPlaybackSegments(
         _ transcript: Transcript,
-        audioURL: URL
+        audioURL: URL,
+        durationLoader: any AudioDurationLoading
     ) async -> Transcript {
         let segments = transcript.segments.filter {
             !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -1318,8 +1327,7 @@ final class MainWindowViewModel: ObservableObject {
             return updated
         }
 
-        let asset = AVURLAsset(url: audioURL)
-        guard let duration = try? await asset.load(.duration).seconds,
+        guard let duration = try? await durationLoader.duration(of: audioURL),
               duration > 0 else {
             return transcript
         }
@@ -1333,24 +1341,5 @@ final class MainWindowViewModel: ObservableObject {
             )
         ]
         return updated
-    }
-}
-
-// MARK: - Save panel abstraction
-
-/// NSSavePanel の生成・表示を抽象化する。テストで差し替え可能にする。
-protocol SavePanelPresenting {
-    func presentSavePanel(defaultFileName: String, allowedContentTypes: [UTType], initialDirectoryURL: URL?) -> URL?
-}
-
-struct NSSavePanelPresenter: SavePanelPresenting {
-    func presentSavePanel(defaultFileName: String, allowedContentTypes: [UTType], initialDirectoryURL: URL?) -> URL? {
-        let panel = NSSavePanel()
-        panel.canCreateDirectories = true
-        panel.nameFieldStringValue = defaultFileName
-        panel.allowedContentTypes = allowedContentTypes
-        panel.directoryURL = initialDirectoryURL
-        guard panel.runModal() == .OK, let url = panel.url else { return nil }
-        return url
     }
 }

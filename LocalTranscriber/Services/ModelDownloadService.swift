@@ -577,3 +577,5 @@ enum ModelIntegrityManifest {
     ]
 }
 // MODEL_INTEGRITY_MANIFEST_END
+
+extension ModelDownloadService: ModelDownloading {}

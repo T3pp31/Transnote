@@ -69,25 +69,29 @@ if ! (cd "$ROOT" && python3 scripts/verify-xcode-project.py); then
 fi
 echo "PASS: Xcode project build phase references resolve"
 
-awk '
-  BEGIN {
-    target = "		B96466D6AF9543009AF761B9 /* Frameworks */ = {"
-    replacement = "		B96466D6AF9543009AF761B90 /* Frameworks */ = {"
-  }
-  !replaced && $0 == target {
-    print replacement
-    replaced = 1
-    next
-  }
-  { print }
-' "$ROOT/LocalTranscriber.xcodeproj/project.pbxproj" \
-  > "$WORK/LocalTranscriber.xcodeproj/project.pbxproj"
+python3 - "$ROOT" "$WORK" <<'PYFIXTURE'
+from pathlib import Path
+import re
+import sys
 
-if ! grep -q 'B96466D6AF9543009AF761B90 /\* Frameworks \*/ = {' \
-  "$WORK/LocalTranscriber.xcodeproj/project.pbxproj"; then
-  echo "FAIL: could not create unresolved Frameworks phase fixture" >&2
-  exit 1
-fi
+root, work = map(Path, sys.argv[1:])
+source = (root / "LocalTranscriber.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
+match = re.search(
+    r"^		([0-9A-F]{24}) /\* Frameworks \*/ = \{\n\t\t\tisa = PBXFrameworksBuildPhase;",
+    source,
+    re.MULTILINE,
+)
+if not match:
+    raise SystemExit("FAIL: could not locate Frameworks phase fixture")
+original_id = match.group(1)
+unresolved_id = original_id[:-1] + ("0" if original_id[-1] != "0" else "1")
+definition = match.group(0)
+replacement = definition.replace(original_id, unresolved_id, 1)
+(work / "LocalTranscriber.xcodeproj/project.pbxproj").write_text(
+    source.replace(definition, replacement, 1),
+    encoding="utf-8",
+)
+PYFIXTURE
 
 if (cd "$WORK" && python3 scripts/verify-xcode-project.py >/dev/null 2>&1); then
   echo "FAIL: unresolved Frameworks phase should fail validation" >&2
@@ -97,15 +101,30 @@ echo "PASS: unresolved Frameworks phase rejected"
 
 python3 - "$ROOT" "$WORK" <<'PY'
 from pathlib import Path
+import re
 import subprocess
 import sys
 
 root, work = map(Path, sys.argv[1:])
 source = (root / "LocalTranscriber.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
 project = work / "LocalTranscriber.xcodeproj/project.pbxproj"
-target_id = "C03E9C1AA4674E7DAF75E1B4"
-sources_id = "6B91BF9C51B949F8AA3BFE2B"
-frameworks_id = "EC0C833371EA488DACBD3DC3"
+target_match = re.search(
+    r"^		([0-9A-F]{24}) /\* LocalTranscriber \*/ = \{\n\t\t\tisa = PBXNativeTarget;",
+    source,
+    re.MULTILINE,
+)
+if not target_match:
+    raise AssertionError("could not locate app target fixture")
+target_id = target_match.group(1)
+target_start = source.index("buildPhases = (", target_match.end())
+target_end = source.index(");", target_start)
+target_phase_refs = source[target_start:target_end]
+sources_match = re.search(r"([0-9A-F]{24}) /\* Sources \*/", target_phase_refs)
+frameworks_match = re.search(r"([0-9A-F]{24}) /\* Frameworks \*/", target_phase_refs)
+if not sources_match or not frameworks_match:
+    raise AssertionError("could not locate app target build phase fixture")
+sources_id = sources_match.group(1)
+frameworks_id = frameworks_match.group(1)
 def check_phase_type(phase_id, label, original_isa, isa, should_pass):
     # Keep the ID and target reference intact; only change the referenced object's type.
     definition = f"\t\t{phase_id} /* {label} */ = {{\n\t\t\tisa = {original_isa};"
