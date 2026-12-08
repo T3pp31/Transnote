@@ -4,11 +4,7 @@ Transnote（内部アプリ名: LocalTranscriber）は **SwiftUI + WhisperKit** 
 Python や Rust は採用しない。ローカル完結・オンデバイス処理が製品の約束で、通信はモデルダウンロードと更新確認（GitHub API）のみ。
 
 > この文書は設計の**意図**だけを記述する。ファイル一覧や依存の現状は手動で保守しない。
-> 機械的に強制・検証される最新の事実は以下を参照:
-> - 層境界と禁止ルール: `Config/architecture.json`（`scripts/check-architecture.py` で CI 強制）
-> - 既存違反の許容範囲: `Config/architecture-baseline.json`
-> - 機能一覧と検証の対応: `docs/feature-map.yml`
-> - 検証入口: `scripts/agent-verify`
+> 強制ルール・検証入口の所在は `AGENTS.md` を参照（単一の情報源はそちらに置く）。
 
 ## 層構造
 
@@ -42,9 +38,9 @@ LocalTranscriber/
 
 ## 危険 API の封じ込め
 
-- 時間経過: `SleepClock` port。実装は `ContinuousSleepClock`（Infrastructure）1箇所のみ。
+- 時間経過: `SleepClock` port 経由に限定し、実装は Infrastructure の adapter に閉じ込める。
 - ブロッキングな同期 I/O の actor 外実行: `offMainActor`（nonisolated async）。unstructured な detached task は製品コードでは使わない。
-- これらは `ARCH-CONC-001〜004` で新規利用が blocking される。
+- これらの新規利用は CI で blocking される。
 
 ## 設計上の主要判断
 
