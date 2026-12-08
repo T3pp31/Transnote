@@ -258,8 +258,8 @@ enum DocumentReducer {
             state.hasSegmentTextEdits = true
             state.hasNonEmptyTranscriptText =
                 draft.prefixHasNonWhitespace
-                    || draft.suffixHasNonWhitespace
-                    || containsNonWhitespaceScalar(text)
+                || draft.suffixHasNonWhitespace
+                || containsNonWhitespaceScalar(text)
             return .changed
         }
 
@@ -288,8 +288,8 @@ enum DocumentReducer {
         state.hasSegmentTextEdits = true
         state.hasNonEmptyTranscriptText =
             draft.prefixHasNonWhitespace
-                || draft.suffixHasNonWhitespace
-                || containsNonWhitespaceScalar(text)
+            || draft.suffixHasNonWhitespace
+            || containsNonWhitespaceScalar(text)
         return .changed
     }
 
