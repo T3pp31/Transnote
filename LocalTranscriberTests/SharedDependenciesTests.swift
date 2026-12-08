@@ -21,7 +21,7 @@ final class SharedDependenciesTests: XCTestCase {
             fileAccess: fileAccess,
             settings: AppSettings(),
             updateCheckService: UpdateCheckService(),
-            systemActions: AppKitSystemActions()
+            systemActions: SpySystemActions()
         )
         let firstViewModel = dependencies.makeMainWindowViewModel()
         let secondViewModel = dependencies.makeMainWindowViewModel()
@@ -41,7 +41,7 @@ final class SharedDependenciesTests: XCTestCase {
             fileAccess: SecurityScopedFileAccess(),
             settings: settings,
             updateCheckService: UpdateCheckService(),
-            systemActions: AppKitSystemActions()
+            systemActions: SpySystemActions()
         )
         let firstViewModel = dependencies.makeMainWindowViewModel()
         let secondViewModel = dependencies.makeMainWindowViewModel()
@@ -66,6 +66,20 @@ final class SharedDependenciesTests: XCTestCase {
                 "composition root が注入した settings の変更が window ごとの ViewModel へ共有されること"
             )
         }
+    }
+
+    func testCopyDiagnosticsUsesInjectedSystemActions() {
+        let systemActions = SpySystemActions()
+        let dependencies = SharedDependencies(
+            fileAccess: SecurityScopedFileAccess(),
+            settings: AppSettings(),
+            updateCheckService: UpdateCheckService(),
+            systemActions: systemActions
+        )
+
+        dependencies.copyDiagnostics()
+
+        XCTAssertEqual(systemActions.copiedTexts, [AppDiagnostics.summary])
     }
 
     private func injectedFileAccess(in viewModel: MainWindowViewModel) -> SecurityScopedFileAccess? {

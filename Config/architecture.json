@@ -80,7 +80,10 @@
         "AudioPlayerService",
         "HistoryStore",
         "UpdateCheckService",
-        "SecurityScopedFileAccess"
+        "SecurityScopedFileAccess",
+        "AppKitSystemActions",
+        "AVAudioDurationLoader",
+        "NSSavePanelPresenter"
       ],
       "message": "Application must not perform platform I/O or depend on concrete service implementations.",
       "fix": "Model the decision or transition in Application and define a narrow port for side effects. Implement that port in Services or Infrastructure and inject it from the composition root."
@@ -149,7 +152,10 @@
         "AudioPlayerService",
         "HistoryStore",
         "UpdateCheckService",
-        "SecurityScopedFileAccess"
+        "SecurityScopedFileAccess",
+        "AppKitSystemActions",
+        "AVAudioDurationLoader",
+        "NSSavePanelPresenter"
       ],
       "message": "Presentation depends on a concrete service implementation, so the dependency cannot be replaced or verified at the architecture boundary.",
       "fix": "Define the required operation as an Application port, inject it from the App composition root, and keep the concrete implementation in Services or Infrastructure."

@@ -937,10 +937,6 @@ final class MainWindowViewModel: ObservableObject {
         showToast(NSLocalizedString("文字起こし結果をコピーしました", comment: "Transcript copied toast"))
     }
 
-    func copyDiagnostics() {
-        systemActions.copyText(AppDiagnostics.summary)
-    }
-
     private func applyFeedbackEvent(_ event: FeedbackEvent) {
         var nextState = feedbackState
         let effect = FeedbackReducer.reduce(&nextState, event: event)
@@ -1110,8 +1106,8 @@ final class MainWindowViewModel: ObservableObject {
                 action: (
                     label: NSLocalizedString("Finder で表示", comment: "Reveal in Finder toast action"),
                     handler: { [weak self] in
-                        systemActions.revealFile(at: url)
                         Task { @MainActor in
+                            systemActions.revealFile(at: url)
                             self?.dismissToast()
                         }
                     }

@@ -6,6 +6,7 @@ struct MainWindowView: View {
     @ObservedObject var updateChecker: UpdateCheckViewModel
     @ObservedObject private var settings: AppSettings
     private let audioImportService: any AudioImporting
+    private let copyDiagnostics: () -> Void
     @State private var showingSettings = false
     @State private var showingHistory = false
     @State private var recoveryTranscript: Transcript?
@@ -17,12 +18,14 @@ struct MainWindowView: View {
         makeViewModel: @escaping () -> MainWindowViewModel,
         settings: AppSettings,
         updateChecker: UpdateCheckViewModel,
-        audioImportService: any AudioImporting
+        audioImportService: any AudioImporting,
+        copyDiagnostics: @escaping () -> Void
     ) {
         _viewModel = StateObject(wrappedValue: makeViewModel())
         _settings = ObservedObject(wrappedValue: settings)
         _updateChecker = ObservedObject(wrappedValue: updateChecker)
         self.audioImportService = audioImportService
+        self.copyDiagnostics = copyDiagnostics
     }
 
     var body: some View {
@@ -142,7 +145,7 @@ struct MainWindowView: View {
                 modelsRevision: viewModel.downloadedModelIDs.count,
                 onModelsCleared: viewModel.refreshModelAvailability,
                 onImportsCleared: viewModel.handleImportsCleared,
-                onCopyDiagnostics: viewModel.copyDiagnostics
+                onCopyDiagnostics: copyDiagnostics
             )
         }
         .sheet(isPresented: $showingHistory) {

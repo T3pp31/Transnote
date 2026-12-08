@@ -3,6 +3,7 @@ import Foundation
 import UniformTypeIdentifiers
 
 /// NSSavePanel の生成・表示を行う AppKit アダプタ。
+@MainActor
 struct NSSavePanelPresenter: SavePanelPresenting {
     init() {}
 

@@ -618,6 +618,22 @@ final class MainWindowViewModelProgressTests: XCTestCase {
         }
     }
 
+    func testCopyTranscriptCopiesCurrentEditedTextThroughSystemActions() {
+        let systemActions = SpySystemActions()
+        viewModel = makeTestMainWindowViewModel(
+            fileAccess: SecurityScopedFileAccess(),
+            settings: AppSettings(),
+            systemActions: systemActions
+        )
+        viewModel.restoreTranscript(Transcript(sourceFileName: "copy.wav", fullText: "元の本文"))
+        viewModel.updateTranscriptText("編集後の本文")
+
+        viewModel.copyTranscript()
+
+        XCTAssertEqual(systemActions.copiedTexts, ["編集後の本文"])
+        XCTAssertNotNil(viewModel.toast)
+    }
+
     // MARK: - Full Text & segment synchronization (#195)
 
     func testUpdateTranscriptTextSyncsMultiSegmentLinesOneToOne() {

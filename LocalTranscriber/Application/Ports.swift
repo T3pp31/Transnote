@@ -72,6 +72,7 @@ protocol AudioDurationLoading: Sendable {
 }
 
 /// Save panel の表示を提供するポート。ファイル形式は拡張子だけを渡し、UIKit/AppKit 型へ依存しない。
+@MainActor
 protocol SavePanelPresenting {
     func presentSavePanel(defaultFileName: String, allowedFileExtensions: [String], initialDirectoryURL: URL?) -> URL?
 }
@@ -82,6 +83,7 @@ protocol UpdateChecking: Sendable {
 }
 
 /// OS のユーザー可視操作を提供するポート。
+@MainActor
 protocol SystemActionPerforming: Sendable {
     func copyText(_ text: String)
     func open(_ url: URL)

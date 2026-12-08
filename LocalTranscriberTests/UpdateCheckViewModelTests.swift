@@ -7,10 +7,11 @@ final class UpdateCheckViewModelTests: XCTestCase {
     func testCheckOnLaunchCanRunAfterInitiallyDisabled() async {
         let settings = StubAppSettings(updateCheckEnabled: false)
         let checker = StubUpdateChecker(offer: makeOffer())
+        let systemActions = SpySystemActions()
         let viewModel = UpdateCheckViewModel(
             updateChecker: checker,
             settings: settings,
-            systemActions: AppKitSystemActions()
+            systemActions: systemActions
         )
 
         // 無効時の複数回の呼び出しは、通信も起動時チェックの消費もしない。
@@ -44,10 +45,11 @@ final class UpdateCheckViewModelTests: XCTestCase {
     func testCheckOnLaunchRunsOnlyOnceEvenWhenNoOfferIsReturned() async {
         let settings = StubAppSettings(updateCheckEnabled: true)
         let checker = StubUpdateChecker(offer: nil)
+        let systemActions = SpySystemActions()
         let viewModel = UpdateCheckViewModel(
             updateChecker: checker,
             settings: settings,
-            systemActions: AppKitSystemActions()
+            systemActions: systemActions
         )
 
         await waitForResult(from: viewModel) {
@@ -66,10 +68,11 @@ final class UpdateCheckViewModelTests: XCTestCase {
     func testCheckNowCanRunRepeatedlyWhileAutomaticChecksAreDisabled() async {
         let settings = StubAppSettings(updateCheckEnabled: false)
         let checker = StubUpdateChecker(offer: makeOffer())
+        let systemActions = SpySystemActions()
         let viewModel = UpdateCheckViewModel(
             updateChecker: checker,
             settings: settings,
-            systemActions: AppKitSystemActions()
+            systemActions: systemActions
         )
 
         viewModel.checkOnLaunch()
@@ -80,6 +83,26 @@ final class UpdateCheckViewModelTests: XCTestCase {
             XCTAssertEqual(checker.callCount, expectedCount)
             XCTAssertEqual(viewModel.updateOffer, checker.offer)
         }
+    }
+
+    func testOpenDownloadPageOpensURLAndDismissesOffer() async {
+        let settings = StubAppSettings(updateCheckEnabled: true)
+        let offer = makeOffer()
+        let checker = StubUpdateChecker(offer: offer)
+        let systemActions = SpySystemActions()
+        let viewModel = UpdateCheckViewModel(
+            updateChecker: checker,
+            settings: settings,
+            systemActions: systemActions
+        )
+
+        await waitForResult(from: viewModel) {
+            viewModel.checkNow()
+        }
+        viewModel.openDownloadPage()
+
+        XCTAssertEqual(systemActions.openedURLs, [offer.downloadURL])
+        XCTAssertNil(viewModel.updateOffer)
     }
 
     private func makeOffer() -> UpdateOffer {

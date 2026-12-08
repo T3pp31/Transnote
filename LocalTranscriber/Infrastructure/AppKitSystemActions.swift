@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 
 /// pasteboard と workspace への OS 依存操作を集約するアダプタ。
+@MainActor
 struct AppKitSystemActions: SystemActionPerforming {
     init() {}
 

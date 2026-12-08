@@ -16,6 +16,10 @@ struct SharedDependencies {
         )
     }
 
+    func copyDiagnostics() {
+        systemActions.copyText(AppDiagnostics.summary)
+    }
+
     func makeAudioImportService() -> any AudioImporting {
         AudioImportService()
     }
@@ -95,7 +99,8 @@ struct LocalTranscriberApp: App {
                 makeViewModel: { sharedDependencies.makeMainWindowViewModel() },
                 settings: sharedDependencies.settings,
                 updateChecker: updateChecker,
-                audioImportService: sharedDependencies.makeAudioImportService()
+                audioImportService: sharedDependencies.makeAudioImportService(),
+                copyDiagnostics: sharedDependencies.copyDiagnostics
             )
         }
         .defaultSize(width: 800, height: 680)
