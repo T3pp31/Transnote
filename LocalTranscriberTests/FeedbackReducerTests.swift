@@ -51,6 +51,17 @@ final class FeedbackReducerTests: XCTestCase {
         XCTAssertNil(state.errorMessage)
     }
 
+    func testDismissInlineKeepsSharedMessageWhileCriticalErrorRemains() {
+        var state = FeedbackState()
+        _ = FeedbackReducer.reduce(&state, event: .presentCritical(title: "critical", message: "critical message"))
+
+        _ = FeedbackReducer.reduce(&state, event: .dismissInline)
+
+        XCTAssertEqual(state.errorMessage, "critical message")
+        XCTAssertEqual(state.criticalErrorTitle, "critical")
+        XCTAssertEqual(state.criticalErrorMessage, "critical message")
+    }
+
     func testToastDurationDependsOnAction() {
         var state = FeedbackState()
         let plainID = UUID()

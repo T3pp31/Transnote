@@ -171,9 +171,11 @@ enum DocumentReducer {
             setTranscript(&state, transcript: transcript)
             return .changed
         case .setBaselineTranscriptText(let text):
+            guard state.baselineTranscriptText != text else { return .unchanged }
             state.baselineTranscriptText = text
             return .changed
         case .setEditingTranscript(let isEditing):
+            guard state.isEditingTranscript != isEditing else { return .unchanged }
             state.isEditingTranscript = isEditing
             return .changed
         case .restore(let transcript):
@@ -203,6 +205,7 @@ enum DocumentReducer {
             state.isEditingTranscript = !hasPlayableSegments(in: transcript)
             return .changed
         case .updateFullText(let text):
+            commitActiveSegmentDraftIfNeeded(&state)
             _ = setTranscriptText(&state, text: text)
             guard var transcript = state.currentTranscript else { return .changed }
             transcript.applyFullTextEdit(text)
@@ -213,6 +216,7 @@ enum DocumentReducer {
         case .commitExport(let transcript):
             setTranscript(&state, transcript: transcript)
             state.baselineTranscriptText = transcript.fullText
+            state.hasNonEmptyTranscriptText = containsNonWhitespaceScalar(transcript.fullText)
             return .changed
         }
     }

@@ -4,7 +4,6 @@ struct FeedbackToastState: Equatable, Sendable {
     let id: UUID
     let text: String
     let icon: String
-    let hasAction: Bool
     let dismissAfterNanoseconds: UInt64
 }
 
@@ -83,7 +82,6 @@ enum FeedbackReducer {
                 id: id,
                 text: text,
                 icon: icon,
-                hasAction: hasAction,
                 dismissAfterNanoseconds: hasAction ? 7_000_000_000 : 2_500_000_000
             )
             return .changed

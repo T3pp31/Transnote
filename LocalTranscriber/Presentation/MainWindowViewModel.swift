@@ -34,16 +34,20 @@ final class MainWindowViewModel: ObservableObject {
     private var documentState = DocumentState()
     private var playbackState = PlaybackState()
     private var feedbackState = FeedbackState()
-    private var toastActions: [UUID: (label: String, handler: @Sendable () -> Void)] = [:]
+    private struct ToastAction {
+        let id: UUID
+        let label: String
+        let handler: @Sendable () -> Void
+    }
+
+    private var toastAction: ToastAction?
 
     var transcriptText: String {
         get {
             documentState.transcriptText
         }
         set {
-            guard newValue != documentState.transcriptText else { return }
-            objectWillChange.send()
-            _ = DocumentReducer.reduce(&documentState, event: .setTranscriptText(newValue))
+            applyDocumentEvent(.setTranscriptText(newValue))
         }
     }
 
@@ -52,8 +56,7 @@ final class MainWindowViewModel: ObservableObject {
             documentState.currentTranscript
         }
         set {
-            objectWillChange.send()
-            _ = DocumentReducer.reduce(&documentState, event: .setTranscript(newValue))
+            applyDocumentEvent(.setTranscript(newValue))
         }
     }
 
@@ -62,8 +65,7 @@ final class MainWindowViewModel: ObservableObject {
             documentState.baselineTranscriptText
         }
         set {
-            objectWillChange.send()
-            _ = DocumentReducer.reduce(&documentState, event: .setBaselineTranscriptText(newValue))
+            applyDocumentEvent(.setBaselineTranscriptText(newValue))
         }
     }
 
@@ -72,9 +74,7 @@ final class MainWindowViewModel: ObservableObject {
             playbackState.segmentID
         }
         set {
-            guard newValue != playbackState.segmentID else { return }
-            objectWillChange.send()
-            _ = PlaybackReducer.reduce(&playbackState, event: .setSegmentID(newValue))
+            applyPlaybackEvent(.setSegmentID(newValue))
         }
     }
 
@@ -83,9 +83,7 @@ final class MainWindowViewModel: ObservableObject {
             playbackState.positionText
         }
         set {
-            guard newValue != playbackState.positionText else { return }
-            objectWillChange.send()
-            _ = PlaybackReducer.reduce(&playbackState, event: .setPositionText(newValue))
+            applyPlaybackEvent(.setPositionText(newValue))
         }
     }
 
@@ -94,9 +92,7 @@ final class MainWindowViewModel: ObservableObject {
             playbackState.isPaused
         }
         set {
-            guard newValue != playbackState.isPaused else { return }
-            objectWillChange.send()
-            _ = PlaybackReducer.reduce(&playbackState, event: .setPaused(newValue))
+            applyPlaybackEvent(.setPaused(newValue))
         }
     }
 
@@ -105,8 +101,7 @@ final class MainWindowViewModel: ObservableObject {
             documentState.isEditingTranscript
         }
         set {
-            objectWillChange.send()
-            _ = DocumentReducer.reduce(&documentState, event: .setEditingTranscript(newValue))
+            applyDocumentEvent(.setEditingTranscript(newValue))
         }
     }
 
@@ -136,11 +131,15 @@ final class MainWindowViewModel: ObservableObject {
 
     var toast: ToastMessage? {
         guard let toastState = feedbackState.toast else { return nil }
+        var action: (label: String, handler: @Sendable () -> Void)?
+        if let toastAction, toastAction.id == toastState.id {
+            action = (label: toastAction.label, handler: toastAction.handler)
+        }
         return ToastMessage(
             id: toastState.id,
             text: toastState.text,
             icon: toastState.icon,
-            action: toastActions[toastState.id]
+            action: action
         )
     }
 
@@ -979,30 +978,30 @@ final class MainWindowViewModel: ObservableObject {
 
     func showToast(_ text: String, icon: String = "checkmark.circle.fill", action: (label: String, handler: @Sendable () -> Void)? = nil) {
         toastDismissTask?.cancel()
-        if let existingToast = feedbackState.toast {
-            toastActions.removeValue(forKey: existingToast.id)
-        }
 
         let toastID = UUID()
-        if let action {
-            toastActions[toastID] = action
-        }
+        toastAction = action.map { ToastAction(id: toastID, label: $0.label, handler: $0.handler) }
         applyFeedbackEvent(.showToast(id: toastID, text: text, icon: icon, hasAction: action != nil))
         guard let toastState = feedbackState.toast else { return }
 
         toastDismissTask = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: toastState.dismissAfterNanoseconds)
             guard let self, !Task.isCancelled else { return }
-            self.toastActions.removeValue(forKey: toastID)
+            self.clearToastAction(id: toastID)
             self.applyFeedbackEvent(.dismissToast(id: toastID))
         }
+    }
+
+    private func clearToastAction(id: UUID) {
+        guard toastAction?.id == id else { return }
+        toastAction = nil
     }
 
     private func dismissToast() {
         toastDismissTask?.cancel()
         toastDismissTask = nil
         guard let toastID = feedbackState.toast?.id else { return }
-        toastActions.removeValue(forKey: toastID)
+        clearToastAction(id: toastID)
         applyFeedbackEvent(.dismissToast(id: toastID))
     }
 
@@ -1050,7 +1049,6 @@ final class MainWindowViewModel: ObservableObject {
     /// 時刻監視は 0.05 秒間隔で呼ばれるため、秒単位の表示が変わるときだけ公開して再描画を間引く。
     func updatePlaybackPosition(current: TimeInterval, duration: TimeInterval) {
         let text = Self.remainingTimeText(current: current, duration: duration)
-        guard text != playbackPositionText else { return }
         applyPlaybackEvent(.updatePositionText(text))
     }
 
