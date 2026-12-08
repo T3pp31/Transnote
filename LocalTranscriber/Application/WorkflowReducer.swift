@@ -14,6 +14,8 @@ struct WorkflowOperation: Equatable, Sendable {
 struct WorkflowState: Equatable, Sendable {
     fileprivate(set) var activeOperation: WorkflowOperation?
 
+    init() {}
+
     var isIdle: Bool {
         activeOperation == nil
     }

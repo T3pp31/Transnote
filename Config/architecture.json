@@ -70,6 +70,7 @@
         "AppDirectories",
         "ProcessInfo",
         "NSLocalizedString",
+        "AppDependencies",
         "WhisperKitTranscriber",
         "AudioFileService",
         "AudioImportService",
@@ -83,6 +84,33 @@
       ],
       "message": "Application must not perform platform I/O or depend on concrete service implementations.",
       "fix": "Model the decision or transition in Application and define a narrow port for side effects. Implement that port in Services or Infrastructure and inject it from the composition root."
+    },
+    {
+      "id": "ARCH-APPLICATION-003",
+      "layers": ["application"],
+      "kind": "forbidden_symbols",
+      "symbols": [
+        "MainWindowViewModel",
+        "SavePanelPresenting",
+        "NSSavePanelPresenter",
+        "MainWindowView",
+        "HistorySheetEmptyState",
+        "FileDropCoordinator",
+        "FileDropView",
+        "HistorySearchViewModel",
+        "SettingsView",
+        "StorageSizeState",
+        "StatusBarView",
+        "PhaseIconView",
+        "ToastMessage",
+        "ToastView",
+        "TranscriptEditorView",
+        "TranscriptionActions",
+        "TranscriptionCommands",
+        "UpdateCheckViewModel"
+      ],
+      "message": "Application must not depend on Presentation types.",
+      "fix": "Keep Application transitions independent of UI. Pass plain state or events upward and inject side-effect ports from the composition root."
     },
     {
       "id": "ARCH-DOMAIN-001",

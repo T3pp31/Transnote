@@ -298,7 +298,7 @@ final class MainWindowViewModel: ObservableObject {
         }
     }
 
-    /// モデルダウンロード中かどうか。
+    /// 明示的なモデルダウンロード操作中かどうか。
     var isDownloadingModel: Bool {
         workflowState.activeOperation?.kind == .modelDownload
     }
@@ -311,10 +311,7 @@ final class MainWindowViewModel: ObservableObject {
     /// テスト専用: モデルダウンロード中の状態をシミュレートする。
     /// 本番コードでは使用しない（状態機械の整合性を保つため）。
     func simulateModelDownloadForTesting() {
-        let effect = WorkflowReducer.reduce(
-            &workflowState,
-            event: .start(kind: .modelDownload, id: UUID())
-        )
+        let effect = applyWorkflowEvent(.start(kind: .modelDownload, id: UUID()))
         guard effect == .started else { return }
         uiState = .preparing
         progressDisplay = TranscriptionProgressDisplay.from(update: .make(phase: .downloadingModel, fraction: 0))
@@ -326,6 +323,29 @@ final class MainWindowViewModel: ObservableObject {
 
     private func isActiveWorkflowOperation(_ kind: WorkflowOperationKind, id: UUID) -> Bool {
         workflowState.activeOperation == WorkflowOperation(kind: kind, id: id)
+    }
+
+    private func applyWorkflowEvent(_ event: WorkflowEvent) -> WorkflowEffect {
+        var nextState = workflowState
+        let effect = WorkflowReducer.reduce(&nextState, event: event)
+        switch effect {
+        case .started, .finished, .cancelled:
+            objectWillChange.send()
+            workflowState = nextState
+        case .rejectedBusy, .ignored:
+            break
+        }
+        return effect
+    }
+
+    private func presentBusyError() {
+        presentInlineError(
+            title: NSLocalizedString("処理中", comment: "Busy title"),
+            message: NSLocalizedString("別の処理を実行中のため開始できません。", comment: "Busy message"),
+            canRetry: false,
+            action: nil,
+            preserveUIState: true
+        )
     }
 
     /// 選択中ファイルの存在確認結果を更新する。ファイル選択・取り込み完了・アプリ復帰・実行直前に呼ぶ。
@@ -570,10 +590,7 @@ final class MainWindowViewModel: ObservableObject {
         let downloadID = UUID()
         guard let model = settings.selectedModel,
               canDownloadSelectedModel,
-              WorkflowReducer.reduce(
-                  &workflowState,
-                  event: .start(kind: .modelDownload, id: downloadID)
-              ) == .started else {
+              applyWorkflowEvent(.start(kind: .modelDownload, id: downloadID)) == .started else {
             return
         }
 
@@ -616,12 +633,8 @@ final class MainWindowViewModel: ObservableObject {
                 }
             }
 
-            if isActiveWorkflowOperation(.modelDownload, id: downloadID) {
+            if applyWorkflowEvent(.finish(kind: .modelDownload, id: downloadID)) == .finished {
                 modelDownloadTask = nil
-                _ = WorkflowReducer.reduce(
-                    &workflowState,
-                    event: .finish(kind: .modelDownload, id: downloadID)
-                )
             }
         }
     }
@@ -690,14 +703,11 @@ final class MainWindowViewModel: ObservableObject {
 
     /// 進行中のファイル取り込みをキャンセルし、直前の選択状態・結果を保持する。
     func cancelFileImport() {
-        let wasImporting = isImportingFile
         importTask?.cancel()
         importTask = nil
-        if wasImporting {
-            _ = WorkflowReducer.reduce(&workflowState, event: .cancel(kind: .importing))
-            uiState = hasTranscript ? .done : .idle
-            progressDisplay = hasTranscript ? .done() : .idle()
-        }
+        guard applyWorkflowEvent(.cancel(kind: .importing)) == .cancelled else { return }
+        uiState = hasTranscript ? .done : .idle
+        progressDisplay = hasTranscript ? .done() : .idle()
     }
 
     /// 進行中の操作（ファイル取り込み・モデルダウンロード・文字起こし）に応じてキャンセルする。
@@ -717,10 +727,7 @@ final class MainWindowViewModel: ObservableObject {
         startTranscriptionAfterImport: Bool = false
     ) {
         let importID = UUID()
-        guard WorkflowReducer.reduce(
-            &workflowState,
-            event: .start(kind: .importing, id: importID)
-        ) == .started else {
+        guard applyWorkflowEvent(.start(kind: .importing, id: importID)) == .started else {
             AppLogger.info("File import ignored while another operation is active", logger: AppLogger.fileAccess)
             return
         }
@@ -781,22 +788,16 @@ final class MainWindowViewModel: ObservableObject {
                 selectedFile = outcome.info
                 uiState = .idle
                 progressDisplay = .idle()
-                importTask = nil
-                _ = WorkflowReducer.reduce(
-                    &workflowState,
-                    event: .finish(kind: .importing, id: importID)
-                )
+                if applyWorkflowEvent(.finish(kind: .importing, id: importID)) == .finished {
+                    importTask = nil
+                }
 
                 if startTranscriptionAfterImport {
                     startTranscription(replacingExistingResult: true)
                 }
             } catch {
-                guard isActiveWorkflowOperation(.importing, id: importID) else { return }
+                guard applyWorkflowEvent(.finish(kind: .importing, id: importID)) == .finished else { return }
                 importTask = nil
-                _ = WorkflowReducer.reduce(
-                    &workflowState,
-                    event: .finish(kind: .importing, id: importID)
-                )
 
                 if Task.isCancelled || error is CancellationError {
                     uiState = previousUIState
@@ -861,13 +862,7 @@ final class MainWindowViewModel: ObservableObject {
 
     private func startTranscription(replacingExistingResult: Bool) {
         guard workflowState.isIdle else {
-            presentInlineError(
-                title: NSLocalizedString("処理中", comment: "Busy title"),
-                message: NSLocalizedString("別の処理を実行中のため開始できません。", comment: "Busy message"),
-                canRetry: false,
-                action: nil,
-                preserveUIState: true
-            )
+            presentBusyError()
             return
         }
 
@@ -911,17 +906,8 @@ final class MainWindowViewModel: ObservableObject {
         }
 
         let transcriptionOperationID = UUID()
-        guard WorkflowReducer.reduce(
-            &workflowState,
-            event: .start(kind: .transcription, id: transcriptionOperationID)
-        ) == .started else {
-            presentInlineError(
-                title: NSLocalizedString("処理中", comment: "Busy title"),
-                message: NSLocalizedString("別の処理を実行中のため開始できません。", comment: "Busy message"),
-                canRetry: false,
-                action: nil,
-                preserveUIState: true
-            )
+        guard applyWorkflowEvent(.start(kind: .transcription, id: transcriptionOperationID)) == .started else {
+            presentBusyError()
             return
         }
 
@@ -994,12 +980,8 @@ final class MainWindowViewModel: ObservableObject {
                 }
             }
 
-            if isActiveWorkflowOperation(.transcription, id: job.id) {
+            if applyWorkflowEvent(.finish(kind: .transcription, id: job.id)) == .finished {
                 transcriptionTask = nil
-                _ = WorkflowReducer.reduce(
-                    &workflowState,
-                    event: .finish(kind: .transcription, id: job.id)
-                )
                 isPendingTranscriptionRestart = false
             }
         }
@@ -1012,13 +994,13 @@ final class MainWindowViewModel: ObservableObject {
 
     /// 文字起こしのみをキャンセルする（モデルDLは対象外）。
     func cancelTranscription() {
-        if let activeOperation = workflowState.activeOperation,
-           activeOperation.kind == .transcription {
-            Task { await transcriber.cancel(jobID: activeOperation.id) }
-        }
+        let activeOperation = workflowState.activeOperation
         transcriptionTask?.cancel()
         transcriptionTask = nil
-        _ = WorkflowReducer.reduce(&workflowState, event: .cancel(kind: .transcription))
+        guard applyWorkflowEvent(.cancel(kind: .transcription)) == .cancelled else { return }
+        if let activeOperation {
+            Task { await transcriber.cancel(jobID: activeOperation.id) }
+        }
 
         uiState = .idle
         progressDisplay = .idle()
@@ -1029,7 +1011,7 @@ final class MainWindowViewModel: ObservableObject {
     func cancelModelDownload() {
         modelDownloadTask?.cancel()
         modelDownloadTask = nil
-        _ = WorkflowReducer.reduce(&workflowState, event: .cancel(kind: .modelDownload))
+        guard applyWorkflowEvent(.cancel(kind: .modelDownload)) == .cancelled else { return }
         let hasResult = hasTranscript
         uiState = hasResult ? .done : .idle
         progressDisplay = hasResult ? .done() : .idle()

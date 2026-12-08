@@ -70,6 +70,20 @@ final class WorkflowReducerTests: XCTestCase {
         XCTAssertEqual(state.activeOperation, WorkflowOperation(kind: .transcription, id: activeID))
     }
 
+    func testFinishWithDifferentKindAndMatchingIDIsIgnored() {
+        var state = WorkflowState()
+        let id = UUID()
+        XCTAssertEqual(
+            WorkflowReducer.reduce(&state, event: .start(kind: .importing, id: id)),
+            .started
+        )
+
+        let effect = WorkflowReducer.reduce(&state, event: .finish(kind: .transcription, id: id))
+
+        XCTAssertEqual(effect, .ignored)
+        XCTAssertEqual(state.activeOperation, WorkflowOperation(kind: .importing, id: id))
+    }
+
     func testCancelClearsMatchingOperation() {
         var state = WorkflowState()
         let id = UUID()
