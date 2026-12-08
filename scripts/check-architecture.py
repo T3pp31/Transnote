@@ -229,6 +229,7 @@ def scan_file(path, root, config):
     original = path.read_text(encoding="utf-8")
     masked = mask_swift_comments_and_strings(original)
     lines = masked.splitlines()
+    original_lines = original.splitlines()
     occurrences = []
 
     for rule in config["rules"]:
@@ -237,8 +238,10 @@ def scan_file(path, root, config):
         if relative in rule.get("exempt_files", []):
             continue
 
+        scan_lines = original_lines if rule.get("scan_comments") else lines
+
         def add(line_number, symbol):
-            line_text = lines[line_number - 1] if line_number - 1 < len(lines) else ""
+            line_text = scan_lines[line_number - 1] if line_number - 1 < len(scan_lines) else ""
             occurrences.append(
                 Occurrence(
                     rule_id=rule["id"],
@@ -266,7 +269,7 @@ def scan_file(path, root, config):
                 symbol: re.compile(r"(?<![A-Za-z0-9_])" + re.escape(symbol) + r"(?![A-Za-z0-9_])")
                 for symbol in rule["symbols"]
             }
-            for line_number, line in enumerate(lines, start=1):
+            for line_number, line in enumerate(scan_lines, start=1):
                 for symbol, expression in expressions.items():
                     for _ in expression.finditer(line):
                         add(line_number, symbol)

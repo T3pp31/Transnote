@@ -90,9 +90,17 @@ def main():
     if frameworks_phases != referenced_frameworks:
         return fail("Frameworks phase definitions and target references do not match")
 
+    strict_concurrency_count = text.count("SWIFT_STRICT_CONCURRENCY = complete;")
+    if strict_concurrency_count == 0:
+        return fail(
+            "SWIFT_STRICT_CONCURRENCY = complete is missing from project.pbxproj; "
+            "the app target must keep strict concurrency enabled"
+        )
+
     print(
         f"OK: {len(phase_references)} build phase references resolve; "
-        f"{len(frameworks_phases)} Frameworks phases are referenced"
+        f"{len(frameworks_phases)} Frameworks phases are referenced; "
+        f"strict concurrency enabled in {strict_concurrency_count} config(s)"
     )
     return 0
 
