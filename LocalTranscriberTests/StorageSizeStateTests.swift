@@ -120,7 +120,11 @@ final class StorageSizeStateTests: XCTestCase {
         }
         // 初回判定でディレクトリ索引をキャッシュした状態から削除する。
         let availability = ModelAvailabilityService(modelsRoot: root)
-        let viewModel = MainWindowViewModel(settings: settings, modelAvailability: availability)
+        let viewModel = MainWindowViewModel(
+            fileAccess: SecurityScopedFileAccess(),
+            settings: settings,
+            modelAvailability: availability
+        )
         let sampleURL = root.appendingPathComponent("sample.wav")
         try Data(count: 64).write(to: sampleURL)
         viewModel.selectedFile = AudioFileInfo(
@@ -241,7 +245,11 @@ final class StorageSizeStateTests: XCTestCase {
             modelsRoot: root,
             directoryScanner: { _ in probe.scan() }
         )
-        let viewModel = MainWindowViewModel(settings: settings, modelAvailability: availability)
+        let viewModel = MainWindowViewModel(
+            fileAccess: SecurityScopedFileAccess(),
+            settings: settings,
+            modelAvailability: availability
+        )
         XCTAssertTrue(viewModel.isModelDownloaded(model))
 
         // キャッシュ無効化後に modelDiskUsageText を繰り返し参照しても、同期走査は発生しない。

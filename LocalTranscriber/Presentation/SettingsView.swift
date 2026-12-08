@@ -2,7 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     // 設定編集画面は SwiftUI の監視・双方向 Binding と推奨モデル表示のため、具象設定を使う。
-    @ObservedObject private var settings = AppSettings.shared
+    @ObservedObject private var settings: AppSettings
     @Environment(\.dismiss) private var dismiss
     let isBusy: Bool
     let canDownloadSelectedModel: Bool
@@ -14,6 +14,32 @@ struct SettingsView: View {
     let modelsRevision: Int
     let onModelsCleared: () -> Void
     let onImportsCleared: () -> Void
+
+    init(
+        settings: AppSettings,
+        isBusy: Bool,
+        canDownloadSelectedModel: Bool,
+        isModelDownloaded: @escaping (ModelOption) -> Bool,
+        onDownloadSelectedModel: @escaping () -> Void,
+        onDeleteSelectedModel: @escaping () -> Void,
+        onDiskUsage: @escaping (ModelOption) -> String?,
+        onRefreshDiskUsage: @escaping (ModelOption) -> Void,
+        modelsRevision: Int,
+        onModelsCleared: @escaping () -> Void,
+        onImportsCleared: @escaping () -> Void
+    ) {
+        _settings = ObservedObject(wrappedValue: settings)
+        self.isBusy = isBusy
+        self.canDownloadSelectedModel = canDownloadSelectedModel
+        self.isModelDownloaded = isModelDownloaded
+        self.onDownloadSelectedModel = onDownloadSelectedModel
+        self.onDeleteSelectedModel = onDeleteSelectedModel
+        self.onDiskUsage = onDiskUsage
+        self.onRefreshDiskUsage = onRefreshDiskUsage
+        self.modelsRevision = modelsRevision
+        self.onModelsCleared = onModelsCleared
+        self.onImportsCleared = onImportsCleared
+    }
 
     @State private var isConfirmingModelDelete = false
 

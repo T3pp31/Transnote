@@ -1,82 +1,6 @@
-@MainActor
-final class OperationCoordinator {
-    enum Operation: Equatable {
-        case importing
-        case transcription
-        case modelDownload
-        case playback
-    }
-
-    private(set) var activeOperation: Operation?
-
-    func canStart(_ operation: Operation) -> Bool {
-        activeOperation == nil || activeOperation == operation
-    }
-
-    @discardableResult
-    func start(_ operation: Operation) -> Bool {
-        guard canStart(operation) else { return false }
-        activeOperation = operation
-        return true
-    }
-
-    func end(_ operation: Operation) {
-        if activeOperation == operation {
-            activeOperation = nil
-        }
-    }
-}
-
 import AVFoundation
 import SwiftUI
-
-// MARK: - Model download coordination
-
-@MainActor
-final class ModelDownloadCoordinator {
-    struct State {
-        var isDownloading = false
-        var activeID: UUID?
-    }
-
-    private(set) var state = State()
-
-    func begin() -> UUID? {
-        guard !state.isDownloading else { return nil }
-        let id = UUID()
-        state.isDownloading = true
-        state.activeID = id
-        return id
-    }
-
-    func finish(_ id: UUID) {
-        guard state.activeID == id else { return }
-        state.isDownloading = false
-        state.activeID = nil
-    }
-
-    func isActive(_ id: UUID) -> Bool {
-        state.activeID == id && state.isDownloading
-    }
-}
-
-@MainActor
-struct AppDependencies {
-
-    var transcriber: any Transcriber = WhisperKitTranscriber()
-    var audioFileService: AudioFileService = AudioFileService()
-    var audioImportService: AudioImportService = AudioImportService()
-    var exportService: ExportService = ExportService()
-    var fileAccess: SecurityScopedFileAccess = .shared
-    var settings: AppSettings = AppSettings.shared
-    var modelAvailability: ModelAvailabilityService = ModelAvailabilityService()
-    var modelDownloadService: ModelDownloadService = ModelDownloadService()
-    var audioPlayer: AudioPlayerService? = nil
-    var historyStore: HistoryStore = HistoryStore()
-    var savePanelPresenter: any SavePanelPresenting = NSSavePanelPresenter()
-
-    static let shared = AppDependencies()
-}
+import UniformTypeIdentifiers
 
 @MainActor
 final class MainWindowViewModel: ObservableObject {
@@ -89,76 +13,121 @@ final class MainWindowViewModel: ObservableObject {
     }
     /// SwiftUI body の再評価ごとに同期 fileExists を呼ばないよう、選択ファイルの存在確認結果を保持する。
     @Published private(set) var isSelectedFileAvailable = false
-    private var storedTranscriptText: String = ""
-    /// セグメント編集中は `storedTranscript.fullText` を唯一の本文バッファとして共有し、
-    /// `transcriptText` 側との参照共有による全文 COW コピーと全走査比較を避ける。
-    private var isTranscriptTextSyncedToStoredTranscript = false
+    private var documentState = DocumentState()
+    private var playbackState = PlaybackState()
+    private var feedbackState = FeedbackState()
+    private struct ToastAction {
+        let id: UUID
+        let label: String
+        let handler: @Sendable () -> Void
+    }
+
+    private var toastAction: ToastAction?
 
     var transcriptText: String {
         get {
-            if isTranscriptTextSyncedToStoredTranscript {
-                if let draft = activeSegmentDraft {
-                    return draft.fullText
-                }
-                return storedTranscript?.fullText ?? storedTranscriptText
-            }
-            return storedTranscriptText
+            documentState.transcriptText
         }
         set {
-            let currentText = transcriptText
-            if newValue == currentText {
-                return
-            }
-            commitActiveSegmentDraftIfNeeded()
-            objectWillChange.send()
-            isTranscriptTextSyncedToStoredTranscript = false
-            storedTranscriptText = newValue
-            // 全文の trimmed 文字列を生成せず、最初の非空白文字で早期終了する。
-            hasNonEmptyTranscriptText = Self.containsNonWhitespaceScalar(newValue)
+            applyDocumentEvent(.setTranscriptText(newValue))
         }
     }
-
-    private var storedTranscript: Transcript?
 
     var currentTranscript: Transcript? {
         get {
-            guard var transcript = storedTranscript else { return nil }
-            if let draft = activeSegmentDraft {
-                transcript.segments[draft.index].text = draft.text
-                transcript.fullText = draft.fullText
-            }
-            return transcript
+            documentState.currentTranscript
         }
         set {
-            objectWillChange.send()
-            if isTranscriptTextSyncedToStoredTranscript {
-                if let draft = activeSegmentDraft {
-                    storedTranscriptText = draft.fullText
-                } else {
-                    storedTranscriptText = storedTranscript?.fullText ?? storedTranscriptText
-                }
-                isTranscriptTextSyncedToStoredTranscript = false
-            }
-            activeSegmentDraft = nil
-            segmentBoundaryCache = nil
-            storedTranscript = newValue
+            applyDocumentEvent(.setTranscript(newValue))
         }
     }
-    @Published var baselineTranscriptText: String = ""
-    @Published var playingSegmentID: UUID?
-    @Published var playbackPositionText: String = ""
-    @Published var isSegmentPaused = false
-    @Published var isEditingTranscript = false
-    @Published var errorMessage: String?
-    @Published var inlineErrorTitle: String?
-    @Published var inlineErrorMessage: String?
-    @Published var canRetryError = false
-    @Published var criticalErrorTitle: String?
-    @Published var criticalErrorMessage: String?
+
+    var baselineTranscriptText: String {
+        get {
+            documentState.baselineTranscriptText
+        }
+        set {
+            applyDocumentEvent(.setBaselineTranscriptText(newValue))
+        }
+    }
+
+    var playingSegmentID: UUID? {
+        get {
+            playbackState.segmentID
+        }
+        set {
+            applyPlaybackEvent(.setSegmentID(newValue))
+        }
+    }
+
+    var playbackPositionText: String {
+        get {
+            playbackState.positionText
+        }
+        set {
+            applyPlaybackEvent(.setPositionText(newValue))
+        }
+    }
+
+    var isSegmentPaused: Bool {
+        get {
+            playbackState.isPaused
+        }
+        set {
+            applyPlaybackEvent(.setPaused(newValue))
+        }
+    }
+
+    var isEditingTranscript: Bool {
+        get {
+            documentState.isEditingTranscript
+        }
+        set {
+            applyDocumentEvent(.setEditingTranscript(newValue))
+        }
+    }
+
+    var errorMessage: String? {
+        feedbackState.errorMessage
+    }
+
+    var inlineErrorTitle: String? {
+        feedbackState.inlineErrorTitle
+    }
+
+    var inlineErrorMessage: String? {
+        feedbackState.inlineErrorMessage
+    }
+
+    var canRetryError: Bool {
+        feedbackState.canRetryError
+    }
+
+    var criticalErrorTitle: String? {
+        feedbackState.criticalErrorTitle
+    }
+
+    var criticalErrorMessage: String? {
+        feedbackState.criticalErrorMessage
+    }
+
+    var toast: ToastMessage? {
+        guard let toastState = feedbackState.toast else { return nil }
+        var action: (label: String, handler: @Sendable () -> Void)?
+        if let toastAction, toastAction.id == toastState.id {
+            action = (label: toastAction.label, handler: toastAction.handler)
+        }
+        return ToastMessage(
+            id: toastState.id,
+            text: toastState.text,
+            icon: toastState.icon,
+            action: action
+        )
+    }
+
     @Published var downloadedModelIDs: Set<String> = []
     /// モデルごとの表示用ディスク使用量キャッシュ。SwiftUI body 評価中に同期走査しないために保持する。
     @Published private(set) var modelDiskUsageByID: [String: String] = [:]
-    @Published var toast: ToastMessage?
 
     private enum RecoverableAction: Equatable {
         case transcription
@@ -176,9 +145,7 @@ final class MainWindowViewModel: ObservableObject {
     }
 
     private var lastRecoverableAction: RecoverableAction?
-    private var activeJobID: UUID?
-    private var activeModelDownloadID: UUID?
-    private var activeImportID: UUID?
+    private var workflowState = WorkflowState()
     private(set) var transcriptionTask: Task<Void, Never>?
     private var modelDownloadTask: Task<Void, Never>?
     private(set) var importTask: Task<Void, Never>?
@@ -186,108 +153,6 @@ final class MainWindowViewModel: ObservableObject {
     private var modelDiskUsageGeneration = 0
     private var lastAnnouncedPhase: TranscriptionProgressPhase?
     private var toastDismissTask: Task<Void, Never>?
-    private var hasSegmentTextEdits = false
-    /// transcriptText 更新時に算出する。body 再評価のたびに全文を trimming しないため。
-    private var hasNonEmptyTranscriptText = false
-
-    private struct ActiveSegmentDraft {
-        let id: UUID
-        let index: Int
-        var text: String
-        let prefix: Substring
-        let suffix: Substring
-        let prefixHasNonWhitespace: Bool
-        let suffixHasNonWhitespace: Bool
-
-        var fullText: String {
-            var combined = String()
-            combined.reserveCapacity(prefix.utf8.count + text.utf8.count + suffix.utf8.count)
-            combined.append(contentsOf: prefix)
-            combined.append(text)
-            combined.append(contentsOf: suffix)
-            return combined
-        }
-    }
-
-    // セグメント編集中は Transcript 全体や segments 配列を毎入力でコピーせず、
-    // 編集対象セグメントの可変ドラフトだけを O(1) で更新し、切り替え・確定時に反映する。
-    private var activeSegmentDraft: ActiveSegmentDraft?
-
-    /// 編集対象の切り替えごとに segments 全体を map/joined しないよう、
-    /// セグメントを "\n" で結合した本文と各セグメントの境界・非空白フラグを保持する。
-    private struct SegmentBoundaryCache {
-        private(set) var joinedText: String
-        /// joinedText 内での各セグメント開始位置（UTF-8 オフセット）。
-        private(set) var startOffsets: [Int]
-        private(set) var utf8Lengths: [Int]
-        private(set) var hasNonWhitespace: [Bool]
-
-        init(segmentTexts: [String], hasNonWhitespace: [Bool]) {
-            var joined = String()
-            var startOffsets: [Int] = []
-            var utf8Lengths: [Int] = []
-            startOffsets.reserveCapacity(segmentTexts.count)
-            utf8Lengths.reserveCapacity(segmentTexts.count)
-            for (index, text) in segmentTexts.enumerated() {
-                if index > 0 {
-                    joined.append("\n")
-                }
-                startOffsets.append(joined.utf8.count)
-                utf8Lengths.append(text.utf8.count)
-                joined.append(text)
-            }
-            self.joinedText = joined
-            self.startOffsets = startOffsets
-            self.utf8Lengths = utf8Lengths
-            self.hasNonWhitespace = hasNonWhitespace
-        }
-
-        var count: Int { startOffsets.count }
-
-        /// 区切りの改行を含む、対象セグメントより前の本文。
-        func prefix(before index: Int) -> Substring {
-            joinedText[..<stringIndex(atUTF8Offset: startOffsets[index])]
-        }
-
-        /// 区切りの改行を含む、対象セグメントより後の本文。
-        func suffix(after index: Int) -> Substring {
-            joinedText[stringIndex(atUTF8Offset: startOffsets[index] + utf8Lengths[index])...]
-        }
-
-        func prefixHasNonWhitespace(before index: Int) -> Bool {
-            hasNonWhitespace[..<index].contains(true)
-        }
-
-        func suffixHasNonWhitespace(after index: Int) -> Bool {
-            hasNonWhitespace[(index + 1)...].contains(true)
-        }
-
-        /// ドラフト確定時に、再結合済みの本文を受け取り後続セグメントの境界だけをずらす。
-        mutating func replaceSegment(
-            at index: Int,
-            utf8Length: Int,
-            hasNonWhitespace segmentHasNonWhitespace: Bool,
-            joinedText newJoinedText: String
-        ) {
-            let delta = utf8Length - utf8Lengths[index]
-            utf8Lengths[index] = utf8Length
-            if delta != 0 {
-                for following in (index + 1)..<startOffsets.count {
-                    startOffsets[following] += delta
-                }
-            }
-            hasNonWhitespace[index] = segmentHasNonWhitespace
-            joinedText = newJoinedText
-        }
-
-        private func stringIndex(atUTF8Offset offset: Int) -> String.Index {
-            joinedText.utf8.index(joinedText.utf8.startIndex, offsetBy: offset)
-        }
-    }
-
-    private var segmentBoundaryCache: SegmentBoundaryCache?
-
-    private let modelDownloadCoordinator = ModelDownloadCoordinator()
 
     private let transcriber: Transcriber
     private let audioFileService: AudioFileService
@@ -307,9 +172,9 @@ final class MainWindowViewModel: ObservableObject {
         audioFileService: AudioFileService = AudioFileService(),
         audioImportService: AudioImportService = AudioImportService(),
         exportService: ExportService = ExportService(),
-        fileAccess: SecurityScopedFileAccess = .shared,
+        fileAccess: SecurityScopedFileAccess,
         savePanelPresenter: any SavePanelPresenting = NSSavePanelPresenter(),
-        settings: any AppSettingsProviding = AppSettings.shared,
+        settings: any AppSettingsProviding,
         modelAvailability: ModelAvailabilityService = ModelAvailabilityService(),
         modelDownloadService: ModelDownloadService = ModelDownloadService(),
         audioPlayer: AudioPlayerService? = nil,
@@ -332,27 +197,6 @@ final class MainWindowViewModel: ObservableObject {
         refreshModelAvailability()
     }
 
-    /// AppDependencies 経由で依存をまとめて注入するイニシャライザ。
-    init(
-        dependencies: AppDependencies,
-        fileExistsChecker: @escaping (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }
-    ) {
-        self.transcriber = dependencies.transcriber
-        self.audioFileService = dependencies.audioFileService
-        self.audioImportService = dependencies.audioImportService
-        self.exportService = dependencies.exportService
-        self.fileAccess = dependencies.fileAccess
-        self.savePanelPresenter = dependencies.savePanelPresenter
-        self.settings = dependencies.settings
-        self.modelAvailability = dependencies.modelAvailability
-        self.modelDownloadService = dependencies.modelDownloadService
-        self.audioPlayer = dependencies.audioPlayer ?? AudioPlayerService()
-        self.historyStore = dependencies.historyStore
-        self.fileExistsChecker = fileExistsChecker
-        configureAudioPlayerCallbacks()
-        refreshModelAvailability()
-    }
-
     private func configureAudioPlayerCallbacks() {
         audioPlayer.onPlaybackTimeUpdate = { [weak self] current, duration in
             Task { @MainActor in
@@ -361,28 +205,54 @@ final class MainWindowViewModel: ObservableObject {
         }
     }
 
-    private let operationCoordinator = OperationCoordinator()
-
-    /// モデルダウンロード中かどうか。uiState + progressDisplay から導出する単一の状態。
+    /// 明示的なモデルダウンロード操作中かどうか。
     var isDownloadingModel: Bool {
-        uiState == .preparing && progressDisplay.phase == .downloadingModel
+        workflowState.activeOperation?.kind == .modelDownload
     }
 
     /// 音声ファイルの非同期取り込み中かどうか。
     var isImportingFile: Bool {
-        operationCoordinator.activeOperation == .importing
+        workflowState.activeOperation?.kind == .importing
     }
 
     /// テスト専用: モデルダウンロード中の状態をシミュレートする。
     /// 本番コードでは使用しない（状態機械の整合性を保つため）。
     func simulateModelDownloadForTesting() {
-        guard operationCoordinator.start(.modelDownload) else { return }
+        let effect = applyWorkflowEvent(.start(kind: .modelDownload, id: UUID()))
+        guard effect == .started else { return }
         uiState = .preparing
         progressDisplay = TranscriptionProgressDisplay.from(update: .make(phase: .downloadingModel, fraction: 0))
     }
 
     var isBusy: Bool {
-        operationCoordinator.activeOperation != nil || isDownloadingModel
+        workflowState.activeOperation != nil
+    }
+
+    private func isActiveWorkflowOperation(_ kind: WorkflowOperationKind, id: UUID) -> Bool {
+        workflowState.activeOperation == WorkflowOperation(kind: kind, id: id)
+    }
+
+    private func applyWorkflowEvent(_ event: WorkflowEvent) -> WorkflowEffect {
+        var nextState = workflowState
+        let effect = WorkflowReducer.reduce(&nextState, event: event)
+        switch effect {
+        case .started, .finished, .cancelled:
+            objectWillChange.send()
+            workflowState = nextState
+        case .rejectedBusy, .ignored:
+            break
+        }
+        return effect
+    }
+
+    private func presentBusyError() {
+        presentInlineError(
+            title: NSLocalizedString("処理中", comment: "Busy title"),
+            message: NSLocalizedString("別の処理を実行中のため開始できません。", comment: "Busy message"),
+            canRetry: false,
+            action: nil,
+            preserveUIState: true
+        )
     }
 
     /// 選択中ファイルの存在確認結果を更新する。ファイル選択・取り込み完了・アプリ復帰・実行直前に呼ぶ。
@@ -479,35 +349,29 @@ final class MainWindowViewModel: ObservableObject {
     }
 
     var hasTranscript: Bool {
-        storedTranscript != nil
+        documentState.hasTranscript
     }
 
     /// 表示用のセグメント配列。セグメント編集中も COW コピーを避けるためベース配列をそのまま返す。
     var displaySegments: [TranscriptSegment]? {
-        storedTranscript?.segments
+        documentState.displaySegments
     }
 
     var activeSegmentDraftID: UUID? {
-        activeSegmentDraft?.id
+        documentState.activeSegmentDraftID
     }
 
     var activeSegmentDraftText: String? {
-        activeSegmentDraft?.text
+        documentState.activeSegmentDraftText
     }
 
     /// `transcriptText.isEmpty` と同値だが、セグメント編集中に全文を再構築しない。
     var isTranscriptTextEmpty: Bool {
-        if isTranscriptTextSyncedToStoredTranscript {
-            if let draft = activeSegmentDraft {
-                return draft.prefix.isEmpty && draft.text.isEmpty && draft.suffix.isEmpty
-            }
-            return storedTranscript?.fullText.isEmpty ?? storedTranscriptText.isEmpty
-        }
-        return storedTranscriptText.isEmpty
+        documentState.isTranscriptTextEmpty
     }
 
     var canExport: Bool {
-        storedTranscript != nil && hasNonEmptyTranscriptText
+        documentState.hasTranscript && documentState.hasNonEmptyTranscriptText
     }
 
     var canCopyTranscript: Bool {
@@ -515,8 +379,15 @@ final class MainWindowViewModel: ObservableObject {
     }
 
     static func hasPlayableSegments(in transcript: Transcript) -> Bool {
-        transcript.segments.contains {
-            !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        DocumentReducer.hasPlayableSegments(in: transcript)
+    }
+
+    private func applyDocumentEvent(_ event: DocumentEvent) {
+        var nextState = documentState
+        let effect = DocumentReducer.reduce(&nextState, event: event)
+        if effect == .changed {
+            objectWillChange.send()
+            documentState = nextState
         }
     }
 
@@ -532,11 +403,7 @@ final class MainWindowViewModel: ObservableObject {
 
     /// クラッシュ復旧用の一時 Transcript を現在の状態へ復元する。
     func restoreTranscript(_ transcript: Transcript) {
-        currentTranscript = transcript
-        baselineTranscriptText = transcript.fullText
-        transcriptText = transcript.fullText
-        isEditingTranscript = !Self.hasPlayableSegments(in: transcript)
-        hasSegmentTextEdits = false
+        applyDocumentEvent(.restore(transcript))
         uiState = .done
         progressDisplay = .done()
         confirmFileImport = false
@@ -624,14 +491,13 @@ final class MainWindowViewModel: ObservableObject {
     }
 
     func downloadSelectedModel() {
+        let downloadID = UUID()
         guard let model = settings.selectedModel,
               canDownloadSelectedModel,
-              operationCoordinator.start(.modelDownload) else {
+              applyWorkflowEvent(.start(kind: .modelDownload, id: downloadID)) == .started else {
             return
         }
 
-        let downloadID = UUID()
-        activeModelDownloadID = downloadID
         clearErrors()
         uiState = .preparing
         progressDisplay = TranscriptionProgressDisplay.from(
@@ -646,13 +512,13 @@ final class MainWindowViewModel: ObservableObject {
                     modelDisplayName: model.localizedDisplayName
                 ) { update in
                     Task { @MainActor in
-                        guard self.activeModelDownloadID == downloadID else { return }
+                        guard self.isActiveWorkflowOperation(.modelDownload, id: downloadID) else { return }
                         self.applyModelDownloadProgress(update)
                     }
                 }
 
                 refreshModelAvailability()
-                if activeModelDownloadID == downloadID {
+                if isActiveWorkflowOperation(.modelDownload, id: downloadID) {
                     let hasResult = hasTranscript
                     uiState = hasResult ? .done : .idle
                     progressDisplay = hasResult ? .done() : .idle()
@@ -661,7 +527,7 @@ final class MainWindowViewModel: ObservableObject {
                     AppLogger.info("Model download completed: \(model.displayName)", logger: AppLogger.transcription)
                 }
             } catch {
-                if activeModelDownloadID == downloadID, !Task.isCancelled {
+                if isActiveWorkflowOperation(.modelDownload, id: downloadID), !Task.isCancelled {
                     let hasResult = hasTranscript
                     handleError(error, context: .modelDownload)
                     if hasResult {
@@ -671,10 +537,8 @@ final class MainWindowViewModel: ObservableObject {
                 }
             }
 
-            if activeModelDownloadID == downloadID {
-                activeModelDownloadID = nil
+            if applyWorkflowEvent(.finish(kind: .modelDownload, id: downloadID)) == .finished {
                 modelDownloadTask = nil
-                operationCoordinator.end(.modelDownload)
             }
         }
     }
@@ -743,15 +607,11 @@ final class MainWindowViewModel: ObservableObject {
 
     /// 進行中のファイル取り込みをキャンセルし、直前の選択状態・結果を保持する。
     func cancelFileImport() {
-        let wasImporting = operationCoordinator.activeOperation == .importing
         importTask?.cancel()
         importTask = nil
-        activeImportID = nil
-        if wasImporting {
-            operationCoordinator.end(.importing)
-            uiState = hasTranscript ? .done : .idle
-            progressDisplay = hasTranscript ? .done() : .idle()
-        }
+        guard applyWorkflowEvent(.cancel(kind: .importing)) == .cancelled else { return }
+        uiState = hasTranscript ? .done : .idle
+        progressDisplay = hasTranscript ? .done() : .idle()
     }
 
     /// 進行中の操作（ファイル取り込み・モデルダウンロード・文字起こし）に応じてキャンセルする。
@@ -770,13 +630,12 @@ final class MainWindowViewModel: ObservableObject {
         preferredFileName: String?,
         startTranscriptionAfterImport: Bool = false
     ) {
-        guard operationCoordinator.start(.importing) else {
+        let importID = UUID()
+        guard applyWorkflowEvent(.start(kind: .importing, id: importID)) == .started else {
             AppLogger.info("File import ignored while another operation is active", logger: AppLogger.fileAccess)
             return
         }
 
-        let importID = UUID()
-        activeImportID = importID
         let previousUIState = uiState
         let previousProgressDisplay = progressDisplay
         uiState = .preparing
@@ -816,7 +675,7 @@ final class MainWindowViewModel: ObservableObject {
                     }
                 }.value
 
-                guard activeImportID == importID, !Task.isCancelled else {
+                guard isActiveWorkflowOperation(.importing, id: importID), !Task.isCancelled else {
                     if let createdCopy = outcome.createdCopy {
                         try? FileManager.default.removeItem(at: createdCopy)
                     }
@@ -825,26 +684,20 @@ final class MainWindowViewModel: ObservableObject {
 
                 removePreviousSandboxCopyIfNeeded()
                 stopPlayback()
-                isEditingTranscript = false
-                hasSegmentTextEdits = false
-                currentTranscript = nil
-                baselineTranscriptText = ""
-                transcriptText = ""
+                applyDocumentEvent(.resetForNewContent)
                 selectedFile = outcome.info
                 uiState = .idle
                 progressDisplay = .idle()
-                activeImportID = nil
-                importTask = nil
-                operationCoordinator.end(.importing)
+                if applyWorkflowEvent(.finish(kind: .importing, id: importID)) == .finished {
+                    importTask = nil
+                }
 
                 if startTranscriptionAfterImport {
                     startTranscription(replacingExistingResult: true)
                 }
             } catch {
-                guard activeImportID == importID else { return }
-                activeImportID = nil
+                guard applyWorkflowEvent(.finish(kind: .importing, id: importID)) == .finished else { return }
                 importTask = nil
-                operationCoordinator.end(.importing)
 
                 if Task.isCancelled || error is CancellationError {
                     uiState = previousUIState
@@ -908,14 +761,8 @@ final class MainWindowViewModel: ObservableObject {
     }
 
     private func startTranscription(replacingExistingResult: Bool) {
-        guard operationCoordinator.activeOperation == nil else {
-            presentInlineError(
-                title: NSLocalizedString("処理中", comment: "Busy title"),
-                message: NSLocalizedString("別の処理を実行中のため開始できません。", comment: "Busy message"),
-                canRetry: false,
-                action: nil,
-                preserveUIState: true
-            )
+        guard workflowState.isIdle else {
+            presentBusyError()
             return
         }
 
@@ -958,24 +805,16 @@ final class MainWindowViewModel: ObservableObject {
             return
         }
 
-        guard operationCoordinator.start(.transcription) else {
-            presentInlineError(
-                title: NSLocalizedString("処理中", comment: "Busy title"),
-                message: NSLocalizedString("別の処理を実行中のため開始できません。", comment: "Busy message"),
-                canRetry: false,
-                action: nil,
-                preserveUIState: true
-            )
+        let transcriptionOperationID = UUID()
+        guard applyWorkflowEvent(.start(kind: .transcription, id: transcriptionOperationID)) == .started else {
+            presentBusyError()
             return
         }
 
         settings.persist()
         clearErrors()
         stopPlayback()
-        isEditingTranscript = false
-        hasSegmentTextEdits = false
-        transcriptText = ""
-        currentTranscript = nil
+        applyDocumentEvent(.prepareTranscription)
         uiState = .preparing
         progressDisplay = TranscriptionProgressDisplay.from(
             update: .make(phase: .initializing, fraction: 0, modelDisplayName: model.localizedDisplayName)
@@ -983,6 +822,7 @@ final class MainWindowViewModel: ObservableObject {
         lastAnnouncedPhase = nil
 
         let job = TranscriptionJob(
+            id: transcriptionOperationID,
             audioFileURL: file.url,
             sourceFileName: file.fileName,
             modelID: model.id,
@@ -992,13 +832,11 @@ final class MainWindowViewModel: ObservableObject {
             vadEnabled: settings.vadEnabled
         )
 
-        activeJobID = job.id
-
         transcriptionTask = Task {
             do {
                 var transcript = try await transcriber.transcribe(job) { update in
                     Task { @MainActor in
-                        guard self.activeJobID == job.id else { return }
+                        guard self.isActiveWorkflowOperation(.transcription, id: job.id) else { return }
                         self.applyProgressUpdate(update)
                     }
                 }
@@ -1008,7 +846,7 @@ final class MainWindowViewModel: ObservableObject {
                     audioURL: file.url
                 )
 
-                guard activeJobID == job.id else { return }
+                guard isActiveWorkflowOperation(.transcription, id: job.id) else { return }
                 // エンコードと書き込みは MainActor 外で行うが、完了表示より前に
                 // 保存完了を待つ（完了直後の終了で履歴・復旧データが失われないように）。
                 let store = historyStore
@@ -1019,14 +857,11 @@ final class MainWindowViewModel: ObservableObject {
                         AppLogger.error("Failed to save transcript: \(error.localizedDescription)", logger: AppLogger.transcription)
                     }
                 }.value
-                guard activeJobID == job.id else { return }
-                currentTranscript = transcript
+                guard isActiveWorkflowOperation(.transcription, id: job.id) else { return }
                 let presentedText = TranscriptTextSanitizer.presentableText(from: transcript.fullText)
                     ?? TranscriptTextSanitizer.sanitize(transcript.fullText)
                 // 未編集の完了直後を dirty と誤判定しないよう、表示する本文を基準にする。
-                baselineTranscriptText = presentedText
-                transcriptText = presentedText
-                isEditingTranscript = !Self.hasPlayableSegments(in: transcript)
+                applyDocumentEvent(.completeTranscription(transcript, presentedText: presentedText))
                 audioPlayer.load(url: file.url)
                 uiState = .done
                 progressDisplay = .done()
@@ -1034,15 +869,13 @@ final class MainWindowViewModel: ObservableObject {
                 announcePhaseIfNeeded(.finished)
                 AppLogger.info("Transcription completed for \(file.fileName)", logger: AppLogger.transcription)
             } catch {
-                if activeJobID == job.id, !Task.isCancelled {
+                if isActiveWorkflowOperation(.transcription, id: job.id), !Task.isCancelled {
                     handleError(error, context: .transcription)
                 }
             }
 
-            if activeJobID == job.id {
-                activeJobID = nil
+            if applyWorkflowEvent(.finish(kind: .transcription, id: job.id)) == .finished {
                 transcriptionTask = nil
-                operationCoordinator.end(.transcription)
                 isPendingTranscriptionRestart = false
             }
         }
@@ -1055,13 +888,13 @@ final class MainWindowViewModel: ObservableObject {
 
     /// 文字起こしのみをキャンセルする（モデルDLは対象外）。
     func cancelTranscription() {
-        if let jobID = activeJobID {
-            Task { await transcriber.cancel(jobID: jobID) }
-        }
+        let activeOperation = workflowState.activeOperation
         transcriptionTask?.cancel()
         transcriptionTask = nil
-        activeJobID = nil
-        operationCoordinator.end(.transcription)
+        guard applyWorkflowEvent(.cancel(kind: .transcription)) == .cancelled else { return }
+        if let activeOperation {
+            Task { await transcriber.cancel(jobID: activeOperation.id) }
+        }
 
         uiState = .idle
         progressDisplay = .idle()
@@ -1070,13 +903,9 @@ final class MainWindowViewModel: ObservableObject {
 
     /// モデルダウンロードのみをキャンセルする（文字起こしは対象外）。
     func cancelModelDownload() {
-        let wasDownloading = operationCoordinator.activeOperation == .modelDownload
         modelDownloadTask?.cancel()
         modelDownloadTask = nil
-        activeModelDownloadID = nil
-        if wasDownloading {
-            operationCoordinator.end(.modelDownload)
-        }
+        guard applyWorkflowEvent(.cancel(kind: .modelDownload)) == .cancelled else { return }
         let hasResult = hasTranscript
         uiState = hasResult ? .done : .idle
         progressDisplay = hasResult ? .done() : .idle()
@@ -1088,88 +917,14 @@ final class MainWindowViewModel: ObservableObject {
 
     /// Full Text 編集内容を currentTranscript の fullText と segments の両方に同期する。
     func updateTranscriptText(_ newText: String) {
-        transcriptText = newText
-        guard var transcript = currentTranscript else { return }
-        transcript.applyFullTextEdit(newText)
-        currentTranscript = transcript
-    }
-
-    private static func containsNonWhitespaceScalar(_ text: String) -> Bool {
-        text.unicodeScalars.contains { !CharacterSet.whitespacesAndNewlines.contains($0) }
-    }
-
-    private func commitActiveSegmentDraftIfNeeded() {
-        guard let draft = activeSegmentDraft, storedTranscript != nil else { return }
-        let fullText = draft.fullText
-        storedTranscript!.segments[draft.index].text = draft.text
-        storedTranscript!.fullText = fullText
-        segmentBoundaryCache?.replaceSegment(
-            at: draft.index,
-            utf8Length: draft.text.utf8.count,
-            hasNonWhitespace: Self.containsNonWhitespaceScalar(draft.text),
-            joinedText: fullText
-        )
-        activeSegmentDraft = nil
+        applyDocumentEvent(.updateFullText(newText))
     }
 
     /// セグメントのテキストを更新し、currentTranscript と全文に同期する。
     /// 同一セグメントへの連続入力では編集用ドラフトバッファだけを O(1) で更新し、
     /// セグメント配列の COW コピーと全文の線形インデックス走査・再結合を回避する。
     func updateSegmentText(id: UUID, text: String) {
-        guard storedTranscript != nil else { return }
-
-        if var draft = activeSegmentDraft, draft.id == id {
-            objectWillChange.send()
-            draft.text = text
-            activeSegmentDraft = draft
-            hasSegmentTextEdits = true
-            hasNonEmptyTranscriptText = draft.prefixHasNonWhitespace
-                || draft.suffixHasNonWhitespace
-                || Self.containsNonWhitespaceScalar(text)
-            return
-        }
-
-        guard let index = storedTranscript?.segments.firstIndex(where: { $0.id == id }) else { return }
-
-        // 別セグメントへ移動した場合は直前のドラフトを確定してから新しいドラフトを開始する。
-        commitActiveSegmentDraftIfNeeded()
-        let cache = currentSegmentBoundaryCache()
-
-        objectWillChange.send()
-        if !isTranscriptTextSyncedToStoredTranscript {
-            storedTranscriptText = ""
-            isTranscriptTextSyncedToStoredTranscript = true
-        }
-
-        let draft = ActiveSegmentDraft(
-            id: id,
-            index: index,
-            text: text,
-            prefix: cache.prefix(before: index),
-            suffix: cache.suffix(after: index),
-            prefixHasNonWhitespace: cache.prefixHasNonWhitespace(before: index),
-            suffixHasNonWhitespace: cache.suffixHasNonWhitespace(after: index)
-        )
-        activeSegmentDraft = draft
-        hasSegmentTextEdits = true
-        hasNonEmptyTranscriptText = draft.prefixHasNonWhitespace
-            || draft.suffixHasNonWhitespace
-            || Self.containsNonWhitespaceScalar(text)
-    }
-
-    /// Transcript 差し替え後の最初の切り替え時だけ segments 全体から境界を構築し、以降はドラフト確定時に差分更新する。
-    private func currentSegmentBoundaryCache() -> SegmentBoundaryCache {
-        let segments = storedTranscript?.segments ?? []
-        if let cache = segmentBoundaryCache, cache.count == segments.count {
-            return cache
-        }
-        let texts = segments.map(\.text)
-        let cache = SegmentBoundaryCache(
-            segmentTexts: texts,
-            hasNonWhitespace: texts.map { Self.containsNonWhitespaceScalar($0) }
-        )
-        segmentBoundaryCache = cache
-        return cache
+        applyDocumentEvent(.updateSegmentText(id: id, text: text))
     }
 
     func copyTranscript() {
@@ -1178,23 +933,51 @@ final class MainWindowViewModel: ObservableObject {
         showToast(NSLocalizedString("文字起こし結果をコピーしました", comment: "Transcript copied toast"))
     }
 
+    private func applyFeedbackEvent(_ event: FeedbackEvent) {
+        var nextState = feedbackState
+        let effect = FeedbackReducer.reduce(&nextState, event: event)
+        if effect == .changed {
+            objectWillChange.send()
+            feedbackState = nextState
+        }
+    }
+
     func showToast(_ text: String, icon: String = "checkmark.circle.fill", action: (label: String, handler: @Sendable () -> Void)? = nil) {
         toastDismissTask?.cancel()
-        toast = ToastMessage(text: text, icon: icon, action: action)
-        // Action buttons need a longer window so users can click before auto-dismiss.
-        let dismissNanoseconds: UInt64 = action == nil ? 2_500_000_000 : 7_000_000_000
-        toastDismissTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: dismissNanoseconds)
-            if !Task.isCancelled {
-                toast = nil
-            }
+
+        let toastID = UUID()
+        toastAction = action.map { ToastAction(id: toastID, label: $0.label, handler: $0.handler) }
+        applyFeedbackEvent(.showToast(id: toastID, text: text, icon: icon, hasAction: action != nil))
+        guard let toastState = feedbackState.toast else { return }
+
+        toastDismissTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: toastState.dismissAfterNanoseconds)
+            guard let self, !Task.isCancelled else { return }
+            self.clearToastAction(id: toastID)
+            self.applyFeedbackEvent(.dismissToast(id: toastID))
         }
+    }
+
+    private func clearToastAction(id: UUID) {
+        guard toastAction?.id == id else { return }
+        toastAction = nil
     }
 
     private func dismissToast() {
         toastDismissTask?.cancel()
         toastDismissTask = nil
-        toast = nil
+        guard let toastID = feedbackState.toast?.id else { return }
+        clearToastAction(id: toastID)
+        applyFeedbackEvent(.dismissToast(id: toastID))
+    }
+
+    private func applyPlaybackEvent(_ event: PlaybackEvent) {
+        var nextState = playbackState
+        let effect = PlaybackReducer.reduce(&nextState, event: event)
+        if effect == .changed {
+            objectWillChange.send()
+            playbackState = nextState
+        }
     }
 
     func playSegment(_ segment: TranscriptSegment) {
@@ -1211,23 +994,22 @@ final class MainWindowViewModel: ObservableObject {
             audioPlayer.load(url: file.url)
         }
 
-        playingSegmentID = segment.id
-        isSegmentPaused = false
         let segmentID = segment.id
-        playbackPositionText = Self.remainingTimeText(
-            current: 0,
-            duration: segment.endTime - segment.startTime
+        applyPlaybackEvent(
+            .start(
+                segmentID: segmentID,
+                positionText: Self.remainingTimeText(
+                    current: 0,
+                    duration: segment.endTime - segment.startTime
+                )
+            )
         )
         audioPlayer.playSegment(
             start: segment.startTime,
             end: segment.endTime
         ) { [weak self] in
             guard let self else { return }
-            if self.playingSegmentID == segmentID {
-                self.playingSegmentID = nil
-                self.isSegmentPaused = false
-                self.playbackPositionText = ""
-            }
+            self.applyPlaybackEvent(.finish(segmentID: segmentID))
         }
     }
 
@@ -1235,8 +1017,7 @@ final class MainWindowViewModel: ObservableObject {
     /// 時刻監視は 0.05 秒間隔で呼ばれるため、秒単位の表示が変わるときだけ公開して再描画を間引く。
     func updatePlaybackPosition(current: TimeInterval, duration: TimeInterval) {
         let text = Self.remainingTimeText(current: current, duration: duration)
-        guard text != playbackPositionText else { return }
-        playbackPositionText = text
+        applyPlaybackEvent(.updatePositionText(text))
     }
 
     private static func remainingTimeText(current: TimeInterval, duration: TimeInterval) -> String {
@@ -1247,18 +1028,17 @@ final class MainWindowViewModel: ObservableObject {
 
     func pausePlayback() {
         audioPlayer.pause()
-        isSegmentPaused = true
+        applyPlaybackEvent(.pause)
     }
 
     func resumePlayback() {
         audioPlayer.resume()
-        isSegmentPaused = false
+        applyPlaybackEvent(.resume)
     }
 
     func stopPlayback() {
         audioPlayer.stop()
-        playingSegmentID = nil
-        isSegmentPaused = false
+        applyPlaybackEvent(.stop)
     }
 
     /// Imports のクリア後に、削除済みの sandbox コピーを参照し続けないようにする。
@@ -1311,8 +1091,7 @@ final class MainWindowViewModel: ObservableObject {
         do {
             try exportService.write(transcript: transcript, format: format, to: url)
             // 書き出し成功後にのみ保存済み状態を確定し、失敗時は未保存変更を保持する。
-            currentTranscript = transcript
-            baselineTranscriptText = transcript.fullText
+            applyDocumentEvent(.commitExport(transcript))
             fileAccess.saveLastExportDirectoryBookmark(for: url.deletingLastPathComponent())
             showToast(
                 String(
@@ -1336,22 +1115,15 @@ final class MainWindowViewModel: ObservableObject {
     }
 
     func dismissInlineError() {
-        inlineErrorTitle = nil
-        inlineErrorMessage = nil
-        canRetryError = false
+        applyFeedbackEvent(.dismissInline)
         lastRecoverableAction = nil
-        if criticalErrorMessage == nil {
-            errorMessage = nil
-        }
         if case .error = uiState {
             uiState = .idle
         }
     }
 
     func dismissCriticalError() {
-        criticalErrorTitle = nil
-        criticalErrorMessage = nil
-        errorMessage = nil
+        applyFeedbackEvent(.dismissCritical)
         uiState = .idle
     }
 
@@ -1412,12 +1184,7 @@ final class MainWindowViewModel: ObservableObject {
     }
 
     private func clearErrors() {
-        errorMessage = nil
-        inlineErrorTitle = nil
-        inlineErrorMessage = nil
-        canRetryError = false
-        criticalErrorTitle = nil
-        criticalErrorMessage = nil
+        applyFeedbackEvent(.clearErrors)
         lastRecoverableAction = nil
     }
 
@@ -1428,13 +1195,8 @@ final class MainWindowViewModel: ObservableObject {
         action: RecoverableAction?,
         preserveUIState: Bool = false
     ) {
-        errorMessage = message
-        inlineErrorTitle = title
-        inlineErrorMessage = message
-        canRetryError = canRetry
+        applyFeedbackEvent(.presentInline(title: title, message: message, canRetry: canRetry))
         lastRecoverableAction = canRetry ? action : nil
-        criticalErrorTitle = nil
-        criticalErrorMessage = nil
         // 開始拒否の通知では進行中操作を維持し、実際の失敗時だけ待機状態に戻す。
         if !preserveUIState {
             uiState = .idle
@@ -1442,12 +1204,7 @@ final class MainWindowViewModel: ObservableObject {
     }
 
     private func presentCriticalError(title: String, message: String, preserveUIState: Bool = false) {
-        errorMessage = message
-        criticalErrorTitle = title
-        criticalErrorMessage = message
-        inlineErrorTitle = nil
-        inlineErrorMessage = nil
-        canRetryError = false
+        applyFeedbackEvent(.presentCritical(title: title, message: message))
         lastRecoverableAction = nil
         if !preserveUIState, uiState != .preparing && uiState != .transcribing {
             uiState = .idle
@@ -1578,8 +1335,6 @@ final class MainWindowViewModel: ObservableObject {
         return updated
     }
 }
-
-import UniformTypeIdentifiers
 
 // MARK: - Save panel abstraction
 

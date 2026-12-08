@@ -5,11 +5,11 @@ import XCTest
 final class MainWindowViewModelImportTests: XCTestCase {
     private var importsRoot: URL!
     private var sourceRoot: URL!
-    private var originalSelectedModelID: String!
+    private var settings: AppSettings!
     private var viewModel: MainWindowViewModel!
 
     override func setUpWithError() throws {
-        originalSelectedModelID = AppSettings.shared.selectedModelID
+        settings = AppSettings()
         importsRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         sourceRoot = FileManager.default.temporaryDirectory
@@ -18,12 +18,13 @@ final class MainWindowViewModelImportTests: XCTestCase {
         try FileManager.default.createDirectory(at: sourceRoot, withIntermediateDirectories: true)
 
         viewModel = MainWindowViewModel(
-            audioImportService: AudioImportService(importsRoot: importsRoot)
+            audioImportService: AudioImportService(importsRoot: importsRoot),
+            fileAccess: SecurityScopedFileAccess(),
+            settings: settings
         )
     }
 
     override func tearDownWithError() throws {
-        AppSettings.shared.selectedModelID = originalSelectedModelID
         try? FileManager.default.removeItem(at: importsRoot)
         try? FileManager.default.removeItem(at: sourceRoot)
     }
@@ -358,7 +359,7 @@ final class MainWindowViewModelImportTests: XCTestCase {
             fileSizeBytes: 5,
             formattedFileSize: "5 bytes"
         )
-        AppSettings.shared.selectedModelID = "base"
+        settings.selectedModelID = "base"
         viewModel.downloadedModelIDs = ["base"]
         XCTAssertTrue(viewModel.canStartTranscription)
 
@@ -387,7 +388,7 @@ final class MainWindowViewModelImportTests: XCTestCase {
             fileSizeBytes: 5,
             formattedFileSize: "5 bytes"
         )
-        AppSettings.shared.selectedModelID = "base"
+        settings.selectedModelID = "base"
         viewModel.downloadedModelIDs = ["base"]
         XCTAssertTrue(viewModel.canStartTranscription)
 
@@ -407,12 +408,14 @@ final class MainWindowViewModelImportTests: XCTestCase {
         var existsOnDisk = true
         let vm = MainWindowViewModel(
             audioImportService: AudioImportService(importsRoot: importsRoot),
+            fileAccess: SecurityScopedFileAccess(),
+            settings: settings,
             fileExistsChecker: { _ in
                 checkCount += 1
                 return existsOnDisk
             }
         )
-        AppSettings.shared.selectedModelID = "base"
+        settings.selectedModelID = "base"
         vm.downloadedModelIDs = ["base"]
 
         let externalURL = sourceRoot.appendingPathComponent("cached.wav")
@@ -485,9 +488,11 @@ final class MainWindowViewModelImportTests: XCTestCase {
         viewModel = MainWindowViewModel(
             transcriber: MockTranscriber(gate: gate),
             audioImportService: AudioImportService(importsRoot: importsRoot),
+            fileAccess: SecurityScopedFileAccess(),
+            settings: settings,
             historyStore: HistoryStore(historyRoot: importsRoot.appendingPathComponent("history"))
         )
-        AppSettings.shared.selectedModelID = "base"
+        settings.selectedModelID = "base"
         viewModel.downloadedModelIDs = ["base"]
         let sourceURL = sourceRoot.appendingPathComponent("restart.wav")
         XCTAssertTrue(FileManager.default.createFile(atPath: sourceURL.path, contents: Data("audio".utf8)))
@@ -505,10 +510,12 @@ final class MainWindowViewModelImportTests: XCTestCase {
         let transcriber = MockTranscriber(gate: gate)
         let vm = MainWindowViewModel(
             transcriber: transcriber,
-            audioImportService: AudioImportService(importsRoot: importsRoot)
+            audioImportService: AudioImportService(importsRoot: importsRoot),
+            fileAccess: SecurityScopedFileAccess(),
+            settings: settings
         )
 
-        AppSettings.shared.selectedModelID = "base"
+        settings.selectedModelID = "base"
         vm.downloadedModelIDs = ["base"]
         let sourceURL = sourceRoot.appendingPathComponent("race.wav")
         FileManager.default.createFile(atPath: sourceURL.path, contents: Data("audio".utf8))
@@ -683,10 +690,12 @@ final class MainWindowViewModelImportTests: XCTestCase {
         let vm = MainWindowViewModel(
             transcriber: transcriber,
             audioImportService: AudioImportService(importsRoot: importsRoot),
+            fileAccess: SecurityScopedFileAccess(),
+            settings: settings,
             historyStore: HistoryStore(historyRoot: importsRoot.appendingPathComponent("history"))
         )
 
-        AppSettings.shared.selectedModelID = "base"
+        settings.selectedModelID = "base"
         vm.downloadedModelIDs = ["base"]
         let sourceURL = sourceRoot.appendingPathComponent("stale-task.wav")
         XCTAssertTrue(FileManager.default.createFile(atPath: sourceURL.path, contents: Data("audio".utf8)))
@@ -739,7 +748,9 @@ final class MainWindowViewModelImportTests: XCTestCase {
             }
         )
         let vm = MainWindowViewModel(
-            audioImportService: AudioImportService(importsRoot: importsRoot, fileManager: blockingManager)
+            audioImportService: AudioImportService(importsRoot: importsRoot, fileManager: blockingManager),
+            fileAccess: SecurityScopedFileAccess(),
+            settings: settings
         )
 
         let sourceURL = sourceRoot.appendingPathComponent("large.wav")

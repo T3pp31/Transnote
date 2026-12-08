@@ -43,15 +43,15 @@ final class MainWindowViewModelProgressTests: XCTestCase {
     ) -> MainWindowViewModel {
         let root = modelsRoot ?? isolatedRoot.appendingPathComponent("Models", isDirectory: true)
         let availability = modelAvailability ?? ModelAvailabilityService(modelsRoot: root)
-        let dependencies = AppDependencies(
+        return MainWindowViewModel(
             transcriber: transcriber,
             audioImportService: AudioImportService(importsRoot: isolatedRoot.appendingPathComponent("Imports", isDirectory: true)),
+            fileAccess: SecurityScopedFileAccess(),
             settings: isolatedSettings,
             modelAvailability: availability,
             modelDownloadService: modelDownloadService ?? ModelDownloadService(modelsRoot: root, modelAvailability: availability),
             historyStore: isolatedHistoryStore
         )
-        return MainWindowViewModel(dependencies: dependencies)
     }
 
     func testPartialTextUpdatesDuringTranscription() async throws {
@@ -277,6 +277,45 @@ final class MainWindowViewModelProgressTests: XCTestCase {
             viewModel.startTranscriptionDisabledReason,
             L("文字起こし処理中です", comment: "Transcription is busy")
         )
+    }
+
+    func testCancelTranscriptionDuringModelDownloadPreservesDownloadState() {
+        isolatedSettings.selectedModelID = "base"
+        viewModel = makeIsolatedViewModel()
+        viewModel.simulateModelDownloadForTesting()
+
+        viewModel.cancelTranscription()
+
+        XCTAssertEqual(viewModel.uiState, .preparing)
+        XCTAssertEqual(viewModel.progressDisplay.phase, .downloadingModel)
+        XCTAssertTrue(viewModel.isDownloadingModel)
+        XCTAssertTrue(viewModel.isBusy)
+    }
+
+    func testCancelModelDownloadDuringTranscriptionPreservesTranscriptionState() async throws {
+        let gate = ProgressGate()
+        let mock = MockProgressTranscriber(
+            partialTexts: ["partial"],
+            finalText: "final",
+            delayNanoseconds: 0,
+            progressGates: [gate]
+        )
+        viewModel = makeIsolatedViewModel(transcriber: mock)
+        configureForTranscription()
+        defer {
+            gate.open()
+            viewModel.cancelTranscription()
+        }
+        viewModel.startTranscription()
+        try await waitUntil { self.viewModel.uiState == .transcribing }
+
+        viewModel.cancelModelDownload()
+
+        XCTAssertEqual(viewModel.uiState, .transcribing)
+        XCTAssertEqual(viewModel.progressDisplay.phase, .transcribing)
+        XCTAssertEqual(viewModel.transcriptText, "partial")
+        XCTAssertTrue(viewModel.isBusy)
+        XCTAssertFalse(viewModel.isDownloadingModel)
     }
 
     func testRejectedTranscriptionStartPreservesActiveTranscriptionState() async throws {
@@ -582,7 +621,10 @@ final class MainWindowViewModelProgressTests: XCTestCase {
     // MARK: - Full Text & segment synchronization (#195)
 
     func testUpdateTranscriptTextSyncsMultiSegmentLinesOneToOne() {
-        viewModel = MainWindowViewModel()
+        viewModel = MainWindowViewModel(
+            fileAccess: SecurityScopedFileAccess(),
+            settings: AppSettings()
+        )
         let segments = [
             TranscriptSegment(startTime: 0, endTime: 1, text: "一行目"),
             TranscriptSegment(startTime: 1, endTime: 2, text: "二行目"),
@@ -602,7 +644,10 @@ final class MainWindowViewModelProgressTests: XCTestCase {
     }
 
     func testUpdateTranscriptTextSyncsInsertedAndDeletedLinesAnchoringUnchangedSegments() {
-        viewModel = MainWindowViewModel()
+        viewModel = MainWindowViewModel(
+            fileAccess: SecurityScopedFileAccess(),
+            settings: AppSettings()
+        )
         let segments = [
             TranscriptSegment(startTime: 0, endTime: 1, text: "先頭"),
             TranscriptSegment(startTime: 1, endTime: 2, text: "中間"),
@@ -622,7 +667,10 @@ final class MainWindowViewModelProgressTests: XCTestCase {
     }
 
     func testUpdateTranscriptTextSyncsSingleLineEditAcrossMultipleSegments() {
-        viewModel = MainWindowViewModel()
+        viewModel = MainWindowViewModel(
+            fileAccess: SecurityScopedFileAccess(),
+            settings: AppSettings()
+        )
         let segments = [
             TranscriptSegment(startTime: 0, endTime: 1, text: "Hello"),
             TranscriptSegment(startTime: 1, endTime: 2, text: "world"),

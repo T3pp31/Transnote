@@ -11,8 +11,8 @@ final class UpdateCheckViewModel: ObservableObject {
     private var checkGeneration = 0
 
     init(
-        updateChecker: any UpdateChecking = UpdateCheckService(),
-        settings: any AppSettingsProviding = AppSettings.shared
+        updateChecker: any UpdateChecking,
+        settings: any AppSettingsProviding
     ) {
         self.updateChecker = updateChecker
         self.settings = settings
