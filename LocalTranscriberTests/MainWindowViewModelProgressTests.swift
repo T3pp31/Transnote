@@ -912,6 +912,7 @@ final class MainWindowViewModelProgressTests: XCTestCase {
                 }
                 return folder
             },
+            verifyModelIntegrity: { _, _ in },
             retryDelayNanoseconds: { _ in 0 }
         )
 
@@ -974,6 +975,7 @@ final class MainWindowViewModelProgressTests: XCTestCase {
                     return folder
                 }
             },
+            verifyModelIntegrity: { _, _ in },
             retryDelayNanoseconds: { _ in 0 }
         )
 
