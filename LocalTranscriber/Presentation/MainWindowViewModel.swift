@@ -3,24 +3,6 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 @MainActor
-struct AppDependencies {
-
-    var transcriber: any Transcriber = WhisperKitTranscriber()
-    var audioFileService: AudioFileService = AudioFileService()
-    var audioImportService: AudioImportService = AudioImportService()
-    var exportService: ExportService = ExportService()
-    var fileAccess: SecurityScopedFileAccess = .shared
-    var settings: AppSettings = AppSettings.shared
-    var modelAvailability: ModelAvailabilityService = ModelAvailabilityService()
-    var modelDownloadService: ModelDownloadService = ModelDownloadService()
-    var audioPlayer: AudioPlayerService? = nil
-    var historyStore: HistoryStore = HistoryStore()
-    var savePanelPresenter: any SavePanelPresenting = NSSavePanelPresenter()
-
-    static let shared = AppDependencies()
-}
-
-@MainActor
 final class MainWindowViewModel: ObservableObject {
     @Published var uiState: TranscriptionUIState = .idle
     @Published var progressDisplay: TranscriptionProgressDisplay = .idle()
@@ -190,9 +172,9 @@ final class MainWindowViewModel: ObservableObject {
         audioFileService: AudioFileService = AudioFileService(),
         audioImportService: AudioImportService = AudioImportService(),
         exportService: ExportService = ExportService(),
-        fileAccess: SecurityScopedFileAccess = .shared,
+        fileAccess: SecurityScopedFileAccess,
         savePanelPresenter: any SavePanelPresenting = NSSavePanelPresenter(),
-        settings: any AppSettingsProviding = AppSettings.shared,
+        settings: any AppSettingsProviding,
         modelAvailability: ModelAvailabilityService = ModelAvailabilityService(),
         modelDownloadService: ModelDownloadService = ModelDownloadService(),
         audioPlayer: AudioPlayerService? = nil,
@@ -210,27 +192,6 @@ final class MainWindowViewModel: ObservableObject {
         self.modelDownloadService = modelDownloadService
         self.audioPlayer = audioPlayer ?? AudioPlayerService()
         self.historyStore = historyStore
-        self.fileExistsChecker = fileExistsChecker
-        configureAudioPlayerCallbacks()
-        refreshModelAvailability()
-    }
-
-    /// AppDependencies 経由で依存をまとめて注入するイニシャライザ。
-    init(
-        dependencies: AppDependencies,
-        fileExistsChecker: @escaping (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }
-    ) {
-        self.transcriber = dependencies.transcriber
-        self.audioFileService = dependencies.audioFileService
-        self.audioImportService = dependencies.audioImportService
-        self.exportService = dependencies.exportService
-        self.fileAccess = dependencies.fileAccess
-        self.savePanelPresenter = dependencies.savePanelPresenter
-        self.settings = dependencies.settings
-        self.modelAvailability = dependencies.modelAvailability
-        self.modelDownloadService = dependencies.modelDownloadService
-        self.audioPlayer = dependencies.audioPlayer ?? AudioPlayerService()
-        self.historyStore = dependencies.historyStore
         self.fileExistsChecker = fileExistsChecker
         configureAudioPlayerCallbacks()
         refreshModelAvailability()

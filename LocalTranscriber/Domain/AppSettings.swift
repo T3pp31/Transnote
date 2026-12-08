@@ -74,8 +74,6 @@ protocol AppSettingsProviding: AnyObject, ObservableObject {
 
 @MainActor
 final class AppSettings: ObservableObject, AppSettingsProviding {
-    static let shared = AppSettings()
-
     @Published var selectedModelID: String
     @Published var selectedLanguageID: String
     @Published var updateCheckEnabled: Bool

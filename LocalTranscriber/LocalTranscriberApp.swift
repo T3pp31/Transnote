@@ -1,10 +1,37 @@
 import SwiftUI
 
+@MainActor
+private struct AppDependencies {
+    let audioImportService = AudioImportService()
+    let fileAccess = SecurityScopedFileAccess()
+    let settings = AppSettings()
+    let updateCheckService: any UpdateChecking = UpdateCheckService()
+
+    func makeMainWindowViewModel() -> MainWindowViewModel {
+        MainWindowViewModel(
+            audioImportService: audioImportService,
+            fileAccess: fileAccess,
+            settings: settings
+        )
+    }
+}
+
 @main
 struct LocalTranscriberApp: App {
-    @StateObject private var updateChecker = UpdateCheckViewModel()
+    private let dependencies: AppDependencies
+    @StateObject private var updateChecker: UpdateCheckViewModel
 
+    @MainActor
     init() {
+        let dependencies = AppDependencies()
+        self.dependencies = dependencies
+        _updateChecker = StateObject(
+            wrappedValue: UpdateCheckViewModel(
+                updateChecker: dependencies.updateCheckService,
+                settings: dependencies.settings
+            )
+        )
+
         AppDirectories.ensureDirectoriesExist()
         // 旧版が残した途中本文チェックポイントと、クラッシュ時に残った音声チャンクを起動時に除去する。
         // 起動直後にユーザーが文字起こしを開始する前に完了させる必要があるため、ここだけ同期実行する。
@@ -19,9 +46,10 @@ struct LocalTranscriberApp: App {
         }
         // Imports/ に残った古い一時ファイルや完了済み音声を自動クリーンアップする。
         // 起動処理をブロックしないようバックグラウンドで実行する。
+        let audioImportService = dependencies.audioImportService
         Task.detached(priority: .utility) {
             do {
-                try AudioImportService().cleanupExpiredImports()
+                try audioImportService.cleanupExpiredImports()
             } catch {
                 AppLogger.error(
                     "Expired imports cleanup failed: \(error)",
@@ -38,7 +66,11 @@ struct LocalTranscriberApp: App {
 
     var body: some Scene {
         WindowGroup("Transnote") {
-            MainWindowView(updateChecker: updateChecker)
+            MainWindowView(
+                makeViewModel: { dependencies.makeMainWindowViewModel() },
+                settings: dependencies.settings,
+                updateChecker: updateChecker
+            )
         }
         .defaultSize(width: 800, height: 680)
         .commands {
