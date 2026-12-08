@@ -3,10 +3,10 @@ import Foundation
 import UniformTypeIdentifiers
 
 /// NSSavePanel の生成・表示を行う AppKit アダプタ。
-@MainActor
 struct NSSavePanelPresenter: SavePanelPresenting {
     init() {}
 
+    @MainActor
     func presentSavePanel(defaultFileName: String, allowedFileExtensions: [String], initialDirectoryURL: URL?) -> URL? {
         let panel = NSSavePanel()
         panel.canCreateDirectories = true
