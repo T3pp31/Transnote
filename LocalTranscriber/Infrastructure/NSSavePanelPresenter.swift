@@ -4,7 +4,6 @@ import UniformTypeIdentifiers
 
 /// NSSavePanel の生成・表示を行う AppKit アダプタ。
 struct NSSavePanelPresenter: SavePanelPresenting {
-    init() {}
 
     @MainActor
     func presentSavePanel(defaultFileName: String, allowedFileExtensions: [String], initialDirectoryURL: URL?) -> URL? {

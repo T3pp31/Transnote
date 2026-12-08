@@ -3,7 +3,6 @@ import Foundation
 
 /// pasteboard と workspace への OS 依存操作を集約するアダプタ。
 struct AppKitSystemActions: SystemActionPerforming {
-    init() {}
 
     @MainActor
     func copyText(_ text: String) {
