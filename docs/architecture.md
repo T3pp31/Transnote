@@ -1,221 +1,76 @@
 # アーキテクチャ
 
-Transnote（内部アプリ名: LocalTranscriber）は **SwiftUI + WhisperKit** のネイティブ macOS アプリとして設計する。Python や Rust は v1 では採用しない。
+Transnote（内部アプリ名: LocalTranscriber）は **SwiftUI + WhisperKit** のネイティブ macOS アプリ。
+Python や Rust は採用しない。ローカル完結・オンデバイス処理が製品の約束で、通信はモデルダウンロードと更新確認（GitHub API）のみ。
 
-## 推奨アプリ構成（実装済み）
+> この文書は設計の**意図**だけを記述する。ファイル一覧や依存の現状は手動で保守しない。
+> 機械的に強制・検証される最新の事実は以下を参照:
+> - 層境界と禁止ルール: `Config/architecture.json`（`scripts/check-architecture.py` で CI 強制）
+> - 既存違反の許容範囲: `Config/architecture-baseline.json`
+> - 機能一覧と検証の対応: `docs/feature-map.yml`
+> - 検証入口: `scripts/agent-verify`
+
+## 層構造
 
 ```text
 LocalTranscriber/
-├─ LocalTranscriberApp.swift
-├─ Presentation/
-│  ├─ MainWindowView.swift
-│  ├─ MainWindowViewModel.swift
-│  ├─ FileDropView.swift
-│  ├─ TranscriptEditorView.swift
-│  ├─ SettingsView.swift
-│  ├─ StatusBarView.swift
-│  ├─ ToastView.swift
-│  ├─ UpdateCheckViewModel.swift
-│  └─ TranscriptionCommands.swift
-│
-├─ Domain/
-│  ├─ TranscriptionJob.swift
-│  ├─ Transcript.swift
-│  ├─ TranscriptSegment.swift
-│  ├─ AppSettings.swift
-│  ├─ ExportFormat.swift
-│  ├─ TranscriptTextSanitizer.swift
-│  ├─ TranscriptPartialTextBuilder.swift
-│  └─ TranscriptionProgress*.swift
-│
-├─ Services/
-│  ├─ WhisperKitTranscriber.swift
-│  ├─ AudioFileService.swift
-│  ├─ AudioImportService.swift
-│  ├─ ExportService.swift
-│  ├─ ModelAvailabilityService.swift
-│  ├─ ModelDownloadService.swift
-│  ├─ AudioPlayerService.swift
-│  ├─ DropImportService.swift
-│  ├─ DropURLParser.swift
-│  ├─ DropFileNameResolver.swift
-│  ├─ AudioFileNameResolver.swift
-│  ├─ HistoryStore.swift
-│  ├─ Transcriber.swift
-│  ├─ SupportedAudioTypes.swift
-│  ├─ UpdateCheckService.swift
-│  ├─ UpdateURLValidator.swift
-│  └─ SecurityScopedFileAccess.swift
-│
-├─ Infrastructure/
-│  ├─ AppDirectories.swift
-│  ├─ Logger.swift
-│  ├─ ErrorMapper.swift
-│  └─ AppVersion.swift
-│
-└─ Tests/
-   ├─ ExportServiceTests.swift
-   ├─ TranscriptModelTests.swift
-   ├─ TranscriptionSmokeTests.swift
-   └─ ...（単体テスト群）
-LocalTranscriberTests/  （別ターゲットの単体テスト群）
+├─ LocalTranscriberApp.swift  # composition root。依存の生成と配線だけを行う
+├─ Presentation/              # SwiftUI View と薄い ViewModel。UIイベントを reducer へ渡す
+├─ Application/               # use case、reducer（workflow/document/playback/feedback）、port(protocol)
+├─ Domain/                    # 外部 I/O を持たない純粋な model/rule/value object
+├─ Infrastructure/            # FileManager/UserDefaults/AppKit/AVFoundation の adapter
+└─ Services/                  # 移行期の既存サービス。Application/Infrastructure へ段階的に編入する
 ```
 
-## 主要モジュール設計（実装済み）
+依存の方向は `Presentation → Application → Domain` と `Infrastructure → Application`。
+境界違反は architecture checker が blocking する。既存違反は baseline で exact-match 管理し、新規混入はできない。
 
-### WhisperKitTranscriber
+## 状態設計
 
-WhisperKit を直接触る部分はここに閉じ込める。
+全状態を1つの巨大 enum に入れない。直交する4つの状態に分け、それぞれ Application 層の pure reducer で遷移を検証する。
 
-責務:
+- **Workflow state**（`WorkflowReducer`）: import / model download / transcription / export の排他・進捗・取消し
+- **Document state**（`DocumentReducer`）: transcript、編集 draft、セグメント同期
+- **Playback state**（`PlaybackReducer`）: 再生位置・状態
+- **Feedback state**（`FeedbackReducer`）: inline error / critical error / toast
 
-```text
-- WhisperKit初期化
-- モデル指定
-- 言語指定
-- 音声ファイルの文字起こし
-- 進捗通知
-- キャンセル
-- エラー整形
-```
+## 依存の注入
 
-実装インターフェース:
+- `App`（composition root）だけが具象実装を生成し、Application の port(protocol) 越しに注入する。
+- `AppSettings` / `SecurityScopedFileAccess` / `HistoryStore` 等の共有インスタンスは `SharedDependencies` で一元管理する。ウィンドウ状態を持つ依存（transcriber・player 等）はウィンドウごとに生成する。
+- Presentation は具象 Service・`FileManager`・`AppDirectories`・AppKit を直接参照しない。
 
-```swift
-protocol Transcriber {
-    func transcribe(_ job: TranscriptionJob, progressHandler: @Sendable (TranscriptionProgressUpdate) -> Void?) async throws -> Transcript
-    func cancel(jobID: UUID)
-}
-```
+## 危険 API の封じ込め
 
-WhisperKit では、モデルを指定しない場合にデバイス向けの推奨モデルを自動選択・ダウンロードでき、明示的に `WhisperKitConfig(model:)` でモデル指定する例も示されている。([GitHub][1])
+- 時間経過: `SleepClock` port。実装は `ContinuousSleepClock`（Infrastructure）1箇所のみ。
+- ブロッキングな同期 I/O の actor 外実行: `offMainActor`（nonisolated async）。unstructured な detached task は製品コードでは使わない。
+- これらは `ARCH-CONC-001〜004` で新規利用が blocking される。
 
-### ModelAvailabilityService / ModelDownloadService
+## 設計上の主要判断
 
-モデル管理は UX 上かなり重要。
+### WhisperKit の隔離
 
-実装済み機能:
+WhisperKit を直接触るのは `WhisperKitTranscriber` のみ。モデル指定・進捗・キャンセル・エラー整形をここに閉じ込める。
 
-```text
-- 利用可能モデル一覧
-- 未ダウンロード / ダウンロード済み状態
-- モデルダウンロード
-- モデルフォルダ選択（同スコア時は決定的）
-- モデルファイル整合性検証
-```
+### モデル管理
 
-構想（未実装）:
-
-```text
-- モデル容量表示
-- 推奨モデル表示
-- モデル削除
-- 初回起動時のモデル準備
-```
+`ModelAvailabilityService`（索引キャッシュ）と `ModelDownloadService`（DL・整合性検証）は**同一インスタンスのキャッシュを共有**する。ダウンロード・削除の完了時に共有キャッシュを無効化するため、表示側は常に最新の状態を読む。
 
 初期ラインナップ:
 
-| 表示名                       | 想定用途         |
-| ------------------------- | ------------ |
-| Tiny                      | 動作確認・高速プレビュー |
-| Base                      | 軽量利用         |
-| Small                     | 日常利用         |
-| Large v3 (compressed)     | 精度重視         |
-| Large v3 Turbo            | macOS高性能機向け  |
+| 表示名 | 想定用途 |
+| --- | --- |
+| Tiny | 動作確認・高速プレビュー |
+| Base | 軽量利用 |
+| Small | 日常利用 |
+| Large v3 (compressed) | 精度重視 |
+| Large v3 Turbo | macOS 高性能機向け |
 
-公式 README では、`large-v3-v20240930_626MB` が多言語精度重視の推奨、`tiny` がデバッグ用の最速ワークフローとして案内されている。([GitHub][1])
+### Export
 
-### AudioFileService / AudioImportService
+出力は WhisperKit 依存にせず自前で安定実装する（txt/md/json/srt/vtt）。ワードレベルタイムスタンプを要する字幕編集は v1.1 以降。
 
-音声・動画ファイルの扱いを担当する。
+### プライバシー
 
-現状の実装:
-
-```text
-- wav
-- mp3
-- m4a
-- flac
-```
-
-構想（未実装）:
-
-```text
-- mp4
-- mov
-- 音声抽出
-- 音声波形プレビュー
-```
-
-WhisperKit が案内している入力例は WAV / MP3 / M4A / FLAC なので、まずはこの 4 形式を正式対応にする。([Mintlify][2])
-
-### ExportService
-
-出力は WhisperKit 依存にせず、自前で安定実装する。
-
-対応形式:
-
-```text
-- TXT
-- Markdown
-- SRT
-- VTT
-- JSON
-```
-
-`Transcript` はこの形で持つのが扱いやすい。
-
-```swift
-struct Transcript: Codable, Identifiable {
-    let id: UUID
-    let sourceFileName: String
-    let language: String?
-    let createdAt: Date
-    var fullText: String
-    var segments: [TranscriptSegment]
-}
-
-struct TranscriptSegment: Codable, Identifiable {
-    let id: UUID
-    let startTime: TimeInterval
-    let endTime: TimeInterval
-    var text: String
-}
-```
-
-ワードレベルタイムスタンプが必要になる字幕編集機能は v1.1 以降でよい。WhisperKit ドキュメント上はワードレベルタイムスタンプが主要機能として案内されているが、MVP ではまずセグメント単位で十分。([Mintlify][2])
-
-## 画面設計
-
-### MainWindow（実装済み）
-
-```text
-┌──────────────────────────────────────────────┐
-│ Toolbar: モデル / 言語 / 開始 / 保存          │
-├──────────────────────────────────────────────┤
-│ 文字起こし結果エディタ（セグメント再生可）       │
-│（ファイルリストは未実装）                     │
-├──────────────────────────────────────────────┤
-│ 進捗バー / 状態 / キャンセル                  │
-└──────────────────────────────────────────────┘
-```
-
-### 必須 UI
-
-| UI     | 内容                           |
-| ------ | ---------------------------- |
-| ファイル投入 | ドラッグ&ドロップ、ファイル選択             |
-| モデル選択  | Tiny / Base / Small / Large系 |
-| 言語選択   | Auto / Japanese / English    |
-| 結果表示   | 編集可能なテキストビュー                 |
-| 進捗表示   | 初期化中、モデルDL中、文字起こし中、完了        |
-| 保存     | TXT / SRT / VTT / JSON       |
-| 履歴     | 過去の文字起こし結果（HistoryStore で保存・表示可能） |
-
-macOS App Sandbox ではアプリのファイルアクセスが制限されるため、ユーザーが選択したファイルやフォルダを扱う設計にする。永続的にアクセスしたい出力先を保存する場合は、Security-scoped bookmark を使う前提で設計する。([Apple Developer][3])
-
-[1]: https://github.com/argmaxinc/argmax-oss-swift "GitHub - argmaxinc/argmax-oss-swift: On-device Speech AI for Apple Silicon · GitHub"
-[2]: https://www.mintlify.com/explore/argmaxinc/WhisperKit "WhisperKit Documentation - WhisperKit"
-[3]: https://developer.apple.com/documentation/security/accessing-files-from-the-macos-app-sandbox "Accessing files from the macOS App Sandbox"
-
-履歴検索の待機時間は `Config/Defaults.plist` の `HistorySearchDebounceNanoseconds`（ナノ秒）で指定し、既存の `AppConfig` が読み込む。標準値は300ミリ秒。キー省略時は待機しない。
+- 文字起こしの途中本文をチェックポイントとして永続化しない（`scripts/test-checkpoint-privacy.py` で機械検証）。
+- 一時音声・旧チェックポイントは起動時に除去し、設定画面から Imports/Models/一時音声をクリアできる。
