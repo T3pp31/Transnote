@@ -328,6 +328,14 @@
       "fix": "Map external types to domain models inside the adapter and pass only repository-owned types across the boundary."
     },
     {
+      "id": "ARCH-COMPOSITION-001",
+      "layers": ["presentation", "application", "domain", "infrastructure", "services"],
+      "kind": "forbidden_symbols",
+      "symbols": ["SharedDependencies"],
+      "message": "The composition root dependency container must not leak into lower layers.",
+      "fix": "Inject only the narrow dependency each lower-layer type needs from the App composition root. Tests may construct SharedDependencies directly to verify composition wiring."
+    },
+    {
       "id": "ARCH-SINGLETON-001",
       "layers": ["presentation", "application", "domain", "infrastructure", "services", "tests"],
       "kind": "forbidden_patterns",

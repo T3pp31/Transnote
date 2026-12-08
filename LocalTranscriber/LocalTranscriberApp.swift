@@ -1,15 +1,23 @@
 import SwiftUI
 
 @MainActor
-private struct AppDependencies {
-    let audioImportService = AudioImportService()
-    let fileAccess = SecurityScopedFileAccess()
-    let settings = AppSettings()
-    let updateCheckService: any UpdateChecking = UpdateCheckService()
+struct SharedDependencies {
+    let fileAccess: SecurityScopedFileAccess
+    let settings: AppSettings
+    let updateCheckService: any UpdateChecking
+
+    init(
+        fileAccess: SecurityScopedFileAccess = SecurityScopedFileAccess(),
+        settings: AppSettings = AppSettings(),
+        updateCheckService: any UpdateChecking = UpdateCheckService()
+    ) {
+        self.fileAccess = fileAccess
+        self.settings = settings
+        self.updateCheckService = updateCheckService
+    }
 
     func makeMainWindowViewModel() -> MainWindowViewModel {
         MainWindowViewModel(
-            audioImportService: audioImportService,
             fileAccess: fileAccess,
             settings: settings
         )
@@ -18,17 +26,17 @@ private struct AppDependencies {
 
 @main
 struct LocalTranscriberApp: App {
-    private let dependencies: AppDependencies
+    private let sharedDependencies: SharedDependencies
     @StateObject private var updateChecker: UpdateCheckViewModel
 
     @MainActor
     init() {
-        let dependencies = AppDependencies()
-        self.dependencies = dependencies
+        let sharedDependencies = SharedDependencies()
+        self.sharedDependencies = sharedDependencies
         _updateChecker = StateObject(
             wrappedValue: UpdateCheckViewModel(
-                updateChecker: dependencies.updateCheckService,
-                settings: dependencies.settings
+                updateChecker: sharedDependencies.updateCheckService,
+                settings: sharedDependencies.settings
             )
         )
 
@@ -46,10 +54,9 @@ struct LocalTranscriberApp: App {
         }
         // Imports/ に残った古い一時ファイルや完了済み音声を自動クリーンアップする。
         // 起動処理をブロックしないようバックグラウンドで実行する。
-        let audioImportService = dependencies.audioImportService
         Task.detached(priority: .utility) {
             do {
-                try audioImportService.cleanupExpiredImports()
+                try AudioImportService().cleanupExpiredImports()
             } catch {
                 AppLogger.error(
                     "Expired imports cleanup failed: \(error)",
@@ -67,8 +74,8 @@ struct LocalTranscriberApp: App {
     var body: some Scene {
         WindowGroup("Transnote") {
             MainWindowView(
-                makeViewModel: { dependencies.makeMainWindowViewModel() },
-                settings: dependencies.settings,
+                makeViewModel: { sharedDependencies.makeMainWindowViewModel() },
+                settings: sharedDependencies.settings,
                 updateChecker: updateChecker
             )
         }
