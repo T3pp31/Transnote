@@ -46,6 +46,7 @@ Models/
 # Test artifacts
 *.xcresult
 .derivedData*/
+__pycache__/
 
 # Cursor debug artifacts
 .cursor/
