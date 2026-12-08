@@ -42,9 +42,11 @@ Developer ID 署名と Notarization を有効にする場合は、[Apple Develop
 | `MACOS_CERTIFICATE` | Base64 エンコードした Developer ID Application 証明書（`.p12`） |
 | `MACOS_CERTIFICATE_PWD` | `.p12` 証明書のパスワード |
 | `MACOS_CERTIFICATE_IDENTITY` | `codesign --sign` に渡す署名 ID（例: `Developer ID Application: ...`） |
-| `APPLE_ID` | 公証（`notarytool`）に使用する Apple ID |
-| `APPLE_ID_PASSWORD` | Apple ID の App 用パスワード |
-| `APPLE_TEAM_ID` | Apple Developer Team ID |
+| `APPLE_API_KEY` | 公証（`notarytool`）に使用する App Store Connect API キー（`.p8` の内容全文） |
+| `APPLE_API_KEY_ID` | App Store Connect API キーの Key ID |
+| `APPLE_API_ISSUER` | App Store Connect API キーの Issuer ID |
+
+公証には Apple ID の App 用パスワードではなく App Store Connect API key を使います。これは、パスワードを `notarytool` のプロセス引数へ渡さないためです。workflow は `.p8` の内容を runner 上の権限 600 の一時ファイルへ書き出し、`notarytool` 終了後に削除します。
 
 Secrets 未設定時は未署名ビルドとして配布され、SHA256 チェックサムおよび GitHub Build Provenance Attestation で整合性・出所確認を提供します。
 

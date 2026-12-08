@@ -114,7 +114,7 @@ class GatekeeperReadmeTests(unittest.TestCase):
         for flags, notice, signature in (
             ({}, "署名）をせずに配布しているため", unsigned_note),
             ({"SIGNED": "0", "NOTARIZED": "0"}, "署名）をせずに配布しているため", unsigned_note),
-            ({"SIGNED": "1"}, signed_notice, "公証には Apple ID 等の secrets 設定が必要です。"),
+            ({"SIGNED": "1"}, signed_notice, "公証には App Store Connect API key 等の secrets 設定が必要です。"),
             ({"SIGNED": "1", "NOTARIZED": "1"}, notarized_notice, "このビルドは Developer ID で署名・公証済みです。"),
             ({"NOTARIZED": "1"}, notarized_notice, "このビルドは Developer ID で署名・公証済みです。"),
         ):
