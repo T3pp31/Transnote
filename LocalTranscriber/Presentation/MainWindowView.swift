@@ -496,7 +496,7 @@ private struct HistorySheet: View {
     @StateObject private var searchModel: HistorySearchViewModel
     @State private var query: String = ""
 
-    init(makeSearchModel: () -> HistorySearchViewModel) {
+    init(makeSearchModel: @escaping () -> HistorySearchViewModel) {
         _searchModel = StateObject(wrappedValue: makeSearchModel())
     }
 
