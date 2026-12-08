@@ -8,6 +8,7 @@ python3 "$ROOT/scripts/test-xcode-version.py"
 bash "$ROOT/scripts/test-create-dmg.sh"
 
 python3 "$ROOT/scripts/test-ci-package-resolved.py"
+python3 "$ROOT/scripts/test-model-integrity-manifest.py"
 python3 "$ROOT/scripts/test-checkpoint-privacy.py"
 python3 "$ROOT/scripts/test-run-tests.py"
 python3 "$ROOT/scripts/test-generate-site-config.py"
@@ -279,6 +280,7 @@ print("PASS: test-audit.md contains no local absolute paths or ephemeral /tmp/ l
 PY
 
 python3 "$ROOT/scripts/test-release-signing.py"
+python3 "$ROOT/scripts/test-release-trust-policy.py"
 python3 "$ROOT/scripts/test-release-action-security.py"
 python3 "$ROOT/scripts/test-release-ref-ancestry.py"
 python3 "$ROOT/scripts/test-release-checkout-ref.py"

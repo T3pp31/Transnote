@@ -38,6 +38,8 @@ shasum -a 256 -c Transnote.dmg.sha256
 bash "/Volumes/Transnote/インストール.command"
 ```
 
+   Gatekeeper 評価を通過しないビルドではインストーラが停止します。配布元とチェックサムを確認し、リスクを許容できる場合だけ `TRANSNOTE_ALLOW_UNNOTARIZED=1` を先頭に付けて再実行してください（詳細: [docs/install.md](docs/install.md)）。
+
 4. DMG を取り出す
 5. 初回起動時に Gatekeeper 警告が出た場合は:
    - macOS 14 以前: Finderで Transnote を右クリック → **開く**
@@ -65,6 +67,7 @@ bash "/Volumes/Transnote/インストール.command"
 - 音声ファイルの内容は端末内で処理され、外部サーバーへ送信されない
 - 文字起こし途中の本文をチェックポイントとしてディスクへ保存しない。一時音声チャンクは起動時と設定画面から削除できる
 - ネットワークは Whisper モデルのダウンロードとアップデート確認時のみ使用する
+- Whisper モデルはダウンロード後と読み込み前にピン留めした SHA256 マニフェストで検証する
 - App Sandbox 上で動作する
 
 ## ステータス
@@ -164,7 +167,7 @@ plist のその他の設定は維持される。生成対象の設定は直接�
 `--check` はファイルを書き換えずに生成漏れを検出し、PR の CI と Pages デプロイ時にも実行される。
 生成処理の回帰テストは `python3 scripts/test-generate-site-config.py`（Release script tests にも含む）。
 
-Release ビルドと DMG 作成は `v*.*.*` タグの push で GitHub Actions が自動実行する。未署名配布のため GitHub Secrets は不要。運用詳細は [docs/distribution.md](docs/distribution.md) を参照。
+Release ビルドと DMG 作成は `v*.*.*` タグの push で GitHub Actions が自動実行する。通常のリリースには署名・公証用 GitHub Secrets が必要で、未署名リリースは `workflow_dispatch` の明示的な opt-in のみ許可される。運用詳細は [docs/distribution.md](docs/distribution.md) を参照。
 
 ## ドキュメント
 

@@ -26,6 +26,9 @@ import sys
 root, installer, work = map(pathlib.Path, sys.argv[1:])
 script = (root / 'scripts/install-transnote.command').read_text()
 script = script.replace('/usr/libexec/PlistBuddy', '"${MOCK_BIN}/PlistBuddy"')
+script = script.replace('/usr/bin/codesign', '"${MOCK_BIN}/codesign"')
+script = script.replace('/usr/sbin/spctl', '"${MOCK_BIN}/spctl"')
+script = script.replace('/usr/bin/xattr', '"${MOCK_BIN}/xattr"')
 script = script.replace('/Volumes/', '${MOCK_VOLUMES}/')
 (installer / 'install.command').write_text(script)
 config = plistlib.loads((root / 'Config/distribution.plist').read_bytes())
@@ -99,7 +102,7 @@ cat > "$MOCK_BIN/open" <<'MOCK'
 printf 'open\n' >> "$MOCK_EVENT_LOG"
 MOCK
 
-for tool in osascript sleep xattr; do
+for tool in osascript sleep xattr codesign spctl; do
   printf '#!/usr/bin/env bash\nexit 0\n' > "$MOCK_BIN/$tool"
 done
 chmod +x "$MOCK_BIN"/*
