@@ -38,6 +38,8 @@ shasum -a 256 -c Transnote.dmg.sha256
 bash "/Volumes/Transnote/インストール.command"
 ```
 
+   Gatekeeper 評価を通過しないビルドではインストーラが停止します。配布元とチェックサムを確認し、リスクを許容できる場合だけ `TRANSNOTE_ALLOW_UNNOTARIZED=1` を先頭に付けて再実行してください（詳細: [docs/install.md](docs/install.md)）。
+
 4. DMG を取り出す
 5. 初回起動時に Gatekeeper 警告が出た場合は:
    - macOS 14 以前: Finderで Transnote を右クリック → **開く**

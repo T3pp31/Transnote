@@ -33,7 +33,7 @@ jobs:
     env:
       # Share only availability flags; raw credentials belong to their consuming steps.
       HAS_SIGNING_SECRETS: ${{ secrets.MACOS_CERTIFICATE != '' && secrets.MACOS_CERTIFICATE_PWD != '' && secrets.MACOS_CERTIFICATE_IDENTITY != '' }}
-      HAS_NOTARIZATION_SECRETS: ${{ secrets.APPLE_ID != '' && secrets.APPLE_ID_PASSWORD != '' && secrets.APPLE_TEAM_ID != '' }}
+      HAS_NOTARIZATION_SECRETS: ${{ secrets.APPLE_API_KEY != '' && secrets.APPLE_API_KEY_ID != '' && secrets.APPLE_API_ISSUER != '' }}
       ALLOW_UNSIGNED_RELEASE: ${{ github.event.inputs.allow_unsigned_release == 'true' }}
     steps:
       # バージョンの正規化・検証はこの1ステップに集約し、checkout 前に実行する。
@@ -199,18 +199,22 @@ jobs:
       - name: Notarize app
         if: ${{ env.HAS_NOTARIZATION_SECRETS == 'true' && env.SIGNED == '1' }}
         env:
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_ID_PASSWORD: ${{ secrets.APPLE_ID_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: |
           set -euo pipefail
           APP_PATH="${RELEASE_APP_DIR}/${APP_NAME}.app"
           ZIP_PATH="$RUNNER_TEMP/${APP_NAME}-signed.zip"
+          KEY_PATH="$RUNNER_TEMP/app-notary-key.p8"
+          source ./scripts/release-notary-key.sh
+          trap 'cleanup_notary_key "$KEY_PATH"' EXIT
+          write_notary_key "$KEY_PATH"
           ditto -c -k --keepParent "$APP_PATH" "$ZIP_PATH"
           xcrun notarytool submit "$ZIP_PATH" \
-            --apple-id "$APPLE_ID" \
-            --password "$APPLE_ID_PASSWORD" \
-            --team-id "$APPLE_TEAM_ID" \
+            --key "$KEY_PATH" \
+            --key-id "$APPLE_API_KEY_ID" \
+            --issuer "$APPLE_API_ISSUER" \
             --wait
           xcrun stapler staple "$APP_PATH"
           xcrun stapler validate "$APP_PATH"
@@ -282,17 +286,21 @@ jobs:
       - name: Notarize DMG
         if: ${{ env.HAS_NOTARIZATION_SECRETS == 'true' && env.SIGNED == '1' }}
         env:
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_ID_PASSWORD: ${{ secrets.APPLE_ID_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           VERSIONED_DMG: ${{ steps.dmg.outputs.dmg_path }}
           LATEST_DMG: ${{ steps.dmg.outputs.latest_dmg_path }}
         run: |
           set -euo pipefail
+          KEY_PATH="$RUNNER_TEMP/dmg-notary-key.p8"
+          source ./scripts/release-notary-key.sh
+          trap 'cleanup_notary_key "$KEY_PATH"' EXIT
+          write_notary_key "$KEY_PATH"
           xcrun notarytool submit "$VERSIONED_DMG" \
-            --apple-id "$APPLE_ID" \
-            --password "$APPLE_ID_PASSWORD" \
-            --team-id "$APPLE_TEAM_ID" \
+            --key "$KEY_PATH" \
+            --key-id "$APPLE_API_KEY_ID" \
+            --issuer "$APPLE_API_ISSUER" \
             --wait
           xcrun stapler staple "$VERSIONED_DMG"
           xcrun stapler validate "$VERSIONED_DMG"

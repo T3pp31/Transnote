@@ -42,9 +42,11 @@ Developer ID 署名と Notarization には、[Apple Developer Program](https://d
 | `MACOS_CERTIFICATE` | Base64 エンコードした Developer ID Application 証明書（`.p12`） |
 | `MACOS_CERTIFICATE_PWD` | `.p12` 証明書のパスワード |
 | `MACOS_CERTIFICATE_IDENTITY` | `codesign --sign` に渡す署名 ID（例: `Developer ID Application: ...`） |
-| `APPLE_ID` | 公証（`notarytool`）に使用する Apple ID |
-| `APPLE_ID_PASSWORD` | Apple ID の App 用パスワード |
-| `APPLE_TEAM_ID` | Apple Developer Team ID |
+| `APPLE_API_KEY` | 公証（`notarytool`）に使用する App Store Connect API キー（`.p8` の内容全文） |
+| `APPLE_API_KEY_ID` | App Store Connect API キーの Key ID |
+| `APPLE_API_ISSUER` | App Store Connect API キーの Issuer ID |
+
+公証には Apple ID の App 用パスワードではなく App Store Connect API key を使います。これは、パスワードを `notarytool` のプロセス引数へ渡さないためです。workflow は `.p8` の内容を runner 上の権限 600 の一時ファイルへ書き出し、`notarytool` 終了後に削除します。
 
 開発・緊急時などで未署名ビルドを意図的に配布する場合のみ、`workflow_dispatch` の `allow_unsigned_release=true` を明示的に有効化してください。タグ push からはこの例外を有効化できません。未署名ビルドとして配布する場合でも、SHA256 チェックサムおよび GitHub Build Provenance Attestation で整合性・出所確認を提供しますが、Gatekeeper による信頼検証は受けられません。
 
@@ -146,7 +148,7 @@ CI では `Package.resolved`（宣言依存のロックファイル）を Ubuntu
 
 明示的な未署名リリースを許可した場合、アプリは初回起動時に macOS の Gatekeeper 警告が出ることがあります。**インストール.command** も同様に、ダブルクリックでは「開いていません」とブロックされる場合があります。右クリック → 開く でも通らないことがあるため、DMG 内の `初めにお読みください.txt` または [docs/install.md](install.md) の **ターミナル実行手順**（`bash` での実行）を案内してください。
 
-インストールスクリプトは DMG の SHA256 検証を通過した後にアプリを配置します。配置後のアプリに破損または改ざんされたコード署名（`codesign --verify --deep --strict` が失敗しつつ署名情報が存在する状態）を検出した場合は、検疫属性を除去せずインストールを中止して旧バージョンへロールバックします。Gatekeeper（`spctl --assess --type execute`）を通過する署名・公証済みビルドの場合は検疫属性を触らず、未署名ビルドの場合のみ Applications 内アプリから `com.apple.quarantine` 属性のみを除去します。
+インストールスクリプトは DMG の SHA256 検証を通過した後、旧バージョンへ触れる前にステージ上のアプリを検証します。破損または改ざんされたコード署名（`codesign --verify --deep --strict` が失敗しつつ署名情報が存在する状態）を検出した場合はインストールを中止します。Gatekeeper（`spctl --assess --type execute`）を通過しないビルドも既定では中止し、検疫属性を自動除去しません。利用者がビルド内容を確認して明示的に許容する場合のみ `TRANSNOTE_ALLOW_UNNOTARIZED=1` を付けて再実行でき、その場合だけ配置後の対象アプリに限定して `com.apple.quarantine` 属性を除去します。
 
 同じインストール先への多重起動は、インストール先の `.transnote-install.lock` ディレクトリで拒否します。ロックは処理の終了時（失敗時は旧版の復元後）に解放されます。強制終了（SIGKILL）や電源断でロックが残った場合は、すべてのインストール処理が終了していることを確認してから、このロックディレクトリを手動で削除して再実行してください。
 

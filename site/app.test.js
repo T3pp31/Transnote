@@ -379,3 +379,27 @@ test('renderReleaseList produces identical DOM regardless of fetch resolution or
     assert.strictEqual(collectNodes(secondItem, function (n) { return n.className === 'release-sha'; }).length, 0);
   }
 });
+
+test('install instructions do not clear extended attributes', function () {
+  const html = fs.readFileSync(require('path').join(__dirname, 'index.html'), 'utf8');
+  assert.ok(!html.includes('xattr -cr'));
+  assert.ok(!html.includes('xattr -dr'));
+});
+
+test('install instructions document explicit unnotarized override with verification warning', function () {
+  const html = fs.readFileSync(require('path').join(__dirname, 'index.html'), 'utf8');
+  assert.ok(html.includes('TRANSNOTE_ALLOW_UNNOTARIZED=1 bash'));
+  assert.ok(html.includes('SHA256 チェックサム'));
+  assert.ok(html.includes('リスクを許容できる場合だけ'));
+});
+
+test('privacy statement documents model and update-check network access', function () {
+  const html = fs.readFileSync(require('path').join(__dirname, 'index.html'), 'utf8');
+  const privacyMatch = html.match(/<section class="panel">\s*<h2>プライバシー<\/h2>([\s\S]*?)<\/section>/);
+  assert.ok(privacyMatch, 'privacy section not found');
+  const privacyText = privacyMatch[1].replace(/\s+/g, ' ');
+  for (const keyword of ['Hugging Face', 'GitHub API', '無効化']) {
+    assert.ok(privacyText.includes(keyword), keyword + ' is not documented');
+  }
+  assert.ok(!privacyText.includes('モデルの取得時のみ'));
+});
