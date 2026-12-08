@@ -79,7 +79,7 @@ struct FileDropView: View {
             if let selectedFile {
                 Text(selectedFile.fileName)
                     .font(.headline)
-                Text("\(selectedFile.fileExtension.uppercased()) · \(selectedFile.formattedFileSize)")
+                Text("\(selectedFile.fileExtension.uppercased()) · \(formattedFileSize(for: selectedFile))")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             } else {
@@ -144,6 +144,10 @@ struct FileDropView: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(dropZoneAccessibilityLabel)
         .accessibilityHint(dropZoneAccessibilityHint)
+    }
+
+    private func formattedFileSize(for file: AudioFileInfo) -> String {
+        ByteCountFormatter.string(fromByteCount: file.fileSizeBytes, countStyle: .file)
     }
 
     private var supportedFormatsDescription: String {

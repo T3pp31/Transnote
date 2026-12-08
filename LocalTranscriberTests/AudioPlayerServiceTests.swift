@@ -328,8 +328,7 @@ final class AudioPlayerServiceTests: XCTestCase {
             url: tempAudioURL,
             fileName: tempAudioURL.lastPathComponent,
             fileExtension: "wav",
-            fileSizeBytes: 128,
-            formattedFileSize: "128 bytes"
+            fileSizeBytes: 128
         )
         let segment = TranscriptSegment(startTime: 0.0, endTime: 0.3, text: "hello")
 

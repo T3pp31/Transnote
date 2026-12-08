@@ -356,8 +356,7 @@ final class MainWindowViewModelImportTests: XCTestCase {
             url: copiedURL,
             fileName: copiedURL.lastPathComponent,
             fileExtension: "wav",
-            fileSizeBytes: 5,
-            formattedFileSize: "5 bytes"
+            fileSizeBytes: 5
         )
         settings.selectedModelID = "base"
         viewModel.downloadedModelIDs = ["base"]
@@ -385,8 +384,7 @@ final class MainWindowViewModelImportTests: XCTestCase {
             url: externalURL,
             fileName: externalURL.lastPathComponent,
             fileExtension: "wav",
-            fileSizeBytes: 5,
-            formattedFileSize: "5 bytes"
+            fileSizeBytes: 5
         )
         settings.selectedModelID = "base"
         viewModel.downloadedModelIDs = ["base"]
@@ -423,8 +421,7 @@ final class MainWindowViewModelImportTests: XCTestCase {
             url: externalURL,
             fileName: "cached.wav",
             fileExtension: "wav",
-            fileSizeBytes: 5,
-            formattedFileSize: "5 bytes"
+            fileSizeBytes: 5
         )
         XCTAssertEqual(checkCount, 1, "ファイル選択時に 1 回だけ存在確認すること")
 
@@ -449,8 +446,7 @@ final class MainWindowViewModelImportTests: XCTestCase {
             url: externalURL,
             fileName: externalURL.lastPathComponent,
             fileExtension: "wav",
-            fileSizeBytes: 5,
-            formattedFileSize: "5 bytes"
+            fileSizeBytes: 5
         )
 
         viewModel.handleImportsCleared()

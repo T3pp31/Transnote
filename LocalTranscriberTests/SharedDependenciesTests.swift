@@ -56,8 +56,7 @@ final class SharedDependenciesTests: XCTestCase {
                 url: audioURL,
                 fileName: audioURL.lastPathComponent,
                 fileExtension: "wav",
-                fileSizeBytes: 64,
-                formattedFileSize: "64 bytes"
+                fileSizeBytes: 64
             )
             viewModel.refreshSelectedFileAvailability()
             viewModel.downloadedModelIDs = [targetModel.id]

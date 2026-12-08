@@ -35,13 +35,8 @@ struct AudioFileService: Sendable {
             url: url,
             fileName: url.lastPathComponent,
             fileExtension: ext,
-            fileSizeBytes: fileSize,
-            formattedFileSize: Self.formatByteCount(fileSize)
+            fileSizeBytes: fileSize
         )
-    }
-
-    static func formatByteCount(_ bytes: Int64) -> String {
-        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
     }
 
     /// ファイルの SHA256 フィンガープリントを計算する。

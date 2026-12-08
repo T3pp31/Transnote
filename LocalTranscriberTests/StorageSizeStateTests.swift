@@ -131,8 +131,7 @@ final class StorageSizeStateTests: XCTestCase {
             url: sampleURL,
             fileName: "sample.wav",
             fileExtension: "wav",
-            fileSizeBytes: 64,
-            formattedFileSize: "64 bytes"
+            fileSizeBytes: 64
         )
         XCTAssertTrue(viewModel.isModelDownloaded(model))
         XCTAssertTrue(viewModel.canStartTranscription)
