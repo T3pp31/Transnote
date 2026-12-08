@@ -1101,6 +1101,7 @@ final class MainWindowViewModel: ObservableObject {
             // 書き出し成功後にのみ保存済み状態を確定し、失敗時は未保存変更を保持する。
             applyDocumentEvent(.commitExport(transcript))
             fileAccess.saveLastExportDirectoryBookmark(for: url.deletingLastPathComponent())
+            let systemActions = self.systemActions
             showToast(
                 String(
                     format: NSLocalizedString("保存しました: %@", comment: "Export completed toast"),
