@@ -84,7 +84,19 @@ jobs:
 
       - name: Python syntax check
         run: |
-          python3 -m py_compile scripts/generate_xcodeproj.py scripts/verify-xcode-project.py
+          python3 -m py_compile \
+            scripts/generate_xcodeproj.py \
+            scripts/verify-xcode-project.py \
+            scripts/check-architecture.py \
+            scripts/test-architecture-checker.py
+
+      - name: Architecture boundary tests
+        run: |
+          python3 scripts/test-architecture-checker.py
+
+      - name: Architecture boundary check
+        run: |
+          python3 scripts/check-architecture.py
 
       - name: Verify Xcode project structure
         run: |

@@ -1,0 +1,253 @@
+{
+  "version": 1,
+  "sourceRoots": [
+    "LocalTranscriber",
+    "LocalTranscriberTests",
+    "LocalTranscriberUITests"
+  ],
+  "layers": {
+    "app": {
+      "paths": [
+        "LocalTranscriber/LocalTranscriberApp.swift"
+      ],
+      "description": "Entry point and composition root. This is the only layer that may wire concrete implementations."
+    },
+    "presentation": {
+      "paths": [
+        "LocalTranscriber/Presentation"
+      ],
+      "description": "SwiftUI views and thin view state. UI events are forwarded to Application use cases."
+    },
+    "domain": {
+      "paths": [
+        "LocalTranscriber/Domain"
+      ],
+      "description": "Pure models, value objects, and business rules without platform I/O."
+    },
+    "infrastructure": {
+      "paths": [
+        "LocalTranscriber/Infrastructure"
+      ],
+      "description": "Operating-system adapters for files, logging, versioning, and process information."
+    },
+    "services": {
+      "paths": [
+        "LocalTranscriber/Services"
+      ],
+      "description": "Transitional application services and external adapters. These are being separated into Application ports and Infrastructure implementations."
+    },
+    "tests": {
+      "paths": [
+        "LocalTranscriberTests",
+        "LocalTranscriberUITests"
+      ],
+      "description": "Unit and UI tests. Tests may exercise concrete implementations but must not mutate process-global singleton state."
+    }
+  },
+  "rules": [
+    {
+      "id": "ARCH-DOMAIN-001",
+      "layers": ["domain"],
+      "kind": "forbidden_imports",
+      "imports": ["SwiftUI", "AppKit", "AVFoundation", "WhisperKit", "Combine"],
+      "message": "Domain must remain platform-independent and must not import UI, media, reactive, or transcription frameworks.",
+      "fix": "Move the dependent behavior to Application, Presentation, or Infrastructure. Keep Domain types pure and synchronously testable."
+    },
+    {
+      "id": "ARCH-DOMAIN-002",
+      "layers": ["domain"],
+      "kind": "forbidden_symbols",
+      "symbols": ["UserDefaults", "ProcessInfo", "FileManager", "URLSession", "NSLocalizedString"],
+      "message": "Domain code must not perform I/O, read process state, observe framework events, or own user-facing localization.",
+      "fix": "Move persistence and process inspection behind Infrastructure adapters, move use-case orchestration to Application, and move display strings to Presentation. Inject values as plain domain data."
+    },
+    {
+      "id": "ARCH-PRESENTATION-001",
+      "layers": ["presentation"],
+      "kind": "forbidden_imports",
+      "imports": ["AppKit", "AVFoundation", "WhisperKit"],
+      "message": "Presentation must not import platform service APIs or the transcription engine directly.",
+      "fix": "Put the platform interaction behind an Application port and an Infrastructure adapter. Presentation should only render state and emit user intents."
+    },
+    {
+      "id": "ARCH-PRESENTATION-002",
+      "layers": ["presentation"],
+      "kind": "forbidden_symbols",
+      "symbols": [
+        "WhisperKitTranscriber",
+        "AudioFileService",
+        "AudioImportService",
+        "ExportService",
+        "ModelAvailabilityService",
+        "ModelDownloadService",
+        "AudioPlayerService",
+        "HistoryStore",
+        "UpdateCheckService",
+        "SecurityScopedFileAccess"
+      ],
+      "message": "Presentation depends on a concrete service implementation, so the dependency cannot be replaced or verified at the architecture boundary.",
+      "fix": "Define the required operation as an Application port, inject it from the App composition root, and keep the concrete implementation in Services or Infrastructure."
+    },
+    {
+      "id": "ARCH-PRESENTATION-003",
+      "layers": ["presentation"],
+      "kind": "forbidden_symbols",
+      "symbols": [
+        "FileManager",
+        "UserDefaults",
+        "URLSession",
+        "AppDirectories",
+        "NSPasteboard",
+        "NotificationCenter",
+        "NSApplication",
+        "NSWorkspace",
+        "ProcessInfo"
+      ],
+      "message": "Presentation directly uses an operating-system capability, bypassing the application boundary.",
+      "fix": "Move the capability use into an Infrastructure adapter, expose a narrow Application port, and inject that port. Do not wrap the same direct call in another Presentation helper."
+    },
+    {
+      "id": "ARCH-SERVICES-001",
+      "layers": ["services"],
+      "kind": "forbidden_imports",
+      "imports": ["SwiftUI", "AppKit"],
+      "message": "Services must not depend on UI frameworks.",
+      "fix": "Move UI state and rendering back to Presentation. Services should expose framework-independent operations and data."
+    },
+    {
+      "id": "ARCH-INFRA-001",
+      "layers": ["infrastructure"],
+      "kind": "forbidden_imports",
+      "imports": ["SwiftUI", "AppKit", "WhisperKit"],
+      "message": "Infrastructure must not depend on UI frameworks or the transcription engine boundary.",
+      "fix": "Keep Infrastructure adapters small and platform-specific. Put transcription integration in the designated WhisperKit adapter boundary."
+    },
+    {
+      "id": "ARCH-DOMAIN-003",
+      "layers": ["domain"],
+      "kind": "forbidden_symbols",
+      "symbols": [
+        "AppDirectories",
+        "AppVersion",
+        "AppDiagnostics",
+        "ErrorMapper",
+        "AppLogger",
+        "SupportedAudioTypes",
+        "WhisperKitTranscriber",
+        "AudioFileService",
+        "AudioFileInfo",
+        "AudioImportService",
+        "ExportService",
+        "ModelAvailabilityService",
+        "ModelDownloadService",
+        "AudioPlayerService",
+        "HistoryStore",
+        "UpdateCheckService",
+        "SecurityScopedFileAccess"
+      ],
+      "message": "Domain must not depend on Infrastructure or concrete service implementations, even though the current single app target would compile it.",
+      "fix": "Move the dependency behind a Domain-owned value or an Application port. Domain types should not know which adapter or service satisfies a use case."
+    },
+    {
+      "id": "ARCH-SERVICES-002",
+      "layers": ["services"],
+      "kind": "forbidden_symbols",
+      "symbols": [
+        "OperationCoordinator",
+        "ModelDownloadCoordinator",
+        "AppDependencies",
+        "MainWindowViewModel",
+        "SavePanelPresenting",
+        "NSSavePanelPresenter",
+        "MainWindowView",
+        "HistorySheetEmptyState",
+        "FileDropCoordinator",
+        "FileDropView",
+        "HistorySearchViewModel",
+        "SettingsView",
+        "StorageSizeState",
+        "StatusBarView",
+        "PhaseIconView",
+        "ToastMessage",
+        "ToastView",
+        "TranscriptEditorView",
+        "TranscriptionActions",
+        "TranscriptionCommands",
+        "UpdateCheckViewModel"
+      ],
+      "message": "Services must not call back into Presentation types. That reverse dependency hides UI ownership inside lower layers.",
+      "fix": "Expose progress, completion, and errors as service-owned or Application-owned values. Let Presentation observe and render them."
+    },
+    {
+      "id": "ARCH-INFRA-002",
+      "layers": ["infrastructure"],
+      "kind": "forbidden_symbols",
+      "symbols": [
+        "WhisperKitTranscriber",
+        "AudioFileService",
+        "AudioImportService",
+        "ExportService",
+        "ModelAvailabilityService",
+        "ModelDownloadService",
+        "AudioPlayerService",
+        "HistoryStore",
+        "UpdateCheckService",
+        "SecurityScopedFileAccess",
+        "MainWindowViewModel",
+        "SettingsView",
+        "MainWindowView"
+      ],
+      "message": "Infrastructure must remain below Services and Presentation and must not depend on upper-layer implementations.",
+      "fix": "Invert the dependency with a narrow port or move the shared primitive lower. Infrastructure should not orchestrate application services or UI."
+    },
+    {
+      "id": "ARCH-WHISPERKIT-001",
+      "layers": ["app", "presentation", "domain", "infrastructure", "services"],
+      "kind": "forbidden_imports",
+      "imports": ["WhisperKit"],
+      "exempt_files": [
+        "LocalTranscriber/Services/WhisperKitTranscriber.swift",
+        "LocalTranscriber/Services/ModelDownloadService.swift"
+      ],
+      "message": "WhisperKit is confined to explicitly designated adapter files.",
+      "fix": "Route transcription or model-download integration through the designated adapter. If a new adapter is required, make that boundary explicit in Config/architecture.json instead of importing WhisperKit opportunistically."
+    },
+    {
+      "id": "ARCH-WHISPERKIT-002",
+      "layers": ["app", "presentation", "domain", "infrastructure", "services"],
+      "kind": "forbidden_symbols",
+      "symbols": ["WhisperKit", "WhisperKitConfig", "WhisperTokenizer", "TranscriptionSegment"],
+      "exempt_files": [
+        "LocalTranscriber/Services/WhisperKitTranscriber.swift",
+        "LocalTranscriber/Services/ModelDownloadService.swift"
+      ],
+      "message": "WhisperKit types are referenced outside the designated adapter boundary.",
+      "fix": "Map external types to domain models inside the adapter and pass only repository-owned types across the boundary."
+    },
+    {
+      "id": "ARCH-SINGLETON-001",
+      "layers": ["presentation", "domain", "infrastructure", "services", "tests"],
+      "kind": "forbidden_patterns",
+      "patterns": [
+        {
+          "name": "AppSettings.shared",
+          "pattern": "\\bAppSettings\\.shared\\b"
+        },
+        {
+          "name": "AppConfig.shared",
+          "pattern": "\\bAppConfig\\.shared\\b"
+        },
+        {
+          "name": "AppDependencies.shared",
+          "pattern": "\\bAppDependencies\\.shared\\b"
+        },
+        {
+          "name": "SecurityScopedFileAccess.shared",
+          "pattern": "\\bSecurityScopedFileAccess\\.shared\\b"
+        }
+      ],
+      "message": "A global singleton is being used as a service locator, hiding the real dependency graph and contaminating tests.",
+      "fix": "Inject the dependency through an initializer from the App composition root. Tests should construct isolated fixtures instead of mutating shared process state."
+    }
+  ]
+}
