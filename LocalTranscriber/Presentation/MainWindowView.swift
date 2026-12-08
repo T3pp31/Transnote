@@ -2,15 +2,25 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct MainWindowView: View {
-    @StateObject private var viewModel = MainWindowViewModel()
+    @StateObject private var viewModel: MainWindowViewModel
     @ObservedObject var updateChecker: UpdateCheckViewModel
-    @ObservedObject private var settings = AppSettings.shared
+    @ObservedObject private var settings: AppSettings
     @State private var showingSettings = false
     @State private var showingHistory = false
     @State private var recoveryTranscript: Transcript?
     @State private var externalSelectionGeneration = 0
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+
+    init(
+        makeViewModel: @escaping () -> MainWindowViewModel,
+        settings: AppSettings,
+        updateChecker: UpdateCheckViewModel
+    ) {
+        _viewModel = StateObject(wrappedValue: makeViewModel())
+        _settings = ObservedObject(wrappedValue: settings)
+        _updateChecker = ObservedObject(wrappedValue: updateChecker)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -118,6 +128,7 @@ struct MainWindowView: View {
         }
         .sheet(isPresented: $showingSettings) {
             SettingsView(
+                settings: settings,
                 isBusy: viewModel.isBusy,
                 canDownloadSelectedModel: viewModel.canDownloadSelectedModel,
                 isModelDownloaded: viewModel.isModelDownloaded,

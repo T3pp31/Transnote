@@ -43,15 +43,15 @@ final class MainWindowViewModelProgressTests: XCTestCase {
     ) -> MainWindowViewModel {
         let root = modelsRoot ?? isolatedRoot.appendingPathComponent("Models", isDirectory: true)
         let availability = modelAvailability ?? ModelAvailabilityService(modelsRoot: root)
-        let dependencies = AppDependencies(
+        return MainWindowViewModel(
             transcriber: transcriber,
             audioImportService: AudioImportService(importsRoot: isolatedRoot.appendingPathComponent("Imports", isDirectory: true)),
+            fileAccess: SecurityScopedFileAccess(),
             settings: isolatedSettings,
             modelAvailability: availability,
             modelDownloadService: modelDownloadService ?? ModelDownloadService(modelsRoot: root, modelAvailability: availability),
             historyStore: isolatedHistoryStore
         )
-        return MainWindowViewModel(dependencies: dependencies)
     }
 
     func testPartialTextUpdatesDuringTranscription() async throws {
@@ -621,7 +621,10 @@ final class MainWindowViewModelProgressTests: XCTestCase {
     // MARK: - Full Text & segment synchronization (#195)
 
     func testUpdateTranscriptTextSyncsMultiSegmentLinesOneToOne() {
-        viewModel = MainWindowViewModel()
+        viewModel = MainWindowViewModel(
+            fileAccess: SecurityScopedFileAccess(),
+            settings: AppSettings()
+        )
         let segments = [
             TranscriptSegment(startTime: 0, endTime: 1, text: "一行目"),
             TranscriptSegment(startTime: 1, endTime: 2, text: "二行目"),
@@ -641,7 +644,10 @@ final class MainWindowViewModelProgressTests: XCTestCase {
     }
 
     func testUpdateTranscriptTextSyncsInsertedAndDeletedLinesAnchoringUnchangedSegments() {
-        viewModel = MainWindowViewModel()
+        viewModel = MainWindowViewModel(
+            fileAccess: SecurityScopedFileAccess(),
+            settings: AppSettings()
+        )
         let segments = [
             TranscriptSegment(startTime: 0, endTime: 1, text: "先頭"),
             TranscriptSegment(startTime: 1, endTime: 2, text: "中間"),
@@ -661,7 +667,10 @@ final class MainWindowViewModelProgressTests: XCTestCase {
     }
 
     func testUpdateTranscriptTextSyncsSingleLineEditAcrossMultipleSegments() {
-        viewModel = MainWindowViewModel()
+        viewModel = MainWindowViewModel(
+            fileAccess: SecurityScopedFileAccess(),
+            settings: AppSettings()
+        )
         let segments = [
             TranscriptSegment(startTime: 0, endTime: 1, text: "Hello"),
             TranscriptSegment(startTime: 1, endTime: 2, text: "world"),

@@ -62,7 +62,11 @@ final class AudioPlayerServiceTests: XCTestCase {
     }
 
     func testStopPlaybackClearsViewModelPlayingSegmentID() {
-        let viewModel = MainWindowViewModel(audioPlayer: service)
+        let viewModel = MainWindowViewModel(
+            fileAccess: SecurityScopedFileAccess(),
+            settings: AppSettings(),
+            audioPlayer: service
+        )
         let segment = TranscriptSegment(startTime: 0.0, endTime: 0.5, text: "test")
 
         viewModel.playingSegmentID = segment.id
@@ -124,11 +128,13 @@ final class AudioPlayerServiceTests: XCTestCase {
     }
 
     func testDependencyInitWiresPlaybackTimeUpdateCallback() async {
-        var dependencies = AppDependencies()
-        dependencies.audioPlayer = service
-        let viewModel = MainWindowViewModel(dependencies: dependencies)
+        let viewModel = MainWindowViewModel(
+            fileAccess: SecurityScopedFileAccess(),
+            settings: AppSettings(),
+            audioPlayer: service
+        )
 
-        XCTAssertNotNil(service.onPlaybackTimeUpdate, "init(dependencies:) でも再生位置コールバックを設定すること")
+        XCTAssertNotNil(service.onPlaybackTimeUpdate, "依存注入経路でも再生位置コールバックを設定すること")
 
         service.onPlaybackTimeUpdate?(0, 10)
 
@@ -139,9 +145,11 @@ final class AudioPlayerServiceTests: XCTestCase {
     }
 
     func testPlaybackPositionUpdatesPublishOnlyWhenDisplayedSecondChanges() {
-        var dependencies = AppDependencies()
-        dependencies.audioPlayer = service
-        let viewModel = MainWindowViewModel(dependencies: dependencies)
+        let viewModel = MainWindowViewModel(
+            fileAccess: SecurityScopedFileAccess(),
+            settings: AppSettings(),
+            audioPlayer: service
+        )
 
         viewModel.updatePlaybackPosition(current: 0, duration: 10)
         XCTAssertEqual(viewModel.playbackPositionText, "00:10")
@@ -311,7 +319,11 @@ final class AudioPlayerServiceTests: XCTestCase {
     }
 
     func testViewModelPauseResumeClearsPlayingAndPausedStateOnFinish() async throws {
-        let viewModel = MainWindowViewModel(audioPlayer: service)
+        let viewModel = MainWindowViewModel(
+            fileAccess: SecurityScopedFileAccess(),
+            settings: AppSettings(),
+            audioPlayer: service
+        )
         viewModel.selectedFile = AudioFileInfo(
             url: tempAudioURL,
             fileName: tempAudioURL.lastPathComponent,

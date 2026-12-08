@@ -118,8 +118,6 @@
       "file": "LocalTranscriber/Presentation/MainWindowViewModel.swift",
       "symbol": "AudioFileService",
       "line_hashes": [
-        "3887dd26abfd25e31483",
-        "3887dd26abfd25e31483",
         "9b230491cf9778848fd1",
         "54778bf418e89f72ecea",
         "54778bf418e89f72ecea"
@@ -131,8 +129,6 @@
       "file": "LocalTranscriber/Presentation/MainWindowViewModel.swift",
       "symbol": "AudioImportService",
       "line_hashes": [
-        "489258209f93a3f364b1",
-        "489258209f93a3f364b1",
         "b7bd2cbdbdfada71b61e",
         "dca3587965109d6c03a0",
         "dca3587965109d6c03a0"
@@ -144,11 +140,9 @@
       "file": "LocalTranscriber/Presentation/MainWindowViewModel.swift",
       "symbol": "AudioPlayerService",
       "line_hashes": [
-        "df3042d4c6a77479b907",
         "dc3397e3cc196141f0c3",
         "29518d1c59143668407b",
-        "ab617b5d9ddcfa49859f",
-        "8fe9ed376c2faea49f96"
+        "ab617b5d9ddcfa49859f"
       ],
       "reason": "Existing violation accepted temporarily during the architecture migration."
     },
@@ -157,8 +151,6 @@
       "file": "LocalTranscriber/Presentation/MainWindowViewModel.swift",
       "symbol": "ExportService",
       "line_hashes": [
-        "a8666f326853cb34aee2",
-        "a8666f326853cb34aee2",
         "3054e9939865748d08d7",
         "c8b86851db65cad39b86",
         "c8b86851db65cad39b86"
@@ -170,8 +162,6 @@
       "file": "LocalTranscriber/Presentation/MainWindowViewModel.swift",
       "symbol": "HistoryStore",
       "line_hashes": [
-        "caaf41b17e20e50e14ad",
-        "caaf41b17e20e50e14ad",
         "15abcfa5b23725a1f00e",
         "8babb55f0b5b59920bdc",
         "8babb55f0b5b59920bdc"
@@ -183,8 +173,6 @@
       "file": "LocalTranscriber/Presentation/MainWindowViewModel.swift",
       "symbol": "ModelAvailabilityService",
       "line_hashes": [
-        "836cc582186af4a75c06",
-        "836cc582186af4a75c06",
         "a1fdb123fc2df925fe4b",
         "a962d6cbf5ab17e799ed",
         "a962d6cbf5ab17e799ed"
@@ -196,8 +184,6 @@
       "file": "LocalTranscriber/Presentation/MainWindowViewModel.swift",
       "symbol": "ModelDownloadService",
       "line_hashes": [
-        "671a4b256dd73f3271c0",
-        "671a4b256dd73f3271c0",
         "bc1a4b88d1697433791d",
         "a470a1b1f231e3bc6d60",
         "a470a1b1f231e3bc6d60"
@@ -209,9 +195,8 @@
       "file": "LocalTranscriber/Presentation/MainWindowViewModel.swift",
       "symbol": "SecurityScopedFileAccess",
       "line_hashes": [
-        "27516f911c813f40f1bb",
         "3e31d840416821c0d106",
-        "d9f01cbc9359c9763173"
+        "140f9e44b5522514a772"
       ],
       "reason": "Existing violation accepted temporarily during the architecture migration."
     },
@@ -220,17 +205,7 @@
       "file": "LocalTranscriber/Presentation/MainWindowViewModel.swift",
       "symbol": "WhisperKitTranscriber",
       "line_hashes": [
-        "7fa545c0c7121182e5b5",
         "0409384bea3a954db17a"
-      ],
-      "reason": "Existing violation accepted temporarily during the architecture migration."
-    },
-    {
-      "rule": "ARCH-PRESENTATION-002",
-      "file": "LocalTranscriber/Presentation/UpdateCheckViewModel.swift",
-      "symbol": "UpdateCheckService",
-      "line_hashes": [
-        "a7d38080c1b0437660ca"
       ],
       "reason": "Existing violation accepted temporarily during the architecture migration."
     },
@@ -275,7 +250,6 @@
       "file": "LocalTranscriber/Presentation/MainWindowViewModel.swift",
       "symbol": "FileManager",
       "line_hashes": [
-        "6d3f81c28e4ad03ef5f5",
         "6d3f81c28e4ad03ef5f5",
         "a4bda2cd812b41682276",
         "a4bda2cd812b41682276",
@@ -365,43 +339,6 @@
     },
     {
       "rule": "ARCH-SINGLETON-001",
-      "file": "LocalTranscriber/Presentation/MainWindowView.swift",
-      "symbol": "AppSettings.shared",
-      "line_hashes": [
-        "68c2c56d9696572c1f87"
-      ],
-      "reason": "Existing violation accepted temporarily during the architecture migration."
-    },
-    {
-      "rule": "ARCH-SINGLETON-001",
-      "file": "LocalTranscriber/Presentation/MainWindowViewModel.swift",
-      "symbol": "AppSettings.shared",
-      "line_hashes": [
-        "25d89cd34b4e75ea5371",
-        "84fbc38b788d28995631"
-      ],
-      "reason": "Existing violation accepted temporarily during the architecture migration."
-    },
-    {
-      "rule": "ARCH-SINGLETON-001",
-      "file": "LocalTranscriber/Presentation/SettingsView.swift",
-      "symbol": "AppSettings.shared",
-      "line_hashes": [
-        "68c2c56d9696572c1f87"
-      ],
-      "reason": "Existing violation accepted temporarily during the architecture migration."
-    },
-    {
-      "rule": "ARCH-SINGLETON-001",
-      "file": "LocalTranscriber/Presentation/UpdateCheckViewModel.swift",
-      "symbol": "AppSettings.shared",
-      "line_hashes": [
-        "83b9f57a6563842896d1"
-      ],
-      "reason": "Existing violation accepted temporarily during the architecture migration."
-    },
-    {
-      "rule": "ARCH-SINGLETON-001",
       "file": "LocalTranscriber/Services/AudioFileNameResolver.swift",
       "symbol": "AppConfig.shared",
       "line_hashes": [
@@ -424,22 +361,6 @@
       "symbol": "AppConfig.shared",
       "line_hashes": [
         "37c02b3098a4ce564a4b"
-      ],
-      "reason": "Existing violation accepted temporarily during the architecture migration."
-    },
-    {
-      "rule": "ARCH-SINGLETON-001",
-      "file": "LocalTranscriberTests/MainWindowViewModelImportTests.swift",
-      "symbol": "AppSettings.shared",
-      "line_hashes": [
-        "c0804544c1b6ff31c5ae",
-        "faad21d544be76b226c6",
-        "1d328cea059257ededc0",
-        "1d328cea059257ededc0",
-        "1d328cea059257ededc0",
-        "1d328cea059257ededc0",
-        "1d328cea059257ededc0",
-        "1d328cea059257ededc0"
       ],
       "reason": "Existing violation accepted temporarily during the architecture migration."
     }

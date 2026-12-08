@@ -1,8 +1,6 @@
 import Foundation
 
 final class SecurityScopedFileAccess: @unchecked Sendable {
-  static let shared = SecurityScopedFileAccess()
-
   private struct ActiveAccess {
     let url: URL
     let didStart: Bool

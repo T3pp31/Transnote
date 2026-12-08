@@ -586,7 +586,8 @@ final class MainWindowViewModelExportTests: XCTestCase {
         let editedMultiLineText = "編集後の前半\n編集後の後半"
         let viewModel = MainWindowViewModel(
             fileAccess: SecurityScopedFileAccess(),
-            savePanelPresenter: StubSavePanelPresenter(url: destination)
+            savePanelPresenter: StubSavePanelPresenter(url: destination),
+            settings: AppSettings()
         )
         viewModel.currentTranscript = segmentedTranscript
         viewModel.baselineTranscriptText = segmentedTranscript.fullText
@@ -636,7 +637,8 @@ final class MainWindowViewModelExportTests: XCTestCase {
 
         let srtViewModel = MainWindowViewModel(
             fileAccess: SecurityScopedFileAccess(),
-            savePanelPresenter: StubSavePanelPresenter(url: srtDestination)
+            savePanelPresenter: StubSavePanelPresenter(url: srtDestination),
+            settings: AppSettings()
         )
         srtViewModel.restoreTranscript(multiSegmentTranscript)
         srtViewModel.updateTranscriptText("編集後の前半\n編集後の後半")
@@ -662,7 +664,8 @@ final class MainWindowViewModelExportTests: XCTestCase {
 
         let txtViewModel = MainWindowViewModel(
             fileAccess: SecurityScopedFileAccess(),
-            savePanelPresenter: StubSavePanelPresenter(url: txtDestination)
+            savePanelPresenter: StubSavePanelPresenter(url: txtDestination),
+            settings: AppSettings()
         )
         txtViewModel.restoreTranscript(multiSegmentTranscript)
         txtViewModel.updateTranscriptText("編集後の前半\n編集後の後半")
@@ -680,7 +683,8 @@ final class MainWindowViewModelExportTests: XCTestCase {
     private func makeViewModel(exportURL: URL?) -> MainWindowViewModel {
         let viewModel = MainWindowViewModel(
             fileAccess: SecurityScopedFileAccess(),
-            savePanelPresenter: StubSavePanelPresenter(url: exportURL)
+            savePanelPresenter: StubSavePanelPresenter(url: exportURL),
+            settings: AppSettings()
         )
         viewModel.currentTranscript = originalTranscript
         viewModel.baselineTranscriptText = originalTranscript.fullText

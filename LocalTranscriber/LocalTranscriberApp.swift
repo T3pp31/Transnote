@@ -1,10 +1,43 @@
 import SwiftUI
 
+@MainActor
+struct SharedDependencies {
+    let fileAccess: SecurityScopedFileAccess
+    let settings: AppSettings
+    let updateCheckService: any UpdateChecking
+
+    static func makeDefault() -> SharedDependencies {
+        SharedDependencies(
+            fileAccess: SecurityScopedFileAccess(),
+            settings: AppSettings(),
+            updateCheckService: UpdateCheckService()
+        )
+    }
+
+    func makeMainWindowViewModel() -> MainWindowViewModel {
+        MainWindowViewModel(
+            fileAccess: fileAccess,
+            settings: settings
+        )
+    }
+}
+
 @main
 struct LocalTranscriberApp: App {
-    @StateObject private var updateChecker = UpdateCheckViewModel()
+    private let sharedDependencies: SharedDependencies
+    @StateObject private var updateChecker: UpdateCheckViewModel
 
+    @MainActor
     init() {
+        let sharedDependencies = SharedDependencies.makeDefault()
+        self.sharedDependencies = sharedDependencies
+        _updateChecker = StateObject(
+            wrappedValue: UpdateCheckViewModel(
+                updateChecker: sharedDependencies.updateCheckService,
+                settings: sharedDependencies.settings
+            )
+        )
+
         AppDirectories.ensureDirectoriesExist()
         // 旧版が残した途中本文チェックポイントと、クラッシュ時に残った音声チャンクを起動時に除去する。
         // 起動直後にユーザーが文字起こしを開始する前に完了させる必要があるため、ここだけ同期実行する。
@@ -38,7 +71,11 @@ struct LocalTranscriberApp: App {
 
     var body: some Scene {
         WindowGroup("Transnote") {
-            MainWindowView(updateChecker: updateChecker)
+            MainWindowView(
+                makeViewModel: { sharedDependencies.makeMainWindowViewModel() },
+                settings: sharedDependencies.settings,
+                updateChecker: updateChecker
+            )
         }
         .defaultSize(width: 800, height: 680)
         .commands {
