@@ -18,6 +18,12 @@
       ],
       "description": "SwiftUI views and thin view state. UI events are forwarded to Application use cases."
     },
+    "application": {
+      "paths": [
+        "LocalTranscriber/Application"
+      ],
+      "description": "Use cases, workflow reducers, and ports. This layer owns state transitions but not platform I/O or concrete adapters."
+    },
     "domain": {
       "paths": [
         "LocalTranscriber/Domain"
@@ -45,6 +51,67 @@
     }
   },
   "rules": [
+    {
+      "id": "ARCH-APPLICATION-001",
+      "layers": ["application"],
+      "kind": "forbidden_imports",
+      "imports": ["SwiftUI", "AppKit", "AVFoundation", "WhisperKit", "Combine"],
+      "message": "Application workflow logic must remain independent of UI, media, reactive, and transcription frameworks.",
+      "fix": "Keep reducers and use-case decisions in Application as pure state transitions. Move framework integration to Presentation or Infrastructure adapters."
+    },
+    {
+      "id": "ARCH-APPLICATION-002",
+      "layers": ["application"],
+      "kind": "forbidden_symbols",
+      "symbols": [
+        "FileManager",
+        "UserDefaults",
+        "URLSession",
+        "AppDirectories",
+        "ProcessInfo",
+        "NSLocalizedString",
+        "AppDependencies",
+        "WhisperKitTranscriber",
+        "AudioFileService",
+        "AudioImportService",
+        "ExportService",
+        "ModelAvailabilityService",
+        "ModelDownloadService",
+        "AudioPlayerService",
+        "HistoryStore",
+        "UpdateCheckService",
+        "SecurityScopedFileAccess"
+      ],
+      "message": "Application must not perform platform I/O or depend on concrete service implementations.",
+      "fix": "Model the decision or transition in Application and define a narrow port for side effects. Implement that port in Services or Infrastructure and inject it from the composition root."
+    },
+    {
+      "id": "ARCH-APPLICATION-003",
+      "layers": ["application"],
+      "kind": "forbidden_symbols",
+      "symbols": [
+        "MainWindowViewModel",
+        "SavePanelPresenting",
+        "NSSavePanelPresenter",
+        "MainWindowView",
+        "HistorySheetEmptyState",
+        "FileDropCoordinator",
+        "FileDropView",
+        "HistorySearchViewModel",
+        "SettingsView",
+        "StorageSizeState",
+        "StatusBarView",
+        "PhaseIconView",
+        "ToastMessage",
+        "ToastView",
+        "TranscriptEditorView",
+        "TranscriptionActions",
+        "TranscriptionCommands",
+        "UpdateCheckViewModel"
+      ],
+      "message": "Application must not depend on Presentation types.",
+      "fix": "Keep Application transitions independent of UI. Pass plain state or events upward and inject side-effect ports from the composition root."
+    },
     {
       "id": "ARCH-DOMAIN-001",
       "layers": ["domain"],
@@ -153,8 +220,9 @@
       "layers": ["services"],
       "kind": "forbidden_symbols",
       "symbols": [
-        "OperationCoordinator",
-        "ModelDownloadCoordinator",
+        "WorkflowReducer",
+        "WorkflowState",
+        "WorkflowOperation",
         "AppDependencies",
         "MainWindowViewModel",
         "SavePanelPresenting",
@@ -193,6 +261,9 @@
         "HistoryStore",
         "UpdateCheckService",
         "SecurityScopedFileAccess",
+        "WorkflowReducer",
+        "WorkflowState",
+        "WorkflowOperation",
         "MainWindowViewModel",
         "SettingsView",
         "MainWindowView"
@@ -202,7 +273,7 @@
     },
     {
       "id": "ARCH-WHISPERKIT-001",
-      "layers": ["app", "presentation", "domain", "infrastructure", "services"],
+      "layers": ["app", "presentation", "application", "domain", "infrastructure", "services"],
       "kind": "forbidden_imports",
       "imports": ["WhisperKit"],
       "exempt_files": [
@@ -214,7 +285,7 @@
     },
     {
       "id": "ARCH-WHISPERKIT-002",
-      "layers": ["app", "presentation", "domain", "infrastructure", "services"],
+      "layers": ["app", "presentation", "application", "domain", "infrastructure", "services"],
       "kind": "forbidden_symbols",
       "symbols": ["WhisperKit", "WhisperKitConfig", "WhisperTokenizer", "TranscriptionSegment"],
       "exempt_files": [
@@ -226,7 +297,7 @@
     },
     {
       "id": "ARCH-SINGLETON-001",
-      "layers": ["presentation", "domain", "infrastructure", "services", "tests"],
+      "layers": ["presentation", "application", "domain", "infrastructure", "services", "tests"],
       "kind": "forbidden_patterns",
       "patterns": [
         {

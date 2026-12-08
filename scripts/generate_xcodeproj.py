@@ -10,6 +10,7 @@ MARKETING_VERSION = "0.1.5"
 
 APP_SOURCES = [
     "LocalTranscriber/LocalTranscriberApp.swift",
+    "LocalTranscriber/Application/WorkflowReducer.swift",
     "LocalTranscriber/Domain/TranscriptionJob.swift",
     "LocalTranscriber/Domain/Transcript.swift",
     "LocalTranscriber/Domain/TranscriptSegment.swift",
@@ -53,6 +54,7 @@ APP_SOURCES = [
 ]
 
 TEST_SOURCES = [
+    "LocalTranscriberTests/WorkflowReducerTests.swift",
     "LocalTranscriberTests/ExportServiceTests.swift",
     "LocalTranscriberTests/TranscriptModelTests.swift",
     "LocalTranscriberTests/HistorySearchViewModelTests.swift",
@@ -161,6 +163,7 @@ ids = {
     "app_config_list": uid("app_config_list"),
     "test_config_list": uid("test_config_list"),
     "ui_test_config_list": uid("ui_test_config_list"),
+    "application_group": uid("application_group"),
     "domain_group": uid("domain_group"),
     "infra_group": uid("infra_group"),
     "services_group": uid("services_group"),
@@ -252,11 +255,13 @@ def group(gid, name, child_refs, path=None):
     lines.append("			sourceTree = \"<group>\";")
     lines.append("		};")
 
+application_children = [f"{file_refs[p]} /* {os.path.basename(p)} */" for p in APP_SOURCES if "/Application/" in p]
 domain_children = [f"{file_refs[p]} /* {os.path.basename(p)} */" for p in APP_SOURCES if "/Domain/" in p]
 infra_children = [f"{file_refs[p]} /* {os.path.basename(p)} */" for p in APP_SOURCES if "/Infrastructure/" in p]
 services_children = [f"{file_refs[p]} /* {os.path.basename(p)} */" for p in APP_SOURCES if "/Services/" in p]
 presentation_children = [f"{file_refs[p]} /* {os.path.basename(p)} */" for p in APP_SOURCES if "/Presentation/" in p]
 
+group(ids["application_group"], "Application", application_children, "Application")
 group(ids["domain_group"], "Domain", domain_children, "Domain")
 group(ids["infra_group"], "Infrastructure", infra_children, "Infrastructure")
 group(ids["services_group"], "Services", services_children, "Services")
@@ -264,6 +269,7 @@ group(ids["presentation_group"], "Presentation", presentation_children, "Present
 
 local_children = [
     f"{file_refs['LocalTranscriber/LocalTranscriberApp.swift']} /* LocalTranscriberApp.swift */",
+    f"{ids['application_group']} /* Application */",
     f"{ids['domain_group']} /* Domain */",
     f"{ids['infra_group']} /* Infrastructure */",
     f"{ids['services_group']} /* Services */",

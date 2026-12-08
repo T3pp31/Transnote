@@ -279,6 +279,45 @@ final class MainWindowViewModelProgressTests: XCTestCase {
         )
     }
 
+    func testCancelTranscriptionDuringModelDownloadPreservesDownloadState() {
+        isolatedSettings.selectedModelID = "base"
+        viewModel = makeIsolatedViewModel()
+        viewModel.simulateModelDownloadForTesting()
+
+        viewModel.cancelTranscription()
+
+        XCTAssertEqual(viewModel.uiState, .preparing)
+        XCTAssertEqual(viewModel.progressDisplay.phase, .downloadingModel)
+        XCTAssertTrue(viewModel.isDownloadingModel)
+        XCTAssertTrue(viewModel.isBusy)
+    }
+
+    func testCancelModelDownloadDuringTranscriptionPreservesTranscriptionState() async throws {
+        let gate = ProgressGate()
+        let mock = MockProgressTranscriber(
+            partialTexts: ["partial"],
+            finalText: "final",
+            delayNanoseconds: 0,
+            progressGates: [gate]
+        )
+        viewModel = makeIsolatedViewModel(transcriber: mock)
+        configureForTranscription()
+        defer {
+            gate.open()
+            viewModel.cancelTranscription()
+        }
+        viewModel.startTranscription()
+        try await waitUntil { self.viewModel.uiState == .transcribing }
+
+        viewModel.cancelModelDownload()
+
+        XCTAssertEqual(viewModel.uiState, .transcribing)
+        XCTAssertEqual(viewModel.progressDisplay.phase, .transcribing)
+        XCTAssertEqual(viewModel.transcriptText, "partial")
+        XCTAssertTrue(viewModel.isBusy)
+        XCTAssertFalse(viewModel.isDownloadingModel)
+    }
+
     func testRejectedTranscriptionStartPreservesActiveTranscriptionState() async throws {
         let gate = ProgressGate()
         let mock = MockProgressTranscriber(
