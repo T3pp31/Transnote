@@ -36,14 +36,14 @@ enum WorkflowEffect: Equatable, Sendable {
 enum WorkflowReducer {
     static func reduce(_ state: inout WorkflowState, event: WorkflowEvent) -> WorkflowEffect {
         switch event {
-        case let .start(kind, id):
+        case .start(let kind, let id):
             if let activeOperation = state.activeOperation {
                 return .rejectedBusy(active: activeOperation.kind)
             }
             state.activeOperation = WorkflowOperation(kind: kind, id: id)
             return .started
 
-        case let .finish(kind, id):
+        case .finish(let kind, let id):
             guard let activeOperation = state.activeOperation else {
                 return .ignored
             }
@@ -53,7 +53,7 @@ enum WorkflowReducer {
             state.activeOperation = nil
             return .finished
 
-        case let .cancel(kind):
+        case .cancel(let kind):
             guard let activeOperation = state.activeOperation else {
                 return .ignored
             }
