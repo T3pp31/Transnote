@@ -133,8 +133,6 @@ actor WhisperKitTranscriber: Transcriber {
                             isPartialTextSanitized: true
                         )
                     )
-                    // 最終結果と同じオーバーラップ除外を適用してチェックポイント保存する。
-                    self.saveCheckpoint(text: partialText, for: job)
                 }
                 let results = try await whisperKit.transcribe(
                     audioPath: chunk.url.path,
@@ -297,25 +295,6 @@ actor WhisperKitTranscriber: Transcriber {
         "ja", "en", "zh", "ko", "fr", "de", "es", "it", "pt", "ru"
     ]
 
-    /// 途中結果をディスクへチェックポイント保存する。
-    /// クラッシュ・アプリ終了時に、このファイルから再開・復旧できる。
-    private func saveCheckpoint(text: String, for job: TranscriptionJob) {
-        guard !text.isEmpty else { return }
-        let directory = AppDirectories.checkpointDirectory
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let url = directory.appendingPathComponent("\(job.id.uuidString).json")
-        let payload: [String: Any] = [
-            "jobID": job.id.uuidString,
-            "sourceFileName": job.sourceFileName,
-            "text": text,
-            "updatedAt": Date().timeIntervalSince1970
-        ]
-        if let data = try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted]) {
-            try? data.write(to: url, options: .atomic)
-        }
-    }
-
-
     /// 長時間音声を指定チャンク長で分割して一時ファイルを返す。
     /// 分割不要（既にチャンク長以下）の場合は元ファイルを返す。
     struct ChunkExportFailure: LocalizedError {
@@ -377,7 +356,7 @@ actor WhisperKitTranscriber: Transcriber {
     nonisolated func splitAudioIntoChunks(
         url: URL,
         chunkDuration: TimeInterval,
-        outputDirectory: URL = AppDirectories.checkpointDirectory,
+        outputDirectory: URL = AppDirectories.transientAudioDirectory,
         makeExportSession: (AVAsset) -> AVAssetExportSession? = {
             AVAssetExportSession(asset: $0, presetName: AVAssetExportPresetPassthrough)
         }

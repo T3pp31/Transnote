@@ -48,6 +48,17 @@ enum AppDirectories {
     /// 失敗したエントリがある場合、または一覧取得に失敗した場合は false を返す。
     @discardableResult
     static func clearDirectory(_ directory: URL) -> Bool {
+        let directory = normalizedFileURL(directory)
+        // ルート自体が symlink の場合はリンク先を列挙・削除せず、symlink だけを除去して実ディレクトリへ置き換える。
+        if isSymbolicLink(directory) {
+            do {
+                try FileManager.default.removeItem(at: directory)
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                return true
+            } catch {
+                return false
+            }
+        }
         guard let entries = try? FileManager.default.contentsOfDirectory(
             at: directory,
             includingPropertiesForKeys: nil,
@@ -67,12 +78,85 @@ enum AppDirectories {
         applicationSupport.appendingPathComponent("TempTranscripts", isDirectory: true)
     }
 
-    static var checkpointDirectory: URL {
+    /// 旧版が途中本文チェックポイントを保存していたディレクトリ。
+    /// 現行版では書き込まず、起動時の移行 cleanup の対象としてだけ参照する。
+    static var legacyCheckpointDirectory: URL {
         applicationSupport.appendingPathComponent("Checkpoints", isDirectory: true)
     }
 
+    /// 長時間音声の分割処理が使う一時ディレクトリ。文字起こし本文は保存しない。
+    static var transientAudioDirectory: URL {
+        applicationSupport.appendingPathComponent("TemporaryAudio", isDirectory: true)
+    }
+
+    /// 旧版の途中本文チェックポイントを削除し、現行版では使用しないディレクトリ自体も除去する。
+    @discardableResult
+    static func cleanupLegacyCheckpointData(directory: URL = legacyCheckpointDirectory) -> Bool {
+        let directory = normalizedFileURL(directory)
+        if isSymbolicLink(directory) {
+            do {
+                try FileManager.default.removeItem(at: directory)
+                return true
+            } catch {
+                return false
+            }
+        }
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: directory.path, isDirectory: &isDirectory) else {
+            return true
+        }
+        guard isDirectory.boolValue, clearDirectory(directory) else { return false }
+        do {
+            try FileManager.default.removeItem(at: directory)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// クラッシュ時に残った音声チャンクを削除する。文字起こし中に呼ばないこと。
+    /// アプリ起動時に使用し、Settings からも同じディレクトリを空にできる。
+    @discardableResult
+    static func cleanupTransientAudioData(directory: URL = transientAudioDirectory) -> Bool {
+        let directory = normalizedFileURL(directory)
+        if isSymbolicLink(directory) {
+            do {
+                try FileManager.default.removeItem(at: directory)
+            } catch {
+                return false
+            }
+        }
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        } catch {
+            return false
+        }
+        return clearDirectory(directory)
+    }
+
+    private static func normalizedFileURL(_ url: URL) -> URL {
+        var path = url.path
+        while path.count > 1, path.hasSuffix("/") {
+            path.removeLast()
+        }
+        return URL(fileURLWithPath: path, isDirectory: false)
+    }
+
+    private static func isSymbolicLink(_ url: URL) -> Bool {
+        (try? FileManager.default.destinationOfSymbolicLink(atPath: url.path)) != nil
+    }
+
     static func ensureDirectoriesExist() {
-        let directories = [applicationSupport, modelsDirectory, exportsDirectory, importsDirectory, dropStagingDirectory, historyDirectory, tempTranscriptsDirectory, checkpointDirectory]
+        let directories = [
+            applicationSupport,
+            modelsDirectory,
+            exportsDirectory,
+            importsDirectory,
+            dropStagingDirectory,
+            historyDirectory,
+            tempTranscriptsDirectory,
+            transientAudioDirectory,
+        ]
         for directory in directories {
             try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         }

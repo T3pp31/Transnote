@@ -6,6 +6,17 @@ struct LocalTranscriberApp: App {
 
     init() {
         AppDirectories.ensureDirectoriesExist()
+        // 旧版が残した途中本文チェックポイントと、クラッシュ時に残った音声チャンクを起動時に除去する。
+        // 起動直後にユーザーが文字起こしを開始する前に完了させる必要があるため、ここだけ同期実行する。
+        // 通常は空ディレクトリの列挙だけで終わり、クラッシュ後の残存がある場合だけ削除コストが増える。
+        let legacyCheckpointCleanupSucceeded = AppDirectories.cleanupLegacyCheckpointData()
+        let transientAudioCleanupSucceeded = AppDirectories.cleanupTransientAudioData()
+        if !legacyCheckpointCleanupSucceeded || !transientAudioCleanupSucceeded {
+            AppLogger.error(
+                "Transient audio or legacy checkpoint cleanup failed",
+                logger: AppLogger.fileAccess
+            )
+        }
         // Imports/ に残った古い一時ファイルや完了済み音声を自動クリーンアップする。
         // 起動処理をブロックしないようバックグラウンドで実行する。
         Task.detached(priority: .utility) {

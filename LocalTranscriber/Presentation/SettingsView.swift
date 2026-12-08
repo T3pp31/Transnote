@@ -242,6 +242,13 @@ struct SettingsView: View {
                     modelsRevision: modelsRevision,
                     onCleared: onModelsCleared
                 )
+                StorageRow(
+                    title: "一時音声",
+                    directory: AppDirectories.transientAudioDirectory,
+                    icon: "waveform",
+                    isBusy: isBusy,
+                    onCleared: nil
+                )
             }
 
             Toggle(
