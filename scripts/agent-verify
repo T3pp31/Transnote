@@ -44,7 +44,7 @@ CHECKS = {
         "fix": "Swift ファイルを追加/削除したら scripts/generate_xcodeproj.py の一覧を更新して再生成する。",
     },
     "xcodeproj-sync": {
-        "command": ["bash", "-c", "python3 scripts/generate_xcodeproj.py >/dev/null && git diff --exit-code LocalTranscriber.xcodeproj/project.pbxproj >/dev/null"],
+        "command": ["python3", "scripts/check-xcodeproj-sync.py"],
         "linux": True,
         "purpose": "project.pbxproj が generator と同期していること（CI の再生成ゲート相当）。",
         "fix": "python3 scripts/generate_xcodeproj.py を実行して差分をコミットする。",
@@ -81,21 +81,23 @@ CHECKS = {
     },
 }
 
-FAST = ["diff-check", "architecture", "architecture-tests", "feature-map", "xcodeproj", "xcodeproj-sync", "release-scripts", "localization"]
+# FAST は linux フラグから導出する。新しいチェックを追加したら linux フラグだけを設定すればよい。
+FAST = [name for name, check in CHECKS.items() if check["linux"]]
+assert set(FAST) == {name for name, check in CHECKS.items() if check["linux"]}
 
 
-def run_check(name: str) -> bool:
+def run_check(name: str) -> str:
     check = CHECKS[name]
     if platform.system() != "Darwin" and not check["linux"]:
         print(f"SKIP {name}: macOS が必要です（{check['purpose']}）")
-        return True
+        return "skip"
     print(f"--- {name}")
     result = subprocess.run(check["command"], cwd=ROOT)
     if result.returncode != 0:
         print(f"FAIL {name}: {check['fix']}")
-        return False
+        return "fail"
     print(f"PASS {name}")
-    return True
+    return "pass"
 
 
 def main() -> int:
@@ -136,12 +138,21 @@ def main() -> int:
         parser.print_help()
         return 2
 
-    failures = [name for name in selected if not run_check(name)]
+    results = {name: run_check(name) for name in selected}
+    failures = [name for name, result in results.items() if result == "fail"]
+    passed = sum(1 for result in results.values() if result == "pass")
+    skipped = sum(1 for result in results.values() if result == "skip")
     if failures:
         print(f"\nFAILED: {', '.join(failures)}")
         print("詳細は scripts/agent-verify --explain <name> を参照")
         return 1
-    print(f"\nOK: {len(selected)} checks passed")
+    summary = f"\nOK: {passed} checks passed"
+    if skipped:
+        summary += f", {skipped} skipped (macOS only・未検証)"
+    print(summary)
+    if args.full and skipped:
+        print("--full は macOS で実行してください。skip された検証は成功に含まれません。")
+        return 1
     return 0
 
 

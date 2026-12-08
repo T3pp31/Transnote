@@ -102,7 +102,7 @@ jobs:
 
       - name: Feature map validation
         run: |
-          python3 -c "import yaml" 2>/dev/null || pip install --user pyyaml
+          python3 -c "import yaml" 2>/dev/null || pip install --user "pyyaml==6.0.2"
           python3 scripts/check-feature-map.py
 
       - name: Verify Xcode project structure
