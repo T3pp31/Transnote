@@ -29,6 +29,7 @@
 		51501EA149B81FA09803212D /* SupportedAudioTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8929FFFC8D99D59D2729AD5 /* SupportedAudioTypes.swift */; };
 		09218FEE9B6EB7B44D3289AC /* AppKitSystemActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC4AE243A86426BD1F35A66D /* AppKitSystemActions.swift */; };
 		612ED7F9EA16B0BE2149E4DE /* NSSavePanelPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6632CB5FD6AFA26F7E6C7D94 /* NSSavePanelPresenter.swift */; };
+		072B7035BC8CCDC780991F61 /* AppDirectoriesStorageManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 585AFB635E46C6B9EDAF17B6 /* AppDirectoriesStorageManager.swift */; };
 		27CCAB4D823EEFC41430FE71 /* AVAudioDurationLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63A807A06B197C98C43AC1A2 /* AVAudioDurationLoader.swift */; };
 		26F0FBE6141D41C9C0225844 /* WhisperKitTranscriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0686E11531C94A806AE7C12 /* WhisperKitTranscriber.swift */; };
 		B4C4CE8A160A3C59D2D099B9 /* ModelAvailabilityService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BDAE805C2C8E3478EAE1962 /* ModelAvailabilityService.swift */; };
@@ -121,6 +122,7 @@
 		D8929FFFC8D99D59D2729AD5 /* SupportedAudioTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupportedAudioTypes.swift; sourceTree = "<group>"; };
 		BC4AE243A86426BD1F35A66D /* AppKitSystemActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppKitSystemActions.swift; sourceTree = "<group>"; };
 		6632CB5FD6AFA26F7E6C7D94 /* NSSavePanelPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NSSavePanelPresenter.swift; sourceTree = "<group>"; };
+		585AFB635E46C6B9EDAF17B6 /* AppDirectoriesStorageManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDirectoriesStorageManager.swift; sourceTree = "<group>"; };
 		63A807A06B197C98C43AC1A2 /* AVAudioDurationLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AVAudioDurationLoader.swift; sourceTree = "<group>"; };
 		F0686E11531C94A806AE7C12 /* WhisperKitTranscriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhisperKitTranscriber.swift; sourceTree = "<group>"; };
 		6BDAE805C2C8E3478EAE1962 /* ModelAvailabilityService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelAvailabilityService.swift; sourceTree = "<group>"; };
@@ -247,6 +249,7 @@
 				D8929FFFC8D99D59D2729AD5 /* SupportedAudioTypes.swift */,
 				BC4AE243A86426BD1F35A66D /* AppKitSystemActions.swift */,
 				6632CB5FD6AFA26F7E6C7D94 /* NSSavePanelPresenter.swift */,
+				585AFB635E46C6B9EDAF17B6 /* AppDirectoriesStorageManager.swift */,
 				63A807A06B197C98C43AC1A2 /* AVAudioDurationLoader.swift */,
 			);
 			path = Infrastructure;
@@ -525,6 +528,7 @@
 				51501EA149B81FA09803212D /* SupportedAudioTypes.swift in Sources */,
 				09218FEE9B6EB7B44D3289AC /* AppKitSystemActions.swift in Sources */,
 				612ED7F9EA16B0BE2149E4DE /* NSSavePanelPresenter.swift in Sources */,
+				072B7035BC8CCDC780991F61 /* AppDirectoriesStorageManager.swift in Sources */,
 				27CCAB4D823EEFC41430FE71 /* AVAudioDurationLoader.swift in Sources */,
 				26F0FBE6141D41C9C0225844 /* WhisperKitTranscriber.swift in Sources */,
 				B4C4CE8A160A3C59D2D099B9 /* ModelAvailabilityService.swift in Sources */,

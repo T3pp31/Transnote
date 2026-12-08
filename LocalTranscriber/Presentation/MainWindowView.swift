@@ -7,6 +7,9 @@ struct MainWindowView: View {
     @ObservedObject private var settings: AppSettings
     private let audioImportService: any AudioImporting
     private let copyDiagnostics: () -> Void
+    private let transcriptSearcher: any TranscriptSearching
+    private let appStorage: any AppStorageManaging
+    private let becameActivePublisher: AnyPublisher<Void, Never>
     @State private var showingSettings = false
     @State private var showingHistory = false
     @State private var recoveryTranscript: Transcript?
@@ -19,13 +22,19 @@ struct MainWindowView: View {
         settings: AppSettings,
         updateChecker: UpdateCheckViewModel,
         audioImportService: any AudioImporting,
-        copyDiagnostics: @escaping () -> Void
+        copyDiagnostics: @escaping () -> Void,
+        transcriptSearcher: any TranscriptSearching,
+        appStorage: any AppStorageManaging,
+        becameActivePublisher: AnyPublisher<Void, Never>
     ) {
         _viewModel = StateObject(wrappedValue: makeViewModel())
         _settings = ObservedObject(wrappedValue: settings)
         _updateChecker = ObservedObject(wrappedValue: updateChecker)
         self.audioImportService = audioImportService
         self.copyDiagnostics = copyDiagnostics
+        self.transcriptSearcher = transcriptSearcher
+        self.appStorage = appStorage
+        self.becameActivePublisher = becameActivePublisher
     }
 
     var body: some View {
@@ -41,7 +50,7 @@ struct MainWindowView: View {
             updateChecker.checkOnLaunch()
             recoveryTranscript = viewModel.temporaryTranscriptForRecovery()
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+        .onReceive(becameActivePublisher) { _ in
             viewModel.refreshSelectedFileAvailability()
         }
         .alert(
@@ -145,11 +154,12 @@ struct MainWindowView: View {
                 modelsRevision: viewModel.downloadedModelIDs.count,
                 onModelsCleared: viewModel.refreshModelAvailability,
                 onImportsCleared: viewModel.handleImportsCleared,
-                onCopyDiagnostics: copyDiagnostics
+                onCopyDiagnostics: copyDiagnostics,
+                appStorage: appStorage
             )
         }
         .sheet(isPresented: $showingHistory) {
-            HistorySheet()
+            HistorySheet(transcriptSearcher: transcriptSearcher)
         }
         .overlay(alignment: .top) {
             if let toast = viewModel.toast {
@@ -482,8 +492,12 @@ private struct ModelDownloadGuidanceBanner: View {
 
 private struct HistorySheet: View {
     @Environment(\.dismiss) private var dismiss
-    @StateObject private var searchModel = HistorySearchViewModel()
+    @StateObject private var searchModel: HistorySearchViewModel
     @State private var query: String = ""
+
+    init(transcriptSearcher: any TranscriptSearching) {
+        _searchModel = StateObject(wrappedValue: HistorySearchViewModel(historyStore: transcriptSearcher))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {

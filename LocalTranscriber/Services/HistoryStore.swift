@@ -463,3 +463,9 @@ struct HistoryStore: Sendable {
 }
 
 extension HistoryStore: TranscriptHistoryStoring {}
+
+extension HistoryStore: TranscriptSearching {
+    func search(query: String) -> [Transcript] {
+        search(query: query, limit: 50, isCancelled: { Task.isCancelled })
+    }
+}

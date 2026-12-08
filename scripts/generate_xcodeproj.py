@@ -34,6 +34,7 @@ APP_SOURCES = [
     "LocalTranscriber/Infrastructure/SupportedAudioTypes.swift",
     "LocalTranscriber/Infrastructure/AppKitSystemActions.swift",
     "LocalTranscriber/Infrastructure/NSSavePanelPresenter.swift",
+    "LocalTranscriber/Infrastructure/AppDirectoriesStorageManager.swift",
     "LocalTranscriber/Infrastructure/AVAudioDurationLoader.swift",
     "LocalTranscriber/Services/WhisperKitTranscriber.swift",
     "LocalTranscriber/Services/ModelAvailabilityService.swift",

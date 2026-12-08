@@ -1,3 +1,5 @@
+import AppKit
+import Combine
 import SwiftUI
 
 @MainActor
@@ -6,13 +8,18 @@ struct SharedDependencies {
     let settings: AppSettings
     let updateCheckService: any UpdateChecking
     let systemActions: any SystemActionPerforming
+    /// 検索・保存でデコードキャッシュを共有するため、全ウィンドウで同一インスタンスを使う。
+    let historyStore: HistoryStore
+    let appStorage: any AppStorageManaging
 
     static func makeDefault() -> SharedDependencies {
         SharedDependencies(
             fileAccess: SecurityScopedFileAccess(),
             settings: AppSettings(),
             updateCheckService: UpdateCheckService(),
-            systemActions: AppKitSystemActions()
+            systemActions: AppKitSystemActions(),
+            historyStore: HistoryStore(),
+            appStorage: AppDirectoriesStorageManager()
         )
     }
 
@@ -37,7 +44,7 @@ struct SharedDependencies {
             modelAvailability: modelAvailability,
             modelDownloadService: ModelDownloadService(modelAvailability: modelAvailability),
             audioPlayer: AudioPlayerService(),
-            historyStore: HistoryStore(),
+            historyStore: historyStore,
             fileExistsChecker: { FileManager.default.fileExists(atPath: $0) },
             audioDurationLoader: AVAudioDurationLoader(),
             systemActions: systemActions
@@ -48,6 +55,7 @@ struct SharedDependencies {
 @main
 struct LocalTranscriberApp: App {
     private let sharedDependencies: SharedDependencies
+    private let becameActivePublisher: AnyPublisher<Void, Never>
     @StateObject private var updateChecker: UpdateCheckViewModel
 
     @MainActor
@@ -91,6 +99,11 @@ struct LocalTranscriberApp: App {
         for error in AppConfig.shared.validationErrors {
             AppLogger.error("AppConfig validation: \(error)", logger: AppLogger.general)
         }
+
+        becameActivePublisher = NotificationCenter.default
+            .publisher(for: NSApplication.didBecomeActiveNotification)
+            .map { _ in () }
+            .eraseToAnyPublisher()
     }
 
     var body: some Scene {
@@ -100,7 +113,10 @@ struct LocalTranscriberApp: App {
                 settings: sharedDependencies.settings,
                 updateChecker: updateChecker,
                 audioImportService: sharedDependencies.makeAudioImportService(),
-                copyDiagnostics: sharedDependencies.copyDiagnostics
+                copyDiagnostics: sharedDependencies.copyDiagnostics,
+                transcriptSearcher: sharedDependencies.historyStore,
+                appStorage: sharedDependencies.appStorage,
+                becameActivePublisher: becameActivePublisher
             )
         }
         .defaultSize(width: 800, height: 680)

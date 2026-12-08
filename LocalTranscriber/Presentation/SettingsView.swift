@@ -15,6 +15,7 @@ struct SettingsView: View {
     let onModelsCleared: () -> Void
     let onImportsCleared: () -> Void
     let onCopyDiagnostics: () -> Void
+    let appStorage: any AppStorageManaging
 
     init(
         settings: AppSettings,
@@ -28,7 +29,8 @@ struct SettingsView: View {
         modelsRevision: Int,
         onModelsCleared: @escaping () -> Void,
         onImportsCleared: @escaping () -> Void,
-        onCopyDiagnostics: @escaping () -> Void
+        onCopyDiagnostics: @escaping () -> Void,
+        appStorage: any AppStorageManaging
     ) {
         _settings = ObservedObject(wrappedValue: settings)
         self.isBusy = isBusy
@@ -42,6 +44,7 @@ struct SettingsView: View {
         self.onModelsCleared = onModelsCleared
         self.onImportsCleared = onImportsCleared
         self.onCopyDiagnostics = onCopyDiagnostics
+        self.appStorage = appStorage
     }
 
     @State private var isConfirmingModelDelete = false
@@ -255,14 +258,16 @@ struct SettingsView: View {
                     .font(.headline)
                 StorageRow(
                     title: "Imports",
-                    directory: AppDirectories.importsDirectory,
+                    category: .imports,
+                    appStorage: appStorage,
                     icon: "tray",
                     isBusy: isBusy,
                     onCleared: onImportsCleared
                 )
                 StorageRow(
                     title: "Models",
-                    directory: AppDirectories.modelsDirectory,
+                    category: .models,
+                    appStorage: appStorage,
                     icon: "internaldrive",
                     isBusy: isBusy,
                     modelsRevision: modelsRevision,
@@ -270,7 +275,8 @@ struct SettingsView: View {
                 )
                 StorageRow(
                     title: "一時音声",
-                    directory: AppDirectories.transientAudioDirectory,
+                    category: .transientAudio,
+                    appStorage: appStorage,
                     icon: "waveform",
                     isBusy: isBusy,
                     onCleared: nil
@@ -330,7 +336,8 @@ struct SettingsView: View {
 }
 private struct StorageRow: View {
     let title: String
-    let directory: URL
+    let category: AppStorageCategory
+    let appStorage: any AppStorageManaging
     let icon: String
     let isBusy: Bool
     var modelsRevision: Int = 0
@@ -378,28 +385,25 @@ private struct StorageRow: View {
     @MainActor
     private func refreshSize() {
         guard let generation = sizeState.beginRefresh() else { return }
-        Task.detached(priority: .utility) { [directory] in
-            let bytes = AppDirectories.directorySize(of: directory)
-            await MainActor.run {
-                sizeState.finishRefresh(bytes: bytes, generation: generation)
-            }
+        // port は MainActor 外で実行されるため、await 後の反映だけが MainActor へ戻る。
+        Task {
+            let bytes = await appStorage.sizeBytes(of: category)
+            sizeState.finishRefresh(bytes: bytes, generation: generation)
         }
     }
 
     @MainActor
     private func clearDirectory() {
         let generation = sizeState.beginClear()
-        Task.detached(priority: .userInitiated) { [directory] in
-            let succeeded = AppDirectories.clearDirectory(directory)
-            let bytes = succeeded ? AppDirectories.directorySize(of: directory) : 0
-            await MainActor.run {
-                sizeState.finishClear(
-                    succeeded: succeeded,
-                    bytes: bytes,
-                    generation: generation,
-                    onCleared: onCleared
-                )
-            }
+        Task {
+            let succeeded = await appStorage.clear(category)
+            let bytes = succeeded ? await appStorage.sizeBytes(of: category) : 0
+            sizeState.finishClear(
+                succeeded: succeeded,
+                bytes: bytes,
+                generation: generation,
+                onCleared: onCleared
+            )
         }
     }
 }

@@ -45,6 +45,23 @@ protocol TranscriptHistoryStoring: Sendable {
     func clearTemporary()
 }
 
+/// 履歴の検索を提供するポート。同期 I/O は呼び出し側が MainActor 外で実行する。
+protocol TranscriptSearching: Sendable {
+    func search(query: String) -> [Transcript]
+}
+
+/// アプリ管理ディレクトリの容量計測とクリアを提供するポート。
+enum AppStorageCategory: Sendable, CaseIterable {
+    case imports
+    case models
+    case transientAudio
+}
+
+protocol AppStorageManaging: Sendable {
+    func sizeBytes(of category: AppStorageCategory) async -> Int64
+    func clear(_ category: AppStorageCategory) async -> Bool
+}
+
 /// security-scoped bookmark と export 先アクセスを提供するポート。
 protocol SecurityScopedFileAccessing: Sendable {
     func beginAccess(url: URL) throws

@@ -68,48 +68,6 @@
       "reason": "Existing violation accepted temporarily during the architecture migration."
     },
     {
-      "rule": "ARCH-PRESENTATION-002",
-      "file": "LocalTranscriber/Presentation/HistorySearchViewModel.swift",
-      "symbol": "HistoryStore",
-      "line_hashes": [
-        "8babb55f0b5b59920bdc",
-        "8babb55f0b5b59920bdc"
-      ],
-      "reason": "Existing violation accepted temporarily during the architecture migration."
-    },
-    {
-      "rule": "ARCH-PRESENTATION-003",
-      "file": "LocalTranscriber/Presentation/MainWindowView.swift",
-      "symbol": "NSApplication",
-      "line_hashes": [
-        "cdc118a5bcc6c7eccfca"
-      ],
-      "reason": "Existing violation accepted temporarily during the architecture migration."
-    },
-    {
-      "rule": "ARCH-PRESENTATION-003",
-      "file": "LocalTranscriber/Presentation/MainWindowView.swift",
-      "symbol": "NotificationCenter",
-      "line_hashes": [
-        "cdc118a5bcc6c7eccfca"
-      ],
-      "reason": "Existing violation accepted temporarily during the architecture migration."
-    },
-    {
-      "rule": "ARCH-PRESENTATION-003",
-      "file": "LocalTranscriber/Presentation/SettingsView.swift",
-      "symbol": "AppDirectories",
-      "line_hashes": [
-        "f3cb966391550b0767d3",
-        "343b27c08a4a985d8796",
-        "dde76ed078cf551bcd65",
-        "30ffaf64d8ca2186a5aa",
-        "b4af65063e69962e5d3d",
-        "cd75b9f637e7c7d1bfc3"
-      ],
-      "reason": "Existing violation accepted temporarily during the architecture migration."
-    },
-    {
       "rule": "ARCH-SINGLETON-001",
       "file": "LocalTranscriber/Infrastructure/AppDirectories.swift",
       "symbol": "AppConfig.shared",
