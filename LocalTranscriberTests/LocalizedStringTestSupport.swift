@@ -34,7 +34,7 @@ func makeTestMainWindowViewModel(
     audioImportService: any AudioImporting = AudioImportService(),
     exportService: any TranscriptExporting = ExportService(),
     fileAccess: any SecurityScopedFileAccessing = SecurityScopedFileAccess(),
-    savePanelPresenter: any SavePanelPresenting = NSSavePanelPresenter(),
+    savePanelPresenter: (any SavePanelPresenting)? = nil,
     settings: (any AppSettingsProviding)? = nil,
     modelAvailability: ModelAvailabilityService? = nil,
     modelDownloadService: ModelDownloadService? = nil,
@@ -42,8 +42,10 @@ func makeTestMainWindowViewModel(
     historyStore: any TranscriptHistoryStoring = HistoryStore(),
     fileExistsChecker: @escaping (String) -> Bool = { FileManager.default.fileExists(atPath: $0) },
     audioDurationLoader: any AudioDurationLoading = AVAudioDurationLoader(),
-    systemActions: any SystemActionPerforming = AppKitSystemActions()
+    systemActions: (any SystemActionPerforming)? = nil
 ) -> MainWindowViewModel {
+    let resolvedSavePanelPresenter: any SavePanelPresenting = savePanelPresenter ?? NSSavePanelPresenter()
+    let resolvedSystemActions: any SystemActionPerforming = systemActions ?? AppKitSystemActions()
     let resolvedSettings: any AppSettingsProviding = settings ?? AppSettings()
     let resolvedAvailability = modelAvailability ?? ModelAvailabilityService()
     let resolvedAudioPlayer: any AudioPlaying = audioPlayer ?? AudioPlayerService()
@@ -60,7 +62,7 @@ func makeTestMainWindowViewModel(
         audioImportService: audioImportService,
         exportService: exportService,
         fileAccess: fileAccess,
-        savePanelPresenter: savePanelPresenter,
+        savePanelPresenter: resolvedSavePanelPresenter,
         settings: resolvedSettings,
         modelAvailability: resolvedAvailability,
         modelDownloadService: resolvedDownloadService,
@@ -68,6 +70,6 @@ func makeTestMainWindowViewModel(
         historyStore: historyStore,
         fileExistsChecker: fileExistsChecker,
         audioDurationLoader: audioDurationLoader,
-        systemActions: systemActions
+        systemActions: resolvedSystemActions
     )
 }
