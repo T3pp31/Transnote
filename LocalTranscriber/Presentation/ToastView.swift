@@ -1,10 +1,22 @@
 import SwiftUI
 
 struct ToastMessage: Identifiable {
-    let id = UUID()
+    let id: UUID
     let text: String
     var icon: String
     var action: (label: String, handler: @Sendable () -> Void)?
+
+    init(
+        id: UUID = UUID(),
+        text: String,
+        icon: String,
+        action: (label: String, handler: @Sendable () -> Void)? = nil
+    ) {
+        self.id = id
+        self.text = text
+        self.icon = icon
+        self.action = action
+    }
 }
 
 extension ToastMessage: Equatable {
