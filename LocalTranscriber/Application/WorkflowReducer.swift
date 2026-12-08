@@ -1,0 +1,67 @@
+import Foundation
+
+enum WorkflowOperationKind: String, Equatable, Sendable {
+    case importing
+    case transcription
+    case modelDownload
+}
+
+struct WorkflowOperation: Equatable, Sendable {
+    let kind: WorkflowOperationKind
+    let id: UUID
+}
+
+struct WorkflowState: Equatable, Sendable {
+    fileprivate(set) var activeOperation: WorkflowOperation?
+
+    var isIdle: Bool {
+        activeOperation == nil
+    }
+}
+
+enum WorkflowEvent: Equatable, Sendable {
+    case start(kind: WorkflowOperationKind, id: UUID)
+    case finish(kind: WorkflowOperationKind, id: UUID)
+    case cancel(kind: WorkflowOperationKind)
+}
+
+enum WorkflowEffect: Equatable, Sendable {
+    case started
+    case rejectedBusy(active: WorkflowOperationKind)
+    case finished
+    case cancelled
+    case ignored
+}
+
+enum WorkflowReducer {
+    static func reduce(_ state: inout WorkflowState, event: WorkflowEvent) -> WorkflowEffect {
+        switch event {
+        case let .start(kind, id):
+            if let activeOperation = state.activeOperation {
+                return .rejectedBusy(active: activeOperation.kind)
+            }
+            state.activeOperation = WorkflowOperation(kind: kind, id: id)
+            return .started
+
+        case let .finish(kind, id):
+            guard let activeOperation = state.activeOperation else {
+                return .ignored
+            }
+            guard activeOperation.kind == kind, activeOperation.id == id else {
+                return .ignored
+            }
+            state.activeOperation = nil
+            return .finished
+
+        case let .cancel(kind):
+            guard let activeOperation = state.activeOperation else {
+                return .ignored
+            }
+            guard activeOperation.kind == kind else {
+                return .ignored
+            }
+            state.activeOperation = nil
+            return .cancelled
+        }
+    }
+}
