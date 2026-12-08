@@ -11,8 +11,15 @@ python3 "$ROOT/scripts/test-ci-package-resolved.py"
 python3 "$ROOT/scripts/test-model-integrity-manifest.py"
 python3 "$ROOT/scripts/test-checkpoint-privacy.py"
 python3 "$ROOT/scripts/test-run-tests.py"
+python3 "$ROOT/scripts/test-architecture-checker.py"
 python3 "$ROOT/scripts/test-generate-site-config.py"
 bash "$ROOT/scripts/test-install-transnote.sh"
+
+if ! (cd "$ROOT" && python3 scripts/check-architecture.py); then
+  echo "FAIL: architecture boundary violations are not exactly covered by baseline" >&2
+  exit 1
+fi
+echo "PASS: architecture boundary baseline is exact"
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
