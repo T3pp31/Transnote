@@ -191,21 +191,49 @@ eject_installer_volume() {
   fi
 }
 
-remove_quarantine_attribute() {
+tool_is_available() {
+  local tool="$1"
+  if [[ "$tool" == */* ]]; then
+    [[ -x "$tool" ]]
+  else
+    command -v "$tool" >/dev/null 2>&1
+  fi
+}
+
+CODESIGN_BIN="/usr/bin/codesign"
+SPCTL_BIN="/usr/sbin/spctl"
+XATTR_BIN="/usr/bin/xattr"
+[[ -x "$CODESIGN_BIN" ]] || CODESIGN_BIN="codesign"
+[[ -x "$SPCTL_BIN" ]] || SPCTL_BIN="spctl"
+[[ -x "$XATTR_BIN" ]] || XATTR_BIN="xattr"
+
+require_gatekeeper_or_allow_override() {
   local target="$1"
-  # 署名が存在するのに検証に失敗する（改ざん・破損した署名）場合は検疫属性を除去せず中断・ロールバックする。
-  if command -v codesign >/dev/null 2>&1 && ! codesign --verify --deep --strict "$target" >/dev/null 2>&1; then
-    if codesign -d "$target" >/dev/null 2>&1; then
+  if ! tool_is_available "$CODESIGN_BIN" || ! tool_is_available "$SPCTL_BIN"; then
+    fail "Gatekeeper 検証に必要な macOS ツールが見つかりません。インストールを中止しました。"
+  fi
+
+  # 署名が存在するのに検証に失敗する（改ざん・破損した署名）場合は中断する。
+  if ! "$CODESIGN_BIN" --verify --deep --strict "$target" >/dev/null 2>&1; then
+    if "$CODESIGN_BIN" -d "$target" >/dev/null 2>&1; then
       fail "${APP_NAME}.app のコード署名が破損または改ざんされています。インストールを中止しました。"
     fi
   fi
-  # 署名・公証済みアプリは Gatekeeper の評価を通過するため検疫属性の除去を行わない。
-  if command -v spctl >/dev/null 2>&1 && spctl --assess --type execute "$target" >/dev/null 2>&1; then
+
+  # 署名・公証済みアプリは検疫属性を変更せず、そのまま Gatekeeper に評価させる。
+  if "$SPCTL_BIN" --assess --type execute "$target" >/dev/null 2>&1; then
     return 0
   fi
-  if command -v xattr >/dev/null 2>&1; then
-    xattr -dr com.apple.quarantine "$target" >/dev/null 2>&1 || true
+
+  if [[ "${TRANSNOTE_ALLOW_UNNOTARIZED:-0}" != "1" ]]; then
+    fail "${APP_NAME}.app は Gatekeeper の評価を通過しません。署名・公証済みのリリースを利用してください。未署名ビルドの内容を確認した上で実行する場合のみ、TRANSNOTE_ALLOW_UNNOTARIZED=1 を付けて再実行してください。"
   fi
+
+  # 配置前に override と xattr の利用可否だけを確定し、実際の除去は配置後の対象 app に行う。
+  if ! tool_is_available "$XATTR_BIN"; then
+    fail "検疫属性を確認する xattr が見つかりません。インストールを中止しました。"
+  fi
+  REMOVE_TARGET_QUARANTINE=true
 }
 
 # --- transactional install ---
@@ -216,6 +244,7 @@ TMP_STAGE=""
 BACKUP_DIR=""
 LOCK_DIR="${APPLICATIONS_DIR}/.transnote-install.lock"
 TARGET_COPY_STARTED=false
+REMOVE_TARGET_QUARANTINE=false
 
 rollback() {
   local code=$1
@@ -269,6 +298,9 @@ if ! ditto "$SOURCE_APP" "${TMP_STAGE}/${APP_NAME}.app"; then
   fail "新バージョンのコピーに失敗しました。"
 fi
 
+# 旧バージョンへ触れる前に、配置予定物の署名と Gatekeeper 評価を確認する。
+require_gatekeeper_or_allow_override "${TMP_STAGE}/${APP_NAME}.app"
+
 if [[ -e "$TARGET_APP" || -L "$TARGET_APP" ]]; then
   if [[ ! -d "$TARGET_APP" || -L "$TARGET_APP" ]]; then
     fail "配置先にアプリ以外のファイルまたはリンクがあります。上書きを中止しました。"
@@ -291,9 +323,10 @@ if ! ditto "${TMP_STAGE}/${APP_NAME}.app" "$TARGET_APP"; then
   fail "新バージョンの配置に失敗しました。旧バージョンを復元します。"
 fi
 
-# すべての extended attributes を削除せず、Gatekeeper が参照する quarantine 属性のみを対象にする。
-# 他の拡張属性（Finder や署名情報など）は残す。
-remove_quarantine_attribute "$TARGET_APP"
+# 明示的な opt-in の場合だけ、最終配置物に限定して quarantine 属性を除去する。
+if [[ "$REMOVE_TARGET_QUARANTINE" == true ]]; then
+  "$XATTR_BIN" -dr com.apple.quarantine "$TARGET_APP" >/dev/null 2>&1 || true
+fi
 
 # 配置完了後は、片付けに失敗しても正常な新バンドルを巻き戻さない。
 # コミット後は復元せず、片付け・通知・起動が終わるまでロックだけを保持する。

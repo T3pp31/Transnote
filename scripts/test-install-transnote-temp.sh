@@ -13,6 +13,9 @@ printf 'new app\n' > "$WORK/dmg/Transnote.app/marker"
 # macOS 固有の境界のみ差し替える。チェックサム検証はこのテストの対象外。
 # 一時領域の作成、コピー、退避、EXIT trap は元のスクリプトをそのまま実行する。
 sed -e 's|/usr/libexec/PlistBuddy|mock_plist_buddy|g' \
+  -e 's|/usr/bin/codesign|codesign|g' \
+  -e 's|/usr/sbin/spctl|spctl|g' \
+  -e 's|/usr/bin/xattr|xattr|g' \
   -e 's/^verify_dmg_checksum$/: # checksum verification mocked for transaction tests/' \
   "$ROOT/scripts/install-transnote.command" > "$WORK/dmg/install.command"
 
@@ -29,6 +32,8 @@ osascript() { printf '%s\n' "$*" >> "$TEST_WORK/alerts"; }
 sleep() { :; }
 open() { printf '%s\n' "$*" >> "$TEST_WORK/opened"; }
 xattr() { :; }
+codesign() { return 0; }
+spctl() { return 0; }
 mktemp() {
   printf '%s\n' "$*" >> "$TEST_WORK/mktemp-calls"
   if [[ "$*" == *"${MOCK_MKTEMP_FAIL:-no-failure}"* ]]; then

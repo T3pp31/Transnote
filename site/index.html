@@ -65,11 +65,14 @@
           </li>
           <li>DMG を開き、<code>初めにお読みください.txt</code> を読みます。</li>
           <li>
-            ターミナルを開き、次の2行を1行ずつ実行します（ボリューム名は DMG により <code>Transnote</code> など）:
-            <pre><code>xattr -cr "/Volumes/Transnote/"
-bash "/Volumes/Transnote/インストール.command"</code></pre>
+            ターミナルを開き、次の1行を実行します（ボリューム名は DMG により <code>Transnote</code> など）:
+            <pre><code>bash "/Volumes/Transnote/インストール.command"</code></pre>
           </li>
-          <li>インストールスクリプトが Applications 内の旧バージョンを削除してから新バージョンを配置します。</li>
+          <li>
+            Gatekeeper 評価を通過しないためインストールが停止した場合は、配布元と SHA256 チェックサムを確認し、リスクを許容できる場合だけ次の明示的な override 付きで再実行します:
+            <pre><code>TRANSNOTE_ALLOW_UNNOTARIZED=1 bash "/Volumes/Transnote/インストール.command"</code></pre>
+          </li>
+          <li>インストールスクリプトが Applications 内の旧バージョンを退避してから新バージョンを配置します。</li>
           <li>DMG を Finder から取り出します（マウントしたままだとアプリが複数表示されます）。</li>
           <li>初回起動時に Gatekeeper の警告が出る場合は、Applications 内の Transnote を右クリック → 開く を選んでください。</li>
           <li>初回利用時に Whisper モデルのダウンロードが必要です。画面の案内に従ってください。</li>
