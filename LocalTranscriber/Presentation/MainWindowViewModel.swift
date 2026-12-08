@@ -1,5 +1,6 @@
 import AVFoundation
 import SwiftUI
+import UniformTypeIdentifiers
 
 @MainActor
 struct AppDependencies {
@@ -1368,8 +1369,6 @@ final class MainWindowViewModel: ObservableObject {
         return updated
     }
 }
-
-import UniformTypeIdentifiers
 
 // MARK: - Save panel abstraction
 

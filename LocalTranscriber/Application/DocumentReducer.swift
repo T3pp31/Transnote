@@ -256,9 +256,10 @@ enum DocumentReducer {
             draft.text = text
             state.activeSegmentDraft = draft
             state.hasSegmentTextEdits = true
-            state.hasNonEmptyTranscriptText = draft.prefixHasNonWhitespace
-                || draft.suffixHasNonWhitespace
-                || containsNonWhitespaceScalar(text)
+            state.hasNonEmptyTranscriptText =
+                draft.prefixHasNonWhitespace
+                    || draft.suffixHasNonWhitespace
+                    || containsNonWhitespaceScalar(text)
             return .changed
         }
 
@@ -285,9 +286,10 @@ enum DocumentReducer {
         )
         state.activeSegmentDraft = draft
         state.hasSegmentTextEdits = true
-        state.hasNonEmptyTranscriptText = draft.prefixHasNonWhitespace
-            || draft.suffixHasNonWhitespace
-            || containsNonWhitespaceScalar(text)
+        state.hasNonEmptyTranscriptText =
+            draft.prefixHasNonWhitespace
+                || draft.suffixHasNonWhitespace
+                || containsNonWhitespaceScalar(text)
         return .changed
     }
 
