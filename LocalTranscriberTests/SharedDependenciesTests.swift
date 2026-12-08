@@ -43,7 +43,7 @@ final class SharedDependenciesTests: XCTestCase {
             fileAccess: SecurityScopedFileAccess(),
             settings: settings,
             updateCheckService: UpdateCheckService(),
-            systemActions: SpySystemActions()
+            systemActions: SpySystemActions(),
             historyStore: HistoryStore(historyRoot: temporaryRoot),
             appStorage: AppDirectoriesStorageManager()
         )
@@ -77,7 +77,7 @@ final class SharedDependenciesTests: XCTestCase {
             fileAccess: SecurityScopedFileAccess(),
             settings: AppSettings(),
             updateCheckService: UpdateCheckService(),
-            systemActions: systemActions
+            systemActions: systemActions,
             historyStore: HistoryStore(historyRoot: temporaryRoot),
             appStorage: AppDirectoriesStorageManager()
         )
