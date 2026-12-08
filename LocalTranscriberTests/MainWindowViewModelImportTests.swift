@@ -347,8 +347,7 @@ final class MainWindowViewModelImportTests: XCTestCase {
     }
 
     func testHandleImportsClearedClearsSelectionUnderImportsDirectory() throws {
-        let importsDirectory = AppDirectories.importsDirectory
-        let copiedURL = importsDirectory.appendingPathComponent("cleared-\(UUID().uuidString).wav")
+        let copiedURL = importsRoot.appendingPathComponent("cleared-\(UUID().uuidString).wav")
         defer { try? FileManager.default.removeItem(at: copiedURL) }
         try Data("audio".utf8).write(to: copiedURL)
 
