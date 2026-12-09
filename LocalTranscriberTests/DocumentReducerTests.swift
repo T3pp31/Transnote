@@ -20,6 +20,18 @@ final class DocumentReducerTests: XCTestCase {
         XCTAssertTrue(state.hasNonEmptyTranscriptText)
     }
 
+    func testCompleteTranscriptionWithNoSegmentsStartsEditing() {
+        var state = DocumentState()
+
+        _ = DocumentReducer.reduce(
+            &state,
+            event: .completeTranscription(makeTranscript(segmentTexts: []), presentedText: "")
+        )
+
+        XCTAssertEqual(state.displaySegments?.count, 0)
+        XCTAssertTrue(state.isEditingTranscript)
+    }
+
     func testUpdateFullTextSynchronizesTranscriptSegments() {
         var state = DocumentState()
         let transcript = makeTranscript(segmentTexts: ["first", "second"])

@@ -164,6 +164,7 @@ TEST_SOURCES = [
     "LocalTranscriberTests/UpdateURLValidatorTests.swift",
     "LocalTranscriberTests/SecurityScopedFileAccessTests.swift",
     "LocalTranscriberTests/SharedDependenciesTests.swift",
+    "LocalTranscriberTests/UITestHarnessTests.swift",
     "LocalTranscriberTests/AudioFileNameResolverTests.swift",
     "LocalTranscriberTests/LocalizedStringTestSupport.swift",
     "LocalTranscriberTests/PerformanceBaselineTests.swift",

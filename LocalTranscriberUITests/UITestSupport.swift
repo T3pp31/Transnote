@@ -42,6 +42,7 @@ enum UITestFixtureText {
     static let firstSegment = "こんにちは、これはテスト音声です。"
     static let secondSegment = "文字起こしの結果が表示されています。"
     static let thirdSegment = "セグメントをタップすると再生できます。"
+    static let fullText = [firstSegment, secondSegment, thirdSegment].joined(separator: "\n")
     static let audioFileName = "uitest-fixture.wav"
 }
 
@@ -60,6 +61,26 @@ enum UITestSupport {
         app.launchArguments = arguments
         app.launch()
         return app
+    }
+
+    /// sandboxed アプリが UI テスト用に使う Application Support ディレクトリ。
+    /// テスト runner 自体も container 化されるため、NSHomeDirectory ではなく passwd 由来の実 home を使う。
+    static var isolatedApplicationSupportDirectory: URL {
+        let homePath: String
+        if let passwd = getpwuid(getuid()), let home = passwd.pointee.pw_dir {
+            homePath = String(cString: home)
+        } else {
+            homePath = NSHomeDirectory()
+        }
+        let path = (homePath as NSString).appendingPathComponent(
+            "Library/Containers/com.transnote.LocalTranscriber/Data/Library/Application Support/LocalTranscriberUITest"
+        )
+        return URL(fileURLWithPath: path, isDirectory: true)
+    }
+
+    /// sandboxed アプリが UI テスト用に使う Exports ディレクトリ。
+    static var isolatedExportsDirectory: URL {
+        isolatedApplicationSupportDirectory.appendingPathComponent("Exports", isDirectory: true)
     }
 
     /// アプリを確実に終了させる。macOS では terminate() 後も状態反映が遅れ、

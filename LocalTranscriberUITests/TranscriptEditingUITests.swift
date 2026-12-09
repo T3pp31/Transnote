@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 
 /// 文字起こし結果の編集（セグメント編集・全文編集モード）の UI 経路を検証する。
@@ -95,6 +96,11 @@ final class TranscriptEditingUITests: XCTestCase {
         XCTAssertTrue(
             toast.waitForExistence(timeout: 5),
             "コピー後のトーストが表示されませんでした"
+        )
+        XCTAssertEqual(
+            NSPasteboard.general.string(forType: .string),
+            UITestFixtureText.fullText,
+            "コピー後のペーストボード内容が fixture の文字起こし結果と一致しません"
         )
     }
 }

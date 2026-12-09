@@ -116,6 +116,18 @@ CHECKS = {
         "purpose": "docs/feature-map.yml の構造と、自動検証参照が実在の XCTestCase に解決されることの検査。",
         "fix": "テストクラス名をリネームしたら feature-map.yml 側も更新する。未自動化の機能は manual に理由を書く。",
     },
+    "ui-test-contract": {
+        "command": ["python3", "scripts/check-ui-test-contract.py"],
+        "linux": True,
+        "purpose": "アプリ側 AccessibilityID・シナリオ名・fixture 文言と UI テスト側定義の同期検査。",
+        "fix": "UI 識別子・シナリオ名・fixture 文言を変更したら AccessibilityID/UITestHarness と UITestSupport の両方を一致させる。",
+    },
+    "ui-test-contract-tests": {
+        "command": ["python3", "scripts/test_ui_test_contract_checker.py"],
+        "linux": True,
+        "purpose": "check-ui-test-contract.py の同期検出回帰テスト。",
+        "fix": "checker の契約範囲を変更したら scripts/test_ui_test_contract_checker.py も更新する。",
+    },
     "state-chart": {
         "command": ["python3", "scripts/generate-state-chart.py", "--check"],
         "linux": True,

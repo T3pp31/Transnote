@@ -59,6 +59,16 @@ extension MainWindowViewModelProgressTests {
         XCTAssertFalse(TranscriptEditorView.shouldShowDisplayModePicker(isEditable: false, hasPlayableSegments: false))
     }
 
+    func testTextEditorSelectionWaitsForEmptySegmentsToSettle() {
+        let segment = TranscriptSegment(startTime: 0, endTime: 1, text: "text")
+
+        XCTAssertFalse(TranscriptEditorView.shouldUseTextEditorForSettledTranscript(isEditable: true, segments: nil))
+        XCTAssertTrue(TranscriptEditorView.shouldUseTextEditorForSettledTranscript(isEditable: true, segments: []))
+        XCTAssertFalse(
+            TranscriptEditorView.shouldUseTextEditorForSettledTranscript(isEditable: true, segments: [segment]))
+        XCTAssertFalse(TranscriptEditorView.shouldUseTextEditorForSettledTranscript(isEditable: false, segments: []))
+    }
+
     func testCopyTranscriptCopiesCurrentEditedTextThroughSystemActions() {
         let systemActions = SpySystemActions()
         viewModel = makeTestMainWindowViewModel(

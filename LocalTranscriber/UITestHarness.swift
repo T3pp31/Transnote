@@ -55,7 +55,7 @@
             scenario != nil || UserDefaults.standard.bool(forKey: AppDirectories.uiTestDataRootKey)
         }
 
-        private static var shouldResetState: Bool {
+        private static var isResetRequested: Bool {
             UserDefaults.standard.bool(forKey: "uiTestResetState")
         }
 
@@ -66,10 +66,28 @@
             return defaults
         }
 
+        static func shouldResetState(
+            usesIsolatedDataRoot: Bool,
+            resetRequested: Bool,
+            applicationSupportRootName: String
+        ) -> Bool {
+            usesIsolatedDataRoot
+                && resetRequested
+                && applicationSupportRootName == AppDirectories.uiTestDataRootDirectoryName
+        }
+
         /// テスト間の独立性を確保するため、隔離 root 内の履歴・音声コピーを起動時に除去する。
+        /// scenario だけでは実データ root を消せないよう、隔離 root の利用を必須にする。
         /// composition root の依存生成より前に呼ぶこと。
         static func resetStateIfNeeded() {
-            guard isEnabled, shouldResetState else { return }
+            let usesIsolatedDataRoot = UserDefaults.standard.bool(forKey: AppDirectories.uiTestDataRootKey)
+            guard
+                shouldResetState(
+                    usesIsolatedDataRoot: usesIsolatedDataRoot,
+                    resetRequested: isResetRequested,
+                    applicationSupportRootName: AppDirectories.applicationSupport.lastPathComponent
+                )
+            else { return }
             _ = AppDirectories.clearDirectory(AppDirectories.historyDirectory)
             _ = AppDirectories.clearDirectory(AppDirectories.tempTranscriptsDirectory)
             _ = AppDirectories.clearDirectory(AppDirectories.importsDirectory)
@@ -131,7 +149,7 @@
                 segments: UITestFakeTranscriber.fixtureSegments()
             )
             do {
-                try historyStore.saveWithTemporary(transcript)
+                try historyStore.saveTemporary(transcript)
             } catch {
                 AppLogger.error("UITest recovery seed failed: \(error)", logger: AppLogger.general)
             }

@@ -2,15 +2,27 @@ import Foundation
 
 enum AppDirectories {
     static let uiTestDataRootKey = "uiTestDataRoot"
+    static let uiTestDataRootDirectoryName = "LocalTranscriberUITest"
 
     static var applicationSupport: URL {
         let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
         #if DEBUG
-            if UserDefaults.standard.bool(forKey: uiTestDataRootKey) {
-                return url.appendingPathComponent("LocalTranscriberUITest", isDirectory: true)
+            return applicationSupportRoot(
+                baseURL: url,
+                useUITestDataRoot: UserDefaults.standard.bool(forKey: uiTestDataRootKey)
+            )
+        #else
+            return applicationSupportRoot(baseURL: url, useUITestDataRoot: false)
+        #endif
+    }
+
+    static func applicationSupportRoot(baseURL: URL, useUITestDataRoot: Bool) -> URL {
+        #if DEBUG
+            if useUITestDataRoot {
+                return baseURL.appendingPathComponent(uiTestDataRootDirectoryName, isDirectory: true)
             }
         #endif
-        return url.appendingPathComponent("LocalTranscriber", isDirectory: true)
+        return baseURL.appendingPathComponent("LocalTranscriber", isDirectory: true)
     }
 
     static var modelsDirectory: URL {

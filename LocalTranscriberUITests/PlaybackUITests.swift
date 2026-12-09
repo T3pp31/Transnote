@@ -63,7 +63,12 @@ final class PlaybackUITests: XCTestCase {
     func testPlaybackDoesNotStartBeforeTranscription() {
         let app = trackLaunch(scenario: UITestScenarioName.transcriptionSuccess)
 
-        // 文字起こし前はセグメント表示が存在しない
+        // fixture 選択とモデル準備が終わった安定状態でも、開始前は再生 UI が出ない。
+        // インポート途中で terminate すると次の launch が不安定になるため、準備完了まで待つ。
+        let startButton = app.buttons[UITestID.startTranscriptionButton]
+        XCTAssertTrue(startButton.waitForExistence(timeout: 15), "文字起こし開始ボタンが見つかりません")
+        XCTAssertTrue(UITestSupport.waitForEnabled(startButton), "fixture の準備が完了しませんでした")
+
         let container = app.descendants(matching: .any)[UITestID.segmentPlaybackContainer]
         XCTAssertFalse(container.exists, "文字起こし前にセグメント表示が存在しています")
     }

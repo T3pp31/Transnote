@@ -30,7 +30,7 @@ final class ExportUITests: XCTestCase {
         return app
     }
 
-    func testExportShowsCompletionToast() {
+    func testExportShowsCompletionToast() throws {
         let app = trackLaunchAndComplete()
 
         let exportMenu = app.menuButtons[UITestID.exportMenu]
@@ -50,6 +50,19 @@ final class ExportUITests: XCTestCase {
         XCTAssertTrue(
             toast.waitForExistence(timeout: 5),
             "エクスポート完了のトーストが表示されませんでした"
+        )
+
+        let exportedFileURL = UITestSupport.isolatedExportsDirectory
+            .appendingPathComponent("uitest-fixture.txt")
+        XCTAssertTrue(
+            FileManager.default.fileExists(atPath: exportedFileURL.path),
+            "エクスポート先に TXT ファイルが作成されていません"
+        )
+        let exportedContents = try String(contentsOf: exportedFileURL, encoding: .utf8)
+        XCTAssertEqual(
+            exportedContents,
+            UITestFixtureText.fullText,
+            "エクスポートされた TXT の内容が fixture の文字起こし結果と一致しません"
         )
     }
 

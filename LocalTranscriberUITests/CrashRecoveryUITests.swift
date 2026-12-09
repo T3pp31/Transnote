@@ -65,8 +65,26 @@ final class CrashRecoveryUITests: XCTestCase {
         )
         discardButton.tap()
 
-        // 破棄後は結果が復元されず、セグメント表示は現れない
+        // 破棄後はアラートが閉じて空状態へ戻り、遅れて結果が復元されないことも確認する。
+        XCTAssertTrue(
+            UITestSupport.waitForDisappearance(discardButton, timeout: 5),
+            "破棄後にクラッシュ復旧アラートが閉じませんでした"
+        )
+        XCTAssertTrue(
+            app.descendants(matching: .any)[UITestID.emptyState].waitForExistence(timeout: 5),
+            "破棄後に空状態へ戻りませんでした"
+        )
+        let recoveryURL = UITestSupport.isolatedApplicationSupportDirectory
+            .appendingPathComponent("TempTranscripts", isDirectory: true)
+            .appendingPathComponent("recovery.json")
+        XCTAssertFalse(
+            FileManager.default.fileExists(atPath: recoveryURL.path),
+            "破棄後も復旧用一時ファイルが残っています"
+        )
         let container = app.descendants(matching: .any)[UITestID.segmentPlaybackContainer]
-        XCTAssertFalse(container.exists, "破棄したのに結果が復元されています")
+        XCTAssertFalse(
+            container.waitForExistence(timeout: 1),
+            "破棄したのに結果が復元されています"
+        )
     }
 }

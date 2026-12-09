@@ -42,6 +42,27 @@ extension TranscriptModelTests {
 
     }
 
+    func testSaveTemporaryWritesRecoveryWithoutHistory() throws {
+        let historyRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer {
+            try? FileManager.default.removeItem(at: historyRoot)
+            try? FileManager.default.removeItem(at: tempRoot)
+        }
+        let store = HistoryStore(historyRoot: historyRoot, temporaryRoot: tempRoot)
+        let transcript = Transcript(sourceFileName: "recovery-only.wav", fullText: "recovery only")
+
+        try store.saveTemporary(transcript)
+
+        XCTAssertEqual(store.loadTemporary()?.id, transcript.id)
+        XCTAssertTrue(store.recent().isEmpty)
+        XCTAssertFalse(
+            FileManager.default.fileExists(
+                atPath: historyRoot.appendingPathComponent("\(transcript.id.uuidString).json").path))
+    }
+
     func testSaveWithTemporaryWritesHistoryAndRecovery() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)

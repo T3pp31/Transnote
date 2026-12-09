@@ -38,6 +38,10 @@ struct TranscriptEditorView: View {
         isEditable && hasPlayableSegments
     }
 
+    static func shouldUseTextEditorForSettledTranscript(isEditable: Bool, segments: [TranscriptSegment]?) -> Bool {
+        isEditable && segments?.isEmpty == true
+    }
+
     private var isShowingEmptyPlaceholder: Bool {
         resolvedIsTextEmpty && !isBusy && !isEditable
     }
@@ -66,15 +70,17 @@ struct TranscriptEditorView: View {
                 isEditorFocused = true
             }
         }
-        .onChange(of: isEditable) { editable in
-            if editable && segments != nil && !hasPlayableSegments {
-                isEditing = true
-            }
+        .onChange(of: isEditable) { _ in
+            enterTextEditingIfSettledWithoutSegments()
         }
-        .onChange(of: hasPlayableSegments) { hasSegments in
-            if isEditable && segments != nil && !hasSegments {
-                isEditing = true
-            }
+        .onChange(of: segments?.count) { _ in
+            enterTextEditingIfSettledWithoutSegments()
+        }
+    }
+
+    private func enterTextEditingIfSettledWithoutSegments() {
+        if Self.shouldUseTextEditorForSettledTranscript(isEditable: isEditable, segments: segments) {
+            isEditing = true
         }
     }
 
@@ -233,7 +239,8 @@ struct TranscriptEditorView: View {
     private func segmentPlaybackView(segments: [TranscriptSegment]) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 4) {
-                ForEach(Array(segments.enumerated()), id: \.element.id) { index, segment in
+                ForEach(segments.indices, id: \.self) { index in
+                    let segment = segments[index]
                     let isPlaying = playingSegmentID == segment.id
                     SegmentPlaybackRow(
                         segment: segment,

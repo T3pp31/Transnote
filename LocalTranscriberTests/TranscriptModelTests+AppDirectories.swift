@@ -3,6 +3,19 @@ import XCTest
 @testable import LocalTranscriber
 
 extension TranscriptModelTests {
+    func testAppDirectoriesRootUsesDedicatedDirectoryOnlyWhenUITestRootIsRequested() {
+        let baseURL = URL(fileURLWithPath: "/tmp/Application Support", isDirectory: true)
+
+        XCTAssertEqual(
+            AppDirectories.applicationSupportRoot(baseURL: baseURL, useUITestDataRoot: false).lastPathComponent,
+            "LocalTranscriber"
+        )
+        XCTAssertEqual(
+            AppDirectories.applicationSupportRoot(baseURL: baseURL, useUITestDataRoot: true).lastPathComponent,
+            AppDirectories.uiTestDataRootDirectoryName
+        )
+    }
+
     func testAppDirectoriesDirectorySizeSumsRegularFiles() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)

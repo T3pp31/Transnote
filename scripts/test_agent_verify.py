@@ -25,6 +25,7 @@ class AgentVerifyTests(unittest.TestCase):
         self.assertIn("site", AGENT_VERIFY.FAST)
         self.assertIn("readme-version", AGENT_VERIFY.FAST)
         self.assertIn("feature-map", AGENT_VERIFY.FAST)
+        self.assertIn("ui-test-contract", AGENT_VERIFY.FAST)
 
     def test_ui_test_signs_runner_ad_hoc(self):
         command = AGENT_VERIFY.CHECKS["ui-test"]["command"]
