@@ -15,6 +15,7 @@ APP_SOURCES = [
     "LocalTranscriber/Application/PlaybackReducer.swift",
     "LocalTranscriber/Application/FeedbackReducer.swift",
     "LocalTranscriber/Application/Ports.swift",
+    "LocalTranscriber/Application/OffMainActor.swift",
     "LocalTranscriber/Application/Transcriber.swift",
     "LocalTranscriber/Domain/TranscriptionJob.swift",
     "LocalTranscriber/Domain/AudioFileInfo.swift",
@@ -35,6 +36,7 @@ APP_SOURCES = [
     "LocalTranscriber/Infrastructure/AppKitSystemActions.swift",
     "LocalTranscriber/Infrastructure/NSSavePanelPresenter.swift",
     "LocalTranscriber/Infrastructure/AppDirectoriesStorageManager.swift",
+    "LocalTranscriber/Infrastructure/ContinuousSleepClock.swift",
     "LocalTranscriber/Infrastructure/AVAudioDurationLoader.swift",
     "LocalTranscriber/Services/WhisperKitTranscriber.swift",
     "LocalTranscriber/Services/ModelAvailabilityService.swift",
@@ -65,6 +67,7 @@ APP_SOURCES = [
 
 TEST_SOURCES = [
     "LocalTranscriberTests/WorkflowReducerTests.swift",
+    "LocalTranscriberTests/OffMainActorTests.swift",
     "LocalTranscriberTests/DocumentReducerTests.swift",
     "LocalTranscriberTests/PlaybackReducerTests.swift",
     "LocalTranscriberTests/FeedbackReducerTests.swift",

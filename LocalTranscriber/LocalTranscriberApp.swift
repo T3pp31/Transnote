@@ -11,6 +11,7 @@ struct SharedDependencies {
     /// 検索・保存でデコードキャッシュを共有するため、全ウィンドウで同一インスタンスを使う。
     let historyStore: HistoryStore
     let appStorage: any AppStorageManaging
+    let sleepClock: any SleepClock
 
     static func makeDefault() -> SharedDependencies {
         SharedDependencies(
@@ -19,7 +20,8 @@ struct SharedDependencies {
             updateCheckService: UpdateCheckService(),
             systemActions: AppKitSystemActions(),
             historyStore: HistoryStore(),
-            appStorage: AppDirectoriesStorageManager()
+            appStorage: AppDirectoriesStorageManager(),
+            sleepClock: ContinuousSleepClock()
         )
     }
 
@@ -42,12 +44,13 @@ struct SharedDependencies {
             savePanelPresenter: NSSavePanelPresenter(),
             settings: settings,
             modelAvailability: modelAvailability,
-            modelDownloadService: ModelDownloadService(modelAvailability: modelAvailability),
+            modelDownloadService: ModelDownloadService(modelAvailability: modelAvailability, sleepClock: sleepClock),
             audioPlayer: AudioPlayerService(),
             historyStore: historyStore,
             fileExistsChecker: { FileManager.default.fileExists(atPath: $0) },
             audioDurationLoader: AVAudioDurationLoader(),
-            systemActions: systemActions
+            systemActions: systemActions,
+            sleepClock: sleepClock
         )
     }
 }
@@ -84,9 +87,11 @@ struct LocalTranscriberApp: App {
         }
         // Imports/ に残った古い一時ファイルや完了済み音声を自動クリーンアップする。
         // 起動処理をブロックしないようバックグラウンドで実行する。
-        Task.detached(priority: .utility) {
+        Task(priority: .utility) {
             do {
-                try AudioImportService().cleanupExpiredImports()
+                try await offMainActor {
+                    try AudioImportService().cleanupExpiredImports()
+                }
             } catch {
                 AppLogger.error(
                     "Expired imports cleanup failed: \(error)",
@@ -114,7 +119,16 @@ struct LocalTranscriberApp: App {
                 updateChecker: updateChecker,
                 audioImportService: sharedDependencies.makeAudioImportService(),
                 copyDiagnostics: sharedDependencies.copyDiagnostics,
-                transcriptSearcher: sharedDependencies.historyStore,
+                makeHistorySearchViewModel: {
+                    HistorySearchViewModel(
+                        historyStore: sharedDependencies.historyStore,
+                        waitForDebounce: {
+                            try await sharedDependencies.sleepClock.sleep(
+                                nanoseconds: AppConfig.shared.historySearchDebounceNanoseconds
+                            )
+                        }
+                    )
+                },
                 appStorage: sharedDependencies.appStorage,
                 becameActivePublisher: becameActivePublisher
             )

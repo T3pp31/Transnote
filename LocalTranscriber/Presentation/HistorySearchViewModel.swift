@@ -20,9 +20,7 @@ final class HistorySearchViewModel: ObservableObject {
     init(
         historyStore: (any TranscriptSearching)? = nil,
         searchHistory: (@Sendable (String) -> [Transcript])? = nil,
-        waitForDebounce: @escaping @Sendable () async throws -> Void = {
-            try await Task.sleep(nanoseconds: AppConfig.shared.historySearchDebounceNanoseconds)
-        }
+        waitForDebounce: @escaping @Sendable () async throws -> Void
     ) {
         // 同じストアを保持し、検索語が変わってもデコード・正規化キャッシュを再利用する。
         if let searchHistory {
@@ -54,13 +52,15 @@ final class HistorySearchViewModel: ObservableObject {
         }
         guard !Task.isCancelled, requestGeneration == generation else { return }
 
-        // Task {} では MainActor を継承するため、同期 I/O は detached で隔離する。
+        // 同期 I/O は offMainActor で cooperative pool へ隔離しつつ、タスク階層と cancel 伝播を維持する。
         let searchHistory = searchHistory
-        let task = Task.detached(priority: .userInitiated) { () -> [Transcript]? in
-            // 実行前にキャンセルされた走査は開始しない。実行中の走査は同期処理のため中断できない。
-            // キャンセルは「0件」と区別するため nil で表す。
-            guard !Task.isCancelled else { return nil }
-            return searchHistory(query)
+        let task = Task {
+            await offMainActor { () -> [Transcript]? in
+                // 実行前にキャンセルされた走査は開始しない。実行中の走査は同期処理のため中断できない。
+                // キャンセルは「0件」と区別するため nil で表す。
+                guard !Task.isCancelled else { return nil }
+                return searchHistory(query)
+            }
         }
         searchTask = task
         searchTaskGeneration = requestGeneration

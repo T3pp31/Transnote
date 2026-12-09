@@ -23,7 +23,8 @@ final class SharedDependenciesTests: XCTestCase {
             updateCheckService: UpdateCheckService(),
             systemActions: SpySystemActions(),
             historyStore: HistoryStore(historyRoot: temporaryRoot),
-            appStorage: AppDirectoriesStorageManager()
+            appStorage: AppDirectoriesStorageManager(),
+            sleepClock: ContinuousSleepClock()
         )
         let firstViewModel = dependencies.makeMainWindowViewModel()
         let secondViewModel = dependencies.makeMainWindowViewModel()
@@ -45,7 +46,8 @@ final class SharedDependenciesTests: XCTestCase {
             updateCheckService: UpdateCheckService(),
             systemActions: SpySystemActions(),
             historyStore: HistoryStore(historyRoot: temporaryRoot),
-            appStorage: AppDirectoriesStorageManager()
+            appStorage: AppDirectoriesStorageManager(),
+            sleepClock: ContinuousSleepClock()
         )
         let firstViewModel = dependencies.makeMainWindowViewModel()
         let secondViewModel = dependencies.makeMainWindowViewModel()
@@ -79,7 +81,8 @@ final class SharedDependenciesTests: XCTestCase {
             updateCheckService: UpdateCheckService(),
             systemActions: systemActions,
             historyStore: HistoryStore(historyRoot: temporaryRoot),
-            appStorage: AppDirectoriesStorageManager()
+            appStorage: AppDirectoriesStorageManager(),
+            sleepClock: ContinuousSleepClock()
         )
 
         dependencies.copyDiagnostics()

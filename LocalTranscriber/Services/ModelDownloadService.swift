@@ -19,6 +19,7 @@ struct ModelDownloadService: Sendable {
     private let downloadModel: ModelDownloader
     private let verifyModelIntegrity: ModelIntegrityVerifier
     private let retryDelayNanoseconds: @Sendable (Int) -> UInt64
+    private let sleepClock: any SleepClock
 
     init(
         modelsRoot: URL = AppDirectories.modelsDirectory,
@@ -39,7 +40,8 @@ struct ModelDownloadService: Sendable {
         },
         retryDelayNanoseconds: @escaping @Sendable (Int) -> UInt64 = { attempt in
             UInt64(pow(2.0, Double(attempt - 1))) * 1_000_000_000
-        }
+        },
+        sleepClock: any SleepClock
     ) {
         self.modelsRoot = modelsRoot
         self.modelAvailability = modelAvailability ?? ModelAvailabilityService(modelsRoot: modelsRoot)
@@ -47,6 +49,7 @@ struct ModelDownloadService: Sendable {
         self.downloadModel = downloadModel
         self.verifyModelIntegrity = verifyModelIntegrity
         self.retryDelayNanoseconds = retryDelayNanoseconds
+        self.sleepClock = sleepClock
     }
 
     /// 注入された検証実装でモデルフォルダの整合性を検証する。
@@ -209,7 +212,7 @@ struct ModelDownloadService: Sendable {
                     logger: AppLogger.transcription
                 )
                 if delayNanoseconds > 0 {
-                    try await Task.sleep(nanoseconds: delayNanoseconds)
+                    try await sleepClock.sleep(nanoseconds: delayNanoseconds)
                 }
             }
         }
@@ -337,17 +340,13 @@ enum ModelIntegrityValidator {
         whisperKitModelName: String,
         downloadedFolder: URL
     ) async throws {
-        let validationTask = Task.detached(priority: .userInitiated) {
-            try validate(
-                whisperKitModelName: whisperKitModelName,
-                downloadedFolder: downloadedFolder
-            )
-        }
-        try await withTaskCancellationHandler {
-            try await validationTask.value
-        } onCancel: {
-            validationTask.cancel()
-        }
+        // nonisolated async 関数なので、await した時点で呼び出し側の actor を離れ、
+        // 同期の検証処理は cooperative pool 上で実行される。構造化されたままなので開始前の cancellation は即時反映される。
+        try Task.checkCancellation()
+        try validate(
+            whisperKitModelName: whisperKitModelName,
+            downloadedFolder: downloadedFolder
+        )
     }
 
     static func validate(

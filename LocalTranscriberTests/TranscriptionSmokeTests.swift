@@ -40,7 +40,8 @@ final class TranscriptionSmokeTests: XCTestCase {
         let transcriber = WhisperKitTranscriber(modelAvailability: availability)
         let downloadService = ModelDownloadService(
             modelsRoot: isolatedModelsRoot,
-            modelAvailability: availability
+            modelAvailability: availability,
+            sleepClock: ContinuousSleepClock()
         )
         _ = try await downloadModelForSmokeTest {
             try await downloadService.downloadIfNeeded(

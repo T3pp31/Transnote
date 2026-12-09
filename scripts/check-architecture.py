@@ -263,7 +263,7 @@ def scan_file(path, root, config):
                     add(line_number, match.group(1))
         elif rule["kind"] == "forbidden_symbols":
             expressions = {
-                symbol: re.compile(r"\b" + re.escape(symbol) + r"\b")
+                symbol: re.compile(r"(?<![A-Za-z0-9_])" + re.escape(symbol) + r"(?![A-Za-z0-9_])")
                 for symbol in rule["symbols"]
             }
             for line_number, line in enumerate(lines, start=1):
