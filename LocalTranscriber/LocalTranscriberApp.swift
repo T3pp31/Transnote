@@ -40,11 +40,15 @@ struct SharedDependencies {
         var transcriber: any Transcriber = WhisperKitTranscriber()
         var availabilityChecker: any ModelAvailabilityChecking = modelAvailability
         var savePanelPresenter: any SavePanelPresenting = NSSavePanelPresenter()
+        var audioPlayer: any AudioPlaying = AudioPlayerService()
         #if DEBUG
             if let scenario = UITestHarness.scenario {
                 transcriber = UITestHarness.makeTranscriber(scenario: scenario, sleepClock: sleepClock)
                 availabilityChecker = UITestFakeModelAvailability()
                 savePanelPresenter = UITestFakeSavePanelPresenter()
+                // XCUITest は main queue の連続イベントを idle とみなせないため、
+                // UI テストでは実音声再生を保ちつつ位置監視だけ低頻度にする。
+                audioPlayer = AudioPlayerService(timeObserverInterval: 1.0)
             }
         #endif
         return MainWindowViewModel(
@@ -57,7 +61,7 @@ struct SharedDependencies {
             settings: settings,
             modelAvailability: availabilityChecker,
             modelDownloadService: ModelDownloadService(modelAvailability: modelAvailability, sleepClock: sleepClock),
-            audioPlayer: AudioPlayerService(),
+            audioPlayer: audioPlayer,
             historyStore: historyStore,
             fileExistsChecker: { FileManager.default.fileExists(atPath: $0) },
             audioDurationLoader: AVAudioDurationLoader(),
@@ -126,6 +130,14 @@ struct LocalTranscriberApp: App {
             .eraseToAnyPublisher()
     }
 
+    private var forceReduceMotionForUITest: Bool {
+        #if DEBUG
+            return UITestHarness.isEnabled
+        #else
+            return false
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup("Transnote") {
             MainWindowView(
@@ -154,7 +166,8 @@ struct LocalTranscriberApp: App {
                     )
                 },
                 appStorage: sharedDependencies.appStorage,
-                becameActivePublisher: becameActivePublisher
+                becameActivePublisher: becameActivePublisher,
+                forceReduceMotion: forceReduceMotionForUITest
             )
         }
         .defaultSize(width: 800, height: 680)

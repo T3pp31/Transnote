@@ -1,11 +1,24 @@
 import XCTest
 
 final class LocalTranscriberUITests: XCTestCase {
+    private var launchedApp: XCUIApplication?
+
+    override func tearDown() {
+        if let app = launchedApp {
+            UITestSupport.terminateAndWait(app)
+        }
+        launchedApp = nil
+        super.tearDown()
+    }
+
+    private func launchApp() -> XCUIApplication {
+        let app = UITestSupport.launch()
+        launchedApp = app
+        return app
+    }
 
     func testMainWindowLaunchesAndShowsEmptyState() {
-        let app = XCUIApplication()
-        app.launchArguments = ["-updateCheckEnabled", "NO", "-AppleLanguages", "(ja)"]
-        app.launch()
+        let app = launchApp()
 
         // メインウィンドウが起動し、空状態要素が存在する（表示文字列ではなく AccessibilityID で検証）
         XCTAssertTrue(
@@ -15,9 +28,7 @@ final class LocalTranscriberUITests: XCTestCase {
     }
 
     func testExportMenuAvailableAfterEmptyState() {
-        let app = XCUIApplication()
-        app.launchArguments = ["-updateCheckEnabled", "NO", "-AppleLanguages", "(ja)"]
-        app.launch()
+        let app = launchApp()
 
         // 空状態ではエクスポートメニューが存在し、テキスト無しのため無効状態である
         let exportMenu = app.menuButtons[UITestID.exportMenu]
@@ -26,10 +37,8 @@ final class LocalTranscriberUITests: XCTestCase {
     }
 
     func testUpdateCheckMenuRemainsEnabledWithoutMainWindow() {
-        let app = XCUIApplication()
-        // 起動時の更新通知がメニュー操作を妨げないよう、既存の設定キーを使う。
-        app.launchArguments = ["-updateCheckEnabled", "NO", "-AppleLanguages", "(ja)"]
-        app.launch()
+        // 起動時の更新通知がメニュー操作を妨げないよう、共通ヘルパーで更新確認を無効化する。
+        let app = launchApp()
 
         let settingsButton = app.buttons[UITestID.settingsButton].firstMatch
         XCTAssertTrue(settingsButton.waitForExistence(timeout: 30))
@@ -73,9 +82,7 @@ final class LocalTranscriberUITests: XCTestCase {
     }
 
     func testSettingsSheetOpensAndCloses() {
-        let app = XCUIApplication()
-        app.launchArguments = ["-updateCheckEnabled", "NO", "-AppleLanguages", "(ja)"]
-        app.launch()
+        let app = launchApp()
 
         // Given: メイン画面が起動している（設定ボタンは常に表示される）
         let settingsButton = app.buttons[UITestID.settingsButton].firstMatch

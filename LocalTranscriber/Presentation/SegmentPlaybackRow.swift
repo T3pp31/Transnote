@@ -11,6 +11,7 @@ struct SegmentPlaybackRow: View {
     let onResume: () -> Void
     let onStop: () -> Void
     let onTextChange: (String) -> Void
+    var forceReduceMotion: Bool = false
 
     @State private var isHovered = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -23,7 +24,7 @@ struct SegmentPlaybackRow: View {
                         .font(.caption)
                         .foregroundStyle(isPlaying ? Color.accentColor : .secondary)
                         .frame(width: DesignTokens.Icon.compact)
-                        .symbolEffect(.variableColor, isActive: isPlaying && !reduceMotion)
+                        .symbolEffect(.variableColor, isActive: isPlaying && !shouldReduceMotion)
 
                     Text(segment.formattedStartTime)
                         .font(.caption.monospacedDigit())
@@ -81,7 +82,7 @@ struct SegmentPlaybackRow: View {
             }
         }
         .onHover { hovering in
-            if reduceMotion {
+            if shouldReduceMotion {
                 isHovered = hovering
             } else {
                 withAnimation(.easeInOut(duration: 0.15)) {
@@ -90,6 +91,10 @@ struct SegmentPlaybackRow: View {
             }
         }
         .accessibilityElement(children: .contain)
+    }
+
+    private var shouldReduceMotion: Bool {
+        forceReduceMotion || reduceMotion
     }
 
     private var backgroundColor: Color {

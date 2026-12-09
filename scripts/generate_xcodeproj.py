@@ -178,7 +178,6 @@ UI_TEST_SOURCES = [
     "LocalTranscriberUITests/ExportUITests.swift",
     "LocalTranscriberUITests/HistoryUITests.swift",
     "LocalTranscriberUITests/CrashRecoveryUITests.swift",
-    "LocalTranscriberUITests/AXTreeDebugTests.swift",
 ]
 
 RESOURCES = [

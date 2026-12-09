@@ -20,6 +20,7 @@ struct TranscriptEditorView: View {
     var isTextEmpty: Bool? = nil
     var editingSegmentID: UUID? = nil
     var editingSegmentText: String? = nil
+    var forceReduceMotion: Bool = false
 
     @FocusState private var isEditorFocused: Bool
     @Environment(\.colorScheme) private var colorScheme
@@ -40,7 +41,6 @@ struct TranscriptEditorView: View {
     private var isShowingEmptyPlaceholder: Bool {
         resolvedIsTextEmpty && !isBusy && !isEditable
     }
-
 
     private let cornerRadius: CGFloat = DesignTokens.Corner.card
     private let cardPadding: CGFloat = DesignTokens.Card.padding
@@ -245,7 +245,8 @@ struct TranscriptEditorView: View {
                         onPause: onSegmentPause,
                         onResume: onSegmentResume,
                         onStop: onStopPlayback,
-                        onTextChange: { newText in onSegmentTextChange(segment.id, newText) }
+                        onTextChange: { newText in onSegmentTextChange(segment.id, newText) },
+                        forceReduceMotion: forceReduceMotion
                     )
                     .accessibilityIdentifier(AccessibilityID.segmentRow(index: index))
                 }

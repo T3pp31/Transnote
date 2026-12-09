@@ -40,17 +40,23 @@ final class PlaybackUITests: XCTestCase {
         playButton.tap()
 
         // 再生中は一時停止ボタンが現れる（セグメントは 4 秒あるので再生が先に終わらない）
-        let pauseButton = firstRow.buttons[UITestID.segmentPauseResumeButton]
+        // ボタンは再生中1件だけなので、行経由ではなく直接参照する。行側の identifier は
+        // 再生状態による SwiftUI 再描画で解決が不安定になることがある。
+        let pauseButton = app.buttons[UITestID.segmentPauseResumeButton]
         XCTAssertTrue(
             pauseButton.waitForExistence(timeout: 5),
             "再生中の一時停止ボタンが現れませんでした"
         )
 
-        // 一時停止しても再生セッションは継続し、ボタンは再開状態で残る
+        // ラベル変化まで待ち、一時停止ボタンが再開ボタンへ状態遷移したことを確認する。
+        let initialLabel = pauseButton.label
         pauseButton.tap()
-        XCTAssertTrue(
-            pauseButton.waitForExistence(timeout: 5),
-            "一時停止後にボタンが消えてしまいました"
+        let labelDidChange = NSPredicate(format: "label != %@", initialLabel)
+        let expectation = XCTNSPredicateExpectation(predicate: labelDidChange, object: pauseButton)
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [expectation], timeout: 5),
+            .completed,
+            "一時停止後にボタンが再開状態へ変わりませんでした"
         )
     }
 

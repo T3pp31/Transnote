@@ -46,11 +46,11 @@ enum UITestFixtureText {
 }
 
 enum UITestSupport {
-    /// 更新確認を無効化し、指定シナリオでアプリを起動する。
+    /// 更新確認を無効化し、実データから隔離した UI テスト専用 root でアプリを起動する。
     /// resetState 時は起動時に設定・履歴・音声コピーがクリアされ、テスト間が独立する。
     static func launch(scenario: String? = nil, resetState: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
-        var arguments = ["-updateCheckEnabled", "NO", "-AppleLanguages", "(ja)"]
+        var arguments = ["-updateCheckEnabled", "NO", "-AppleLanguages", "(ja)", "-uiTestDataRoot", "YES"]
         if let scenario {
             arguments += ["-uiTestScenario", scenario]
         }
