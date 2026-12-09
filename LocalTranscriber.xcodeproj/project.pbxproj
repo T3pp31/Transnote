@@ -37,6 +37,9 @@
 		77AD12BB467F59DE9CFA631E /* ContinuousSleepClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C170275467DED32A057B6D1 /* ContinuousSleepClock.swift */; };
 		27CCAB4D823EEFC41430FE71 /* AVAudioDurationLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63A807A06B197C98C43AC1A2 /* AVAudioDurationLoader.swift */; };
 		26F0FBE6141D41C9C0225844 /* WhisperKitTranscriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0686E11531C94A806AE7C12 /* WhisperKitTranscriber.swift */; };
+		0FB2729223B443E394741F8A /* WhisperKitTranscriber+ModelLoading.swift in Sources */ = {isa = PBXBuildFile; fileRef = 170697E19C7E82D532452602 /* WhisperKitTranscriber+ModelLoading.swift */; };
+		6F3110EE44368D8A10BACA64 /* WhisperKitTranscriber+Chunking.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F2C776D7DFCA464FF201317 /* WhisperKitTranscriber+Chunking.swift */; };
+		994E674EE47876C3B7A22707 /* WhisperKitTranscriber+Mapping.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D339CEDB900DF8976330F7A /* WhisperKitTranscriber+Mapping.swift */; };
 		B4C4CE8A160A3C59D2D099B9 /* ModelAvailabilityService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BDAE805C2C8E3478EAE1962 /* ModelAvailabilityService.swift */; };
 		D09E6B357A0314339ACD21EC /* ModelDownloadService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFEA3FB01F388FF874FA0066 /* ModelDownloadService.swift */; };
 		99B33395256A7A004CA2EA0D /* AudioImportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D1CDAFD3B75CE26218C3177 /* AudioImportService.swift */; };
@@ -157,6 +160,9 @@
 		8C170275467DED32A057B6D1 /* ContinuousSleepClock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContinuousSleepClock.swift; sourceTree = "<group>"; };
 		63A807A06B197C98C43AC1A2 /* AVAudioDurationLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AVAudioDurationLoader.swift; sourceTree = "<group>"; };
 		F0686E11531C94A806AE7C12 /* WhisperKitTranscriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhisperKitTranscriber.swift; sourceTree = "<group>"; };
+		170697E19C7E82D532452602 /* WhisperKitTranscriber+ModelLoading.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WhisperKitTranscriber+ModelLoading.swift"; sourceTree = "<group>"; };
+		8F2C776D7DFCA464FF201317 /* WhisperKitTranscriber+Chunking.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WhisperKitTranscriber+Chunking.swift"; sourceTree = "<group>"; };
+		2D339CEDB900DF8976330F7A /* WhisperKitTranscriber+Mapping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WhisperKitTranscriber+Mapping.swift"; sourceTree = "<group>"; };
 		6BDAE805C2C8E3478EAE1962 /* ModelAvailabilityService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelAvailabilityService.swift; sourceTree = "<group>"; };
 		AFEA3FB01F388FF874FA0066 /* ModelDownloadService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelDownloadService.swift; sourceTree = "<group>"; };
 		2D1CDAFD3B75CE26218C3177 /* AudioImportService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioImportService.swift; sourceTree = "<group>"; };
@@ -318,6 +324,9 @@
 			isa = PBXGroup;
 			children = (
 				F0686E11531C94A806AE7C12 /* WhisperKitTranscriber.swift */,
+				170697E19C7E82D532452602 /* WhisperKitTranscriber+ModelLoading.swift */,
+				8F2C776D7DFCA464FF201317 /* WhisperKitTranscriber+Chunking.swift */,
+				2D339CEDB900DF8976330F7A /* WhisperKitTranscriber+Mapping.swift */,
 				6BDAE805C2C8E3478EAE1962 /* ModelAvailabilityService.swift */,
 				AFEA3FB01F388FF874FA0066 /* ModelDownloadService.swift */,
 				2D1CDAFD3B75CE26218C3177 /* AudioImportService.swift */,
@@ -617,6 +626,9 @@
 				77AD12BB467F59DE9CFA631E /* ContinuousSleepClock.swift in Sources */,
 				27CCAB4D823EEFC41430FE71 /* AVAudioDurationLoader.swift in Sources */,
 				26F0FBE6141D41C9C0225844 /* WhisperKitTranscriber.swift in Sources */,
+				0FB2729223B443E394741F8A /* WhisperKitTranscriber+ModelLoading.swift in Sources */,
+				6F3110EE44368D8A10BACA64 /* WhisperKitTranscriber+Chunking.swift in Sources */,
+				994E674EE47876C3B7A22707 /* WhisperKitTranscriber+Mapping.swift in Sources */,
 				B4C4CE8A160A3C59D2D099B9 /* ModelAvailabilityService.swift in Sources */,
 				D09E6B357A0314339ACD21EC /* ModelDownloadService.swift in Sources */,
 				99B33395256A7A004CA2EA0D /* AudioImportService.swift in Sources */,

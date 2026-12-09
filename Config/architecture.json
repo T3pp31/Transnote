@@ -378,6 +378,9 @@
       ],
       "exempt_files": [
         "LocalTranscriber/Services/WhisperKitTranscriber.swift",
+        "LocalTranscriber/Services/WhisperKitTranscriber+ModelLoading.swift",
+        "LocalTranscriber/Services/WhisperKitTranscriber+Chunking.swift",
+        "LocalTranscriber/Services/WhisperKitTranscriber+Mapping.swift",
         "LocalTranscriber/Services/ModelDownloadService.swift"
       ],
       "message": "WhisperKit is confined to explicitly designated adapter files.",
@@ -402,6 +405,9 @@
       ],
       "exempt_files": [
         "LocalTranscriber/Services/WhisperKitTranscriber.swift",
+        "LocalTranscriber/Services/WhisperKitTranscriber+ModelLoading.swift",
+        "LocalTranscriber/Services/WhisperKitTranscriber+Chunking.swift",
+        "LocalTranscriber/Services/WhisperKitTranscriber+Mapping.swift",
         "LocalTranscriber/Services/ModelDownloadService.swift"
       ],
       "message": "WhisperKit types are referenced outside the designated adapter boundary.",
