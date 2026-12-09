@@ -2,11 +2,6 @@
   "version": 1,
   "entries": [
     {
-      "file": "LocalTranscriber/Presentation/MainWindowView.swift",
-      "lines": 571,
-      "reason": "Existing oversized file accepted temporarily during the file split migration."
-    },
-    {
       "file": "LocalTranscriber/Presentation/MainWindowViewModel.swift",
       "lines": 1345,
       "reason": "Existing oversized file accepted temporarily during the file split migration."

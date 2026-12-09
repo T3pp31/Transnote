@@ -55,6 +55,14 @@
 		F2B7667360E8331C35027DB7 /* FileDropView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27D4519AFDB311D4135958E3 /* FileDropView.swift */; };
 		21A8750D3AE1263553A17080 /* TranscriptEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60ED682F8BA51811B6FAF9B8 /* TranscriptEditorView.swift */; };
 		89B38E1F26E15EAF4A81030C /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA92C97C023D619160425194 /* SettingsView.swift */; };
+		36C6895B94EE45662B0863CA /* StorageRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BC477D28BAF52921D54E696 /* StorageRow.swift */; };
+		27DA2BB2FCA5EB63DF22D5B2 /* StorageSizeState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9868DD14B2E4F3538D6A855E /* StorageSizeState.swift */; };
+		71A87A131A0CE6BDAE60BD13 /* InlineErrorBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49670E61EDF3038EF1C5ED2E /* InlineErrorBanner.swift */; };
+		44E3D5EB7CCC9EC105A0A03A /* ModelDownloadGuidanceBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D3C71939BE435468AFFDF0C /* ModelDownloadGuidanceBanner.swift */; };
+		8308390B2EE7876CCAD80A2F /* HistorySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC18641334CDD0DB04D7F341 /* HistorySheet.swift */; };
+		A0CA3323E85B857F16EC45FB /* FileDropCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9F7EEF3BF61A3B9588AFFF5 /* FileDropCoordinator.swift */; };
+		8D1151A2355D72C2D8B33A6E /* EmptyStateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B61F0802288CA95B18A58D82 /* EmptyStateView.swift */; };
+		E5600389A8439CC95EC86607 /* SegmentPlaybackRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59CA79201A348919F55226D4 /* SegmentPlaybackRow.swift */; };
 		BFE99A92678A5E5C440E3242 /* ToastView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CF33345B490C6278C57A106 /* ToastView.swift */; };
 		95A3A185AA85F147AA48F659 /* DesignTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74CE583CE4BA6C1444DE98DF /* DesignTokens.swift */; };
 		001FC6B9DE6ADBA69F73BC70 /* TranscriptionCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0FB36DFC2980A393B57380A /* TranscriptionCommands.swift */; };
@@ -152,6 +160,14 @@
 		27D4519AFDB311D4135958E3 /* FileDropView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileDropView.swift; sourceTree = "<group>"; };
 		60ED682F8BA51811B6FAF9B8 /* TranscriptEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptEditorView.swift; sourceTree = "<group>"; };
 		AA92C97C023D619160425194 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		7BC477D28BAF52921D54E696 /* StorageRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageRow.swift; sourceTree = "<group>"; };
+		9868DD14B2E4F3538D6A855E /* StorageSizeState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageSizeState.swift; sourceTree = "<group>"; };
+		49670E61EDF3038EF1C5ED2E /* InlineErrorBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InlineErrorBanner.swift; sourceTree = "<group>"; };
+		3D3C71939BE435468AFFDF0C /* ModelDownloadGuidanceBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelDownloadGuidanceBanner.swift; sourceTree = "<group>"; };
+		EC18641334CDD0DB04D7F341 /* HistorySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistorySheet.swift; sourceTree = "<group>"; };
+		C9F7EEF3BF61A3B9588AFFF5 /* FileDropCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileDropCoordinator.swift; sourceTree = "<group>"; };
+		B61F0802288CA95B18A58D82 /* EmptyStateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmptyStateView.swift; sourceTree = "<group>"; };
+		59CA79201A348919F55226D4 /* SegmentPlaybackRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SegmentPlaybackRow.swift; sourceTree = "<group>"; };
 		4CF33345B490C6278C57A106 /* ToastView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToastView.swift; sourceTree = "<group>"; };
 		74CE583CE4BA6C1444DE98DF /* DesignTokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignTokens.swift; sourceTree = "<group>"; };
 		B0FB36DFC2980A393B57380A /* TranscriptionCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptionCommands.swift; sourceTree = "<group>"; };
@@ -297,6 +313,14 @@
 				27D4519AFDB311D4135958E3 /* FileDropView.swift */,
 				60ED682F8BA51811B6FAF9B8 /* TranscriptEditorView.swift */,
 				AA92C97C023D619160425194 /* SettingsView.swift */,
+				7BC477D28BAF52921D54E696 /* StorageRow.swift */,
+				9868DD14B2E4F3538D6A855E /* StorageSizeState.swift */,
+				49670E61EDF3038EF1C5ED2E /* InlineErrorBanner.swift */,
+				3D3C71939BE435468AFFDF0C /* ModelDownloadGuidanceBanner.swift */,
+				EC18641334CDD0DB04D7F341 /* HistorySheet.swift */,
+				C9F7EEF3BF61A3B9588AFFF5 /* FileDropCoordinator.swift */,
+				B61F0802288CA95B18A58D82 /* EmptyStateView.swift */,
+				59CA79201A348919F55226D4 /* SegmentPlaybackRow.swift */,
 				4CF33345B490C6278C57A106 /* ToastView.swift */,
 				74CE583CE4BA6C1444DE98DF /* DesignTokens.swift */,
 				B0FB36DFC2980A393B57380A /* TranscriptionCommands.swift */,
@@ -566,6 +590,14 @@
 				F2B7667360E8331C35027DB7 /* FileDropView.swift in Sources */,
 				21A8750D3AE1263553A17080 /* TranscriptEditorView.swift in Sources */,
 				89B38E1F26E15EAF4A81030C /* SettingsView.swift in Sources */,
+				36C6895B94EE45662B0863CA /* StorageRow.swift in Sources */,
+				27DA2BB2FCA5EB63DF22D5B2 /* StorageSizeState.swift in Sources */,
+				71A87A131A0CE6BDAE60BD13 /* InlineErrorBanner.swift in Sources */,
+				44E3D5EB7CCC9EC105A0A03A /* ModelDownloadGuidanceBanner.swift in Sources */,
+				8308390B2EE7876CCAD80A2F /* HistorySheet.swift in Sources */,
+				A0CA3323E85B857F16EC45FB /* FileDropCoordinator.swift in Sources */,
+				8D1151A2355D72C2D8B33A6E /* EmptyStateView.swift in Sources */,
+				E5600389A8439CC95EC86607 /* SegmentPlaybackRow.swift in Sources */,
 				BFE99A92678A5E5C440E3242 /* ToastView.swift in Sources */,
 				95A3A185AA85F147AA48F659 /* DesignTokens.swift in Sources */,
 				001FC6B9DE6ADBA69F73BC70 /* TranscriptionCommands.swift in Sources */,
