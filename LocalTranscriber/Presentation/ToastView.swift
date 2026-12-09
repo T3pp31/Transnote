@@ -58,5 +58,7 @@ struct ToastView: View {
         }
         .shadow(color: DesignTokens.Colors.toastShadow(colorScheme), radius: 8, y: 2)
         .transition(.move(edge: .top).combined(with: .opacity))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityID.toast)
     }
 }

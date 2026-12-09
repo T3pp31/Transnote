@@ -68,10 +68,12 @@ struct MainWindowView: View {
                 }
                 recoveryTranscript = nil
             }
+            .accessibilityIdentifier(AccessibilityID.recoveryRestoreButton)
             Button("破棄", role: .destructive) {
                 viewModel.clearTemporaryTranscript()
                 recoveryTranscript = nil
             }
+            .accessibilityIdentifier(AccessibilityID.recoveryDiscardButton)
         } message: {
             Text("前回の文字起こし途中データが見つかりました。復元しますか？")
         }

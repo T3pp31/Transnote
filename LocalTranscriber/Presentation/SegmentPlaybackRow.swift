@@ -48,6 +48,7 @@ struct SegmentPlaybackRow: View {
                 .buttonStyle(.borderless)
                 .controlSize(.mini)
                 .accessibilityLabel(isPaused ? "再生を再開" : "再生を一時停止")
+                .accessibilityIdentifier(AccessibilityID.segmentPauseResumeButton)
             }
 
             if isPlaying, !playbackPositionText.isEmpty {

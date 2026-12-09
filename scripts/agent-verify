@@ -57,6 +57,8 @@ def resolve_feature_tests(feature_id: str, root: Path = ROOT) -> list[str]:
 
 def build_feature_test_command(feature_id: str, root: Path = ROOT) -> list[str]:
     test_classes = resolve_feature_tests(feature_id, root=root)
+    module = _load_feature_map_module()
+    targets = module.index_test_classes(root)
     command = [
         "xcodebuild",
         "test",
@@ -66,12 +68,20 @@ def build_feature_test_command(feature_id: str, root: Path = ROOT) -> list[str]:
         "LocalTranscriber",
         "-destination",
         "platform=macOS",
-        "CODE_SIGNING_ALLOWED=NO",
         "-derivedDataPath",
         "DerivedData",
     ]
+    includes_ui_tests = False
     for cls in test_classes:
-        command.append(f"-only-testing:LocalTranscriberTests/{cls}")
+        target = targets.get(cls, "LocalTranscriberTests")
+        if target == "LocalTranscriberUITests":
+            includes_ui_tests = True
+        command.append(f"-only-testing:{target}/{cls}")
+    # XCUITest の runner は署名が必要なため、UI テストを含む場合のみ ad-hoc 署名を有効化する。
+    if includes_ui_tests:
+        command += ["CODE_SIGNING_ALLOWED=YES", "CODE_SIGN_IDENTITY=-"]
+    else:
+        command.append("CODE_SIGNING_ALLOWED=NO")
     return command
 
 

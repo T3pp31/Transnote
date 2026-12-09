@@ -1,13 +1,6 @@
 import XCTest
 
 final class LocalTranscriberUITests: XCTestCase {
-    private enum AccessibilityID {
-        static let emptyState = "main.emptyState"
-        static let exportMenu = "main.exportMenu"
-        static let settingsButton = "main.settingsButton"
-        static let settingsCloseButton = "settings.closeButton"
-        static let settingsFooterCloseButton = "settings.footerCloseButton"
-    }
 
     func testMainWindowLaunchesAndShowsEmptyState() {
         let app = XCUIApplication()
@@ -16,7 +9,7 @@ final class LocalTranscriberUITests: XCTestCase {
 
         // メインウィンドウが起動し、空状態要素が存在する（表示文字列ではなく AccessibilityID で検証）
         XCTAssertTrue(
-            app.descendants(matching: .any)[AccessibilityID.emptyState]
+            app.descendants(matching: .any)[UITestID.emptyState]
                 .waitForExistence(timeout: 10)
         )
     }
@@ -27,7 +20,7 @@ final class LocalTranscriberUITests: XCTestCase {
         app.launch()
 
         // 空状態ではエクスポートメニューが存在し、テキスト無しのため無効状態である
-        let exportMenu = app.menuButtons[AccessibilityID.exportMenu]
+        let exportMenu = app.menuButtons[UITestID.exportMenu]
         XCTAssertTrue(exportMenu.waitForExistence(timeout: 10))
         XCTAssertFalse(exportMenu.isEnabled)
     }
@@ -38,7 +31,7 @@ final class LocalTranscriberUITests: XCTestCase {
         app.launchArguments = ["-updateCheckEnabled", "NO", "-AppleLanguages", "(ja)"]
         app.launch()
 
-        let settingsButton = app.buttons[AccessibilityID.settingsButton].firstMatch
+        let settingsButton = app.buttons[UITestID.settingsButton].firstMatch
         XCTAssertTrue(settingsButton.waitForExistence(timeout: 30))
         let discardButton = app.sheets.buttons["action-button-2"]
         if discardButton.waitForExistence(timeout: 2) {
@@ -59,7 +52,7 @@ final class LocalTranscriberUITests: XCTestCase {
 
         // 設定シートを操作中でも更新確認は利用できる。
         settingsButton.tap()
-        let closeSettingsButton = app.buttons[AccessibilityID.settingsCloseButton]
+        let closeSettingsButton = app.buttons[UITestID.settingsCloseButton]
         XCTAssertTrue(closeSettingsButton.waitForExistence(timeout: 10))
         transcriptionMenu.click()
         XCTAssertTrue(updateItem.waitForExistence(timeout: 5))
@@ -85,7 +78,7 @@ final class LocalTranscriberUITests: XCTestCase {
         app.launch()
 
         // Given: メイン画面が起動している（設定ボタンは常に表示される）
-        let settingsButton = app.buttons[AccessibilityID.settingsButton].firstMatch
+        let settingsButton = app.buttons[UITestID.settingsButton].firstMatch
         XCTAssertTrue(settingsButton.waitForExistence(timeout: 30))
 
         // クラッシュ復旧アラートが出ていれば破棄して閉じる（環境の残データによる）
@@ -96,7 +89,7 @@ final class LocalTranscriberUITests: XCTestCase {
 
         // When: 設定シートを開く
         settingsButton.tap()
-        let closeButton = app.buttons[AccessibilityID.settingsCloseButton]
+        let closeButton = app.buttons[UITestID.settingsCloseButton]
         XCTAssertTrue(closeButton.waitForExistence(timeout: 10))
         XCTAssertTrue(closeButton.isHittable)
 
@@ -106,7 +99,7 @@ final class LocalTranscriberUITests: XCTestCase {
 
         // 下部の閉じるボタンもスクロールせずに操作できる
         settingsButton.tap()
-        let footerCloseButton = app.sheets.buttons[AccessibilityID.settingsFooterCloseButton]
+        let footerCloseButton = app.sheets.buttons[UITestID.settingsFooterCloseButton]
         XCTAssertTrue(footerCloseButton.waitForExistence(timeout: 10))
         XCTAssertTrue(footerCloseButton.isHittable)
         footerCloseButton.tap()

@@ -88,6 +88,7 @@ struct StatusBarView: View {
         .keyboardShortcut(".", modifiers: [.command])
         .help(cancelHelp)
         .accessibilityLabel(cancelAccessibilityLabel)
+        .accessibilityIdentifier(AccessibilityID.statusBarCancelButton)
     }
 
     private var shouldAnnounceProgress: Bool {

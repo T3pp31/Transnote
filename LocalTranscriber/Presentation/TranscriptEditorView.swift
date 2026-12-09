@@ -41,6 +41,7 @@ struct TranscriptEditorView: View {
         resolvedIsTextEmpty && !isBusy && !isEditable
     }
 
+
     private let cornerRadius: CGFloat = DesignTokens.Corner.card
     private let cardPadding: CGFloat = DesignTokens.Card.padding
 
@@ -66,12 +67,12 @@ struct TranscriptEditorView: View {
             }
         }
         .onChange(of: isEditable) { editable in
-            if editable && !hasPlayableSegments {
+            if editable && segments != nil && !hasPlayableSegments {
                 isEditing = true
             }
         }
         .onChange(of: hasPlayableSegments) { hasSegments in
-            if isEditable && !hasSegments {
+            if isEditable && segments != nil && !hasSegments {
                 isEditing = true
             }
         }
@@ -96,6 +97,7 @@ struct TranscriptEditorView: View {
                                 .strokeBorder(DesignTokens.Colors.border(colorScheme), lineWidth: 1)
                         )
                         .focused($isEditorFocused)
+                        .accessibilityIdentifier(AccessibilityID.transcriptTextEditor)
                         .onChange(of: text) { newValue in
                             onTranscriptTextChange?(newValue)
                         }
@@ -166,6 +168,7 @@ struct TranscriptEditorView: View {
                         comment: "Segment playback and edit mode picker hint"
                     )
                 )
+                .accessibilityIdentifier(AccessibilityID.displayModePicker)
             }
             if isEditing {
                 copyButton
@@ -186,6 +189,7 @@ struct TranscriptEditorView: View {
         .disabled(resolvedIsTextEmpty)
         .accessibilityLabel("文字起こしをコピー")
         .accessibilityHint("クリップボードに文字起こし結果全体をコピーします")
+        .accessibilityIdentifier(AccessibilityID.copyButton)
     }
 
     private var readOnlyTextView: some View {
@@ -199,6 +203,7 @@ struct TranscriptEditorView: View {
                     .foregroundStyle(.primary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(DesignTokens.Spacing.compactSpacing)
+                    .accessibilityIdentifier(AccessibilityID.transcriptResultText)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -228,7 +233,7 @@ struct TranscriptEditorView: View {
     private func segmentPlaybackView(segments: [TranscriptSegment]) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 4) {
-                ForEach(segments) { segment in
+                ForEach(Array(segments.enumerated()), id: \.element.id) { index, segment in
                     let isPlaying = playingSegmentID == segment.id
                     SegmentPlaybackRow(
                         segment: segment,
@@ -242,10 +247,12 @@ struct TranscriptEditorView: View {
                         onStop: onStopPlayback,
                         onTextChange: { newText in onSegmentTextChange(segment.id, newText) }
                     )
+                    .accessibilityIdentifier(AccessibilityID.segmentRow(index: index))
                 }
             }
             .padding(DesignTokens.Spacing.compactSpacing)
         }
+        .accessibilityIdentifier(AccessibilityID.segmentPlaybackContainer)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(
             RoundedRectangle(cornerRadius: DesignTokens.Corner.inner, style: .continuous)

@@ -38,6 +38,18 @@ class AgentVerifyTests(unittest.TestCase):
         self.assertIn("-only-testing:LocalTranscriberTests/ExportServiceTests", command)
         self.assertIn("-only-testing:LocalTranscriberTests/MainWindowViewModelExportTests", command)
 
+    def test_build_feature_test_command_resolves_ui_test_target_and_signing(self):
+        command = AGENT_VERIFY.build_feature_test_command("transcript-export", root=ROOT)
+        self.assertIn("-only-testing:LocalTranscriberUITests/ExportUITests", command)
+        # UI テスト runner の起動には ad-hoc 署名が必要
+        self.assertIn("CODE_SIGNING_ALLOWED=YES", command)
+        self.assertIn("CODE_SIGN_IDENTITY=-", command)
+
+    def test_build_feature_test_command_without_ui_tests_disables_signing(self):
+        command = AGENT_VERIFY.build_feature_test_command("settings-storage", root=ROOT)
+        self.assertIn("CODE_SIGNING_ALLOWED=NO", command)
+        self.assertNotIn("CODE_SIGNING_ALLOWED=YES", command)
+
     def test_unknown_feature_id_raises_with_available_ids(self):
         with self.assertRaises(ValueError) as ctx:
             AGENT_VERIFY.build_feature_test_command("nonexistent-feature", root=ROOT)

@@ -37,15 +37,25 @@ struct SharedDependencies {
     func makeMainWindowViewModel() -> MainWindowViewModel {
         let config = AppConfig.shared
         let modelAvailability = ModelAvailabilityService()
+        var transcriber: any Transcriber = WhisperKitTranscriber()
+        var availabilityChecker: any ModelAvailabilityChecking = modelAvailability
+        var savePanelPresenter: any SavePanelPresenting = NSSavePanelPresenter()
+        #if DEBUG
+            if let scenario = UITestHarness.scenario {
+                transcriber = UITestHarness.makeTranscriber(scenario: scenario, sleepClock: sleepClock)
+                availabilityChecker = UITestFakeModelAvailability()
+                savePanelPresenter = UITestFakeSavePanelPresenter()
+            }
+        #endif
         return MainWindowViewModel(
-            transcriber: WhisperKitTranscriber(),
+            transcriber: transcriber,
             audioFileService: AudioFileService(supportedExtensions: config.supportedExtensions),
             audioImportService: AudioImportService(maxImportFileSizeBytes: config.maxImportFileSizeBytes),
             exportService: ExportService(),
             fileAccess: fileAccess,
-            savePanelPresenter: NSSavePanelPresenter(),
+            savePanelPresenter: savePanelPresenter,
             settings: settings,
-            modelAvailability: modelAvailability,
+            modelAvailability: availabilityChecker,
             modelDownloadService: ModelDownloadService(modelAvailability: modelAvailability, sleepClock: sleepClock),
             audioPlayer: AudioPlayerService(),
             historyStore: historyStore,
@@ -65,6 +75,9 @@ struct LocalTranscriberApp: App {
 
     @MainActor
     init() {
+        #if DEBUG
+            UITestHarness.resetStateIfNeeded()
+        #endif
         let sharedDependencies = SharedDependencies.makeDefault()
         self.sharedDependencies = sharedDependencies
         _updateChecker = StateObject(
@@ -116,7 +129,16 @@ struct LocalTranscriberApp: App {
     var body: some Scene {
         WindowGroup("Transnote") {
             MainWindowView(
-                makeViewModel: { sharedDependencies.makeMainWindowViewModel() },
+                makeViewModel: {
+                    let viewModel = sharedDependencies.makeMainWindowViewModel()
+                    #if DEBUG
+                        UITestHarness.applyScenarioIfNeeded(
+                            viewModel: viewModel,
+                            historyStore: sharedDependencies.historyStore
+                        )
+                    #endif
+                    return viewModel
+                },
                 settings: sharedDependencies.settings,
                 updateChecker: updateChecker,
                 audioImportService: sharedDependencies.makeAudioImportService(),

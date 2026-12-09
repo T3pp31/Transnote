@@ -134,6 +134,26 @@ def load_feature_map(map_path: Path):
     return parse_feature_map_yaml(map_path.read_text(encoding="utf-8"))
 
 
+TEST_TARGET_DIRS = ("LocalTranscriberTests", "LocalTranscriberUITests")
+
+
+def index_test_classes(root: Path):
+    """テストクラス名 -> 所属ターゲット名。ユニット・UI 両ターゲットを走査する。
+    1ファイルに複数クラスがあり得るためクラス単位で索引する。"""
+    test_classes = {}
+    for target in TEST_TARGET_DIRS:
+        target_dir = root / target
+        if not target_dir.is_dir():
+            continue
+        for path in target_dir.rglob("*.swift"):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if line.lstrip().startswith("//"):
+                    continue
+                for class_name in re.findall(r"(?:final )?class (\w+Tests)\s*:\s*XCTestCase\b", line):
+                    test_classes[class_name] = target
+    return test_classes
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent)
@@ -153,14 +173,8 @@ def main(argv=None) -> int:
     else:
         features = data["features"]
 
-    # テストクラス名 -> 定義ファイル。1ファイルに複数クラスがあり得るためクラス単位で索引する。
-    test_classes = {}
-    for path in (root / "LocalTranscriberTests").rglob("*.swift"):
-        for line in path.read_text(encoding="utf-8").splitlines():
-            if line.lstrip().startswith("//"):
-                continue
-            for class_name in re.findall(r"(?:final )?class (\w+Tests)\s*:\s*XCTestCase\b", line):
-                test_classes[class_name] = path.stem
+    # テストクラス名 -> 所属ターゲット（ユニット・UI 両方）。automated 参照の解決に使う。
+    test_classes = index_test_classes(root)
 
     ids = set()
     for index, feature in enumerate(features):
@@ -188,7 +202,7 @@ def main(argv=None) -> int:
             errors.append(f"{feature_id}: neither automated tests nor a manual verification note is declared")
         for ref in automated:
             if ref not in test_classes:
-                errors.append(f"{feature_id}: automated ref '{ref}' matches no XCTestCase class in LocalTranscriberTests")
+                errors.append(f"{feature_id}: automated ref '{ref}' matches no XCTestCase class in LocalTranscriberTests or LocalTranscriberUITests")
 
     for feature_id in ids:
         if not isinstance(feature_id, str) or not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", feature_id):
