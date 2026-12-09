@@ -13,12 +13,22 @@ APP_SOURCES = {
 }
 
 
+def read_transcriber_sources():
+    # WhisperKitTranscriber は責務別 extension ファイルに分割されているため、
+    # actor 全体の内容を1つの論理単位として連結して返す。
+    services = ROOT / "LocalTranscriber/Services"
+    return "\n".join(
+        path.read_text(encoding="utf-8")
+        for path in sorted(services.glob("WhisperKitTranscriber*.swift"))
+    )
+
+
 class CheckpointPrivacyTests(unittest.TestCase):
     def test_partial_transcription_text_has_no_checkpoint_writer(self):
         combined = "\n".join(APP_SOURCES.values())
         self.assertNotIn("saveCheckpoint", combined)
 
-        transcriber = (ROOT / "LocalTranscriber/Services/WhisperKitTranscriber.swift").read_text(encoding="utf-8")
+        transcriber = read_transcriber_sources()
         self.assertNotIn("JSONSerialization", transcriber)
         self.assertNotIn(".json", transcriber)
 
@@ -47,13 +57,17 @@ class CheckpointPrivacyTests(unittest.TestCase):
         self.assertIn("AppDirectories.cleanupLegacyCheckpointData()", startup)
         self.assertIn("AppDirectories.cleanupTransientAudioData()", startup)
 
-        transcriber = (ROOT / "LocalTranscriber/Services/WhisperKitTranscriber.swift").read_text(encoding="utf-8")
+        transcriber = read_transcriber_sources()
         self.assertRegex(
             transcriber,
             re.compile(r"outputDirectory:\s*URL\s*=\s*AppDirectories\.transientAudioDirectory"),
         )
 
-        settings = (ROOT / "LocalTranscriber/Presentation/SettingsView.swift").read_text(encoding="utf-8")
+        # 設定画面はストレージ管理コンポーネントへ分割済みのため、関連ファイルを連結して走査する。
+        settings = "\n".join(
+            (ROOT / "LocalTranscriber/Presentation" / name).read_text(encoding="utf-8")
+            for name in ("SettingsView.swift", "StorageRow.swift", "StorageSizeState.swift")
+        )
         self.assertIn("category: .transientAudio", settings)
         self.assertIn('Button("クリア")', settings)
         self.assertIn("onCleared?()", settings)

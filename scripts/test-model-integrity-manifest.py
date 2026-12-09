@@ -9,7 +9,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE = (ROOT / "LocalTranscriber/Services/ModelDownloadService.swift").read_text(encoding="utf-8")
+SOURCE = (ROOT / "LocalTranscriber/Services/ModelIntegrityManifest.swift").read_text(encoding="utf-8")
 
 
 def parse_manifest():

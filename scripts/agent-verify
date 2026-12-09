@@ -32,6 +32,18 @@ CHECKS = {
         "purpose": "architecture checker 自体の回帰テスト。",
         "fix": "checker の挙動変更時は fixture テストを先に更新する。",
     },
+    "file-length": {
+        "command": ["python3", "scripts/check-file-length.py"],
+        "linux": True,
+        "purpose": "Swift ファイルの行数上限（Config/file-length.json の maxLines）検査。baseline 外の新規肥大化と baseline 承認行数からの増加を blocking。",
+        "fix": "ファイルを責務ごとに分割する。分割で上限を下回ったら baseline エントリを削除する（stale も失敗）。意図的な例外はレビュー後に --write-baseline で更新する。",
+    },
+    "file-length-tests": {
+        "command": ["python3", "scripts/test-file-length-checker.py"],
+        "linux": True,
+        "purpose": "file-length checker 自体の回帰テスト。",
+        "fix": "checker の挙動変更時は fixture テストを先に更新する。",
+    },
     "feature-map": {
         "command": ["python3", "scripts/check-feature-map.py"],
         "linux": True,

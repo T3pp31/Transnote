@@ -4,7 +4,7 @@
 Usage:
     python3 scripts/generate-model-integrity-manifest.py --revision <40-char-commit-sha>
 
-The printed Swift enum replaces ModelIntegrityManifest in ModelDownloadService.swift.
+The printed Swift enum replaces ModelIntegrityManifest in ModelIntegrityManifest.swift.
 Network access is required. Review the upstream diff before trusting a new revision.
 """
 

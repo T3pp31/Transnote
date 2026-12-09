@@ -3,10 +3,10 @@
   "entries": [
     {
       "rule": "ARCH-CONC-003",
-      "file": "LocalTranscriber/Services/HistoryStore.swift",
+      "file": "LocalTranscriber/Services/HistorySearchCache.swift",
       "symbol": "@unchecked Sendable",
       "line_hashes": [
-        "b96fbbb34c9626d7c15e"
+        "4b1bc8847fb9e4bcb34c"
       ],
       "reason": "Existing violation accepted temporarily during the architecture migration."
     },
@@ -51,16 +51,6 @@
     {
       "rule": "ARCH-DOMAIN-002",
       "file": "LocalTranscriber/Domain/AppSettings.swift",
-      "symbol": "NSLocalizedString",
-      "line_hashes": [
-        "db3ec43207b11626f754",
-        "db3ec43207b11626f754"
-      ],
-      "reason": "Existing violation accepted temporarily during the architecture migration."
-    },
-    {
-      "rule": "ARCH-DOMAIN-002",
-      "file": "LocalTranscriber/Domain/AppSettings.swift",
       "symbol": "ProcessInfo",
       "line_hashes": [
         "a821cbbb6d1b3db64630",
@@ -84,6 +74,24 @@
       "symbol": "NSLocalizedString",
       "line_hashes": [
         "17ad2d73ac18ae9979dd"
+      ],
+      "reason": "Existing violation accepted temporarily during the architecture migration."
+    },
+    {
+      "rule": "ARCH-DOMAIN-002",
+      "file": "LocalTranscriber/Domain/LanguageOption.swift",
+      "symbol": "NSLocalizedString",
+      "line_hashes": [
+        "db3ec43207b11626f754"
+      ],
+      "reason": "Existing violation accepted temporarily during the architecture migration."
+    },
+    {
+      "rule": "ARCH-DOMAIN-002",
+      "file": "LocalTranscriber/Domain/ModelOption.swift",
+      "symbol": "NSLocalizedString",
+      "line_hashes": [
+        "db3ec43207b11626f754"
       ],
       "reason": "Existing violation accepted temporarily during the architecture migration."
     },

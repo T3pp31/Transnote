@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import LocalTranscriber
 
 /// 実時間を待たずに呼び出し引数だけ記録する SleepClock。

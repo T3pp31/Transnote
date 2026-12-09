@@ -1,6 +1,7 @@
 import CryptoKit
 import UniformTypeIdentifiers
 import XCTest
+
 @testable import LocalTranscriber
 
 final class AudioFileServiceTests: XCTestCase {
@@ -172,23 +173,27 @@ final class AudioFileServiceTests: XCTestCase {
 
     func testDropImportServicePrefersAudioTypesOverFileURLAndPreservesFallbacks() {
         let provider = NSItemProvider()
-        provider.registerDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier, visibility: .all) { completion in
+        provider.registerDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier, visibility: .all) {
+            completion in
             completion(Data(), nil)
             return nil
         }
-        provider.registerDataRepresentation(forTypeIdentifier: UTType.mpeg4Audio.identifier, visibility: .all) { completion in
+        provider.registerDataRepresentation(forTypeIdentifier: UTType.mpeg4Audio.identifier, visibility: .all) {
+            completion in
             completion(Data(), nil)
             return nil
         }
-        provider.registerDataRepresentation(forTypeIdentifier: UTType.plainText.identifier, visibility: .all) { completion in
+        provider.registerDataRepresentation(forTypeIdentifier: UTType.plainText.identifier, visibility: .all) {
+            completion in
             completion(Data(), nil)
             return nil
         }
 
         let ordered = DropImportService.preferredTypeIdentifiers(from: provider)
         guard let m4aIndex = ordered.firstIndex(of: UTType.mpeg4Audio.identifier),
-              let fileURLIndex = ordered.firstIndex(of: UTType.fileURL.identifier),
-              let plainTextIndex = ordered.firstIndex(of: UTType.plainText.identifier) else {
+            let fileURLIndex = ordered.firstIndex(of: UTType.fileURL.identifier),
+            let plainTextIndex = ordered.firstIndex(of: UTType.plainText.identifier)
+        else {
             return XCTFail("Expected registered identifiers in \(ordered)")
         }
         XCTAssertLessThan(m4aIndex, fileURLIndex)
