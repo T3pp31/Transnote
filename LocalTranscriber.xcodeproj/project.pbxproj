@@ -56,6 +56,15 @@
 		672A4F77E0834338DF5D2569 /* MainWindowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A01BA679BC64FC7CE7796E7 /* MainWindowView.swift */; };
 		20E827865C850A529A85D2F2 /* HistorySearchViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4793B21CA714B7CA5DF00EE /* HistorySearchViewModel.swift */; };
 		E2CE417D9D54375929526318 /* MainWindowViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEA83D6CD08E9E8EFA0BC548 /* MainWindowViewModel.swift */; };
+		43F8421E84276587DC5908E0 /* MainWindowViewModel+Import.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55161893475866DBE589C94D /* MainWindowViewModel+Import.swift */; };
+		60DCA8EFB218EC21DE029E31 /* MainWindowViewModel+Transcription.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31B6CEC7421988EC6B19D3CC /* MainWindowViewModel+Transcription.swift */; };
+		3451B03392C899BE90BE3A13 /* MainWindowViewModel+ModelManagement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AC491560D40433F29DBCCB7 /* MainWindowViewModel+ModelManagement.swift */; };
+		A1BAE0DC6EAFCE194DCFA45A /* MainWindowViewModel+Playback.swift in Sources */ = {isa = PBXBuildFile; fileRef = F37F6E1C843AFC266D1E1142 /* MainWindowViewModel+Playback.swift */; };
+		D7455B6EA82FEA97C1186D7D /* MainWindowViewModel+Export.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E00670EF26B2E74C6C219BD /* MainWindowViewModel+Export.swift */; };
+		F4E669312023A0E4B85155E9 /* MainWindowViewModel+Editing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14439634DD21A1168DC33092 /* MainWindowViewModel+Editing.swift */; };
+		60C08A2E90E8AC119B6C62BB /* MainWindowViewModel+Recovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA8853A17A72D117CB1EBDFC /* MainWindowViewModel+Recovery.swift */; };
+		D98E219717D48D201BDD6309 /* MainWindowViewModel+Feedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF0BC02A6BF30A80E4705210 /* MainWindowViewModel+Feedback.swift */; };
+		10F9A5EC9CDCDEEA40E64D3E /* MainWindowViewModel+Errors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D0C920B2D88D06C06802C0A /* MainWindowViewModel+Errors.swift */; };
 		2D8682553804BFD52278BAC5 /* UpdateCheckViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C420D6DC8BCE96CFAB6B848A /* UpdateCheckViewModel.swift */; };
 		770A51580BABB07856F2E0A6 /* StatusBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D08B8B294F973083972783B /* StatusBarView.swift */; };
 		F2B7667360E8331C35027DB7 /* FileDropView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27D4519AFDB311D4135958E3 /* FileDropView.swift */; };
@@ -167,6 +176,15 @@
 		2A01BA679BC64FC7CE7796E7 /* MainWindowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainWindowView.swift; sourceTree = "<group>"; };
 		E4793B21CA714B7CA5DF00EE /* HistorySearchViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistorySearchViewModel.swift; sourceTree = "<group>"; };
 		BEA83D6CD08E9E8EFA0BC548 /* MainWindowViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainWindowViewModel.swift; sourceTree = "<group>"; };
+		55161893475866DBE589C94D /* MainWindowViewModel+Import.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MainWindowViewModel+Import.swift"; sourceTree = "<group>"; };
+		31B6CEC7421988EC6B19D3CC /* MainWindowViewModel+Transcription.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MainWindowViewModel+Transcription.swift"; sourceTree = "<group>"; };
+		9AC491560D40433F29DBCCB7 /* MainWindowViewModel+ModelManagement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MainWindowViewModel+ModelManagement.swift"; sourceTree = "<group>"; };
+		F37F6E1C843AFC266D1E1142 /* MainWindowViewModel+Playback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MainWindowViewModel+Playback.swift"; sourceTree = "<group>"; };
+		5E00670EF26B2E74C6C219BD /* MainWindowViewModel+Export.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MainWindowViewModel+Export.swift"; sourceTree = "<group>"; };
+		14439634DD21A1168DC33092 /* MainWindowViewModel+Editing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MainWindowViewModel+Editing.swift"; sourceTree = "<group>"; };
+		AA8853A17A72D117CB1EBDFC /* MainWindowViewModel+Recovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MainWindowViewModel+Recovery.swift"; sourceTree = "<group>"; };
+		CF0BC02A6BF30A80E4705210 /* MainWindowViewModel+Feedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MainWindowViewModel+Feedback.swift"; sourceTree = "<group>"; };
+		0D0C920B2D88D06C06802C0A /* MainWindowViewModel+Errors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MainWindowViewModel+Errors.swift"; sourceTree = "<group>"; };
 		C420D6DC8BCE96CFAB6B848A /* UpdateCheckViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateCheckViewModel.swift; sourceTree = "<group>"; };
 		9D08B8B294F973083972783B /* StatusBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusBarView.swift; sourceTree = "<group>"; };
 		27D4519AFDB311D4135958E3 /* FileDropView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileDropView.swift; sourceTree = "<group>"; };
@@ -326,6 +344,15 @@
 				2A01BA679BC64FC7CE7796E7 /* MainWindowView.swift */,
 				E4793B21CA714B7CA5DF00EE /* HistorySearchViewModel.swift */,
 				BEA83D6CD08E9E8EFA0BC548 /* MainWindowViewModel.swift */,
+				55161893475866DBE589C94D /* MainWindowViewModel+Import.swift */,
+				31B6CEC7421988EC6B19D3CC /* MainWindowViewModel+Transcription.swift */,
+				9AC491560D40433F29DBCCB7 /* MainWindowViewModel+ModelManagement.swift */,
+				F37F6E1C843AFC266D1E1142 /* MainWindowViewModel+Playback.swift */,
+				5E00670EF26B2E74C6C219BD /* MainWindowViewModel+Export.swift */,
+				14439634DD21A1168DC33092 /* MainWindowViewModel+Editing.swift */,
+				AA8853A17A72D117CB1EBDFC /* MainWindowViewModel+Recovery.swift */,
+				CF0BC02A6BF30A80E4705210 /* MainWindowViewModel+Feedback.swift */,
+				0D0C920B2D88D06C06802C0A /* MainWindowViewModel+Errors.swift */,
 				C420D6DC8BCE96CFAB6B848A /* UpdateCheckViewModel.swift */,
 				9D08B8B294F973083972783B /* StatusBarView.swift */,
 				27D4519AFDB311D4135958E3 /* FileDropView.swift */,
@@ -609,6 +636,15 @@
 				672A4F77E0834338DF5D2569 /* MainWindowView.swift in Sources */,
 				20E827865C850A529A85D2F2 /* HistorySearchViewModel.swift in Sources */,
 				E2CE417D9D54375929526318 /* MainWindowViewModel.swift in Sources */,
+				43F8421E84276587DC5908E0 /* MainWindowViewModel+Import.swift in Sources */,
+				60DCA8EFB218EC21DE029E31 /* MainWindowViewModel+Transcription.swift in Sources */,
+				3451B03392C899BE90BE3A13 /* MainWindowViewModel+ModelManagement.swift in Sources */,
+				A1BAE0DC6EAFCE194DCFA45A /* MainWindowViewModel+Playback.swift in Sources */,
+				D7455B6EA82FEA97C1186D7D /* MainWindowViewModel+Export.swift in Sources */,
+				F4E669312023A0E4B85155E9 /* MainWindowViewModel+Editing.swift in Sources */,
+				60C08A2E90E8AC119B6C62BB /* MainWindowViewModel+Recovery.swift in Sources */,
+				D98E219717D48D201BDD6309 /* MainWindowViewModel+Feedback.swift in Sources */,
+				10F9A5EC9CDCDEEA40E64D3E /* MainWindowViewModel+Errors.swift in Sources */,
 				2D8682553804BFD52278BAC5 /* UpdateCheckViewModel.swift in Sources */,
 				770A51580BABB07856F2E0A6 /* StatusBarView.swift in Sources */,
 				F2B7667360E8331C35027DB7 /* FileDropView.swift in Sources */,

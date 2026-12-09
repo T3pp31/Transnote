@@ -2,16 +2,6 @@
   "version": 1,
   "entries": [
     {
-      "file": "LocalTranscriber/Presentation/MainWindowViewModel.swift",
-      "lines": 1345,
-      "reason": "Existing oversized file accepted temporarily during the file split migration."
-    },
-    {
-      "file": "LocalTranscriber/Services/ModelDownloadService.swift",
-      "lines": 580,
-      "reason": "Existing oversized file accepted temporarily during the file split migration."
-    },
-    {
       "file": "LocalTranscriber/Services/WhisperKitTranscriber.swift",
       "lines": 502,
       "reason": "Existing oversized file accepted temporarily during the file split migration."

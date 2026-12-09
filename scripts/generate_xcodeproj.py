@@ -61,6 +61,15 @@ APP_SOURCES = [
     "LocalTranscriber/Presentation/MainWindowView.swift",
     "LocalTranscriber/Presentation/HistorySearchViewModel.swift",
     "LocalTranscriber/Presentation/MainWindowViewModel.swift",
+    "LocalTranscriber/Presentation/MainWindowViewModel+Import.swift",
+    "LocalTranscriber/Presentation/MainWindowViewModel+Transcription.swift",
+    "LocalTranscriber/Presentation/MainWindowViewModel+ModelManagement.swift",
+    "LocalTranscriber/Presentation/MainWindowViewModel+Playback.swift",
+    "LocalTranscriber/Presentation/MainWindowViewModel+Export.swift",
+    "LocalTranscriber/Presentation/MainWindowViewModel+Editing.swift",
+    "LocalTranscriber/Presentation/MainWindowViewModel+Recovery.swift",
+    "LocalTranscriber/Presentation/MainWindowViewModel+Feedback.swift",
+    "LocalTranscriber/Presentation/MainWindowViewModel+Errors.swift",
     "LocalTranscriber/Presentation/UpdateCheckViewModel.swift",
     "LocalTranscriber/Presentation/StatusBarView.swift",
     "LocalTranscriber/Presentation/FileDropView.swift",
@@ -141,8 +150,15 @@ def uid(seed: str):
     return value
 
 
+def pbx_quoted(value: str) -> str:
+    # OpenStep plist の非引用文字列に使えない文字（`+` 等）を含む場合は引用符で囲む。
+    if all(c.isalnum() or c in "_$./-" for c in value):
+        return value
+    return f'"{value}"'
+
+
 def pbx_file_ref(path):
-    basename = os.path.basename(path)
+    basename = pbx_quoted(os.path.basename(path))
     if path.endswith(".swift"):
         return f"{{isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = {basename}; sourceTree = \"<group>\"; }}"
     if path.endswith(".plist") and "Defaults" in path:
