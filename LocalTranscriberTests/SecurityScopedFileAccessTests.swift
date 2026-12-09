@@ -177,15 +177,10 @@ final class SecurityScopedFileAccessTests: XCTestCase {
     func testLastExportDirectoryBookmarkRoundTrip() throws {
         let directory = tempRoot.appendingPathComponent("Exports", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let key = SecurityScopedFileAccess.lastExportDirectoryKey
-        let originalBookmark = UserDefaults.standard.data(forKey: key)
-        defer {
-            if let originalBookmark {
-                UserDefaults.standard.set(originalBookmark, forKey: key)
-            } else {
-                UserDefaults.standard.removeObject(forKey: key)
-            }
-        }
+        let suiteName = "SecurityScopedFileAccessTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        access = SecurityScopedFileAccess(defaults: defaults)
 
         access.saveLastExportDirectoryBookmark(for: directory)
 

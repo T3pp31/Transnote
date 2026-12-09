@@ -15,10 +15,20 @@ struct SharedDependencies {
 
     static func makeDefault() -> SharedDependencies {
         let config = AppConfig.shared
+        let userDefaults: UserDefaults
+        #if DEBUG
+            if UITestHarness.isEnabled {
+                userDefaults = UITestHarness.makeUserDefaults()
+            } else {
+                userDefaults = .standard
+            }
+        #else
+            userDefaults = .standard
+        #endif
         return SharedDependencies(
-            fileAccess: SecurityScopedFileAccess(),
-            settings: AppSettings(config: config),
-            updateCheckService: UpdateCheckService(config: config, session: .shared),
+            fileAccess: SecurityScopedFileAccess(defaults: userDefaults),
+            settings: AppSettings(config: config, defaults: userDefaults),
+            updateCheckService: UpdateCheckService(config: config, session: .shared, defaults: userDefaults),
             systemActions: AppKitSystemActions(),
             historyStore: HistoryStore(),
             appStorage: AppDirectoriesStorageManager(),

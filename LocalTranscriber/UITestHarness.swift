@@ -1,6 +1,34 @@
 #if DEBUG
     import Foundation
 
+    /// UI テスト専用の in-memory UserDefaults。実ユーザーの設定領域へ書き込まない。
+    private final class UITestUserDefaults: UserDefaults {
+        private let lock = NSLock()
+        private var storage: [String: Any] = [:]
+
+        override func object(forKey defaultName: String) -> Any? {
+            lock.lock()
+            defer { lock.unlock() }
+            return storage[defaultName]
+        }
+
+        override func set(_ value: Any?, forKey defaultName: String) {
+            lock.lock()
+            defer { lock.unlock() }
+            if let value {
+                storage[defaultName] = value
+            } else {
+                storage.removeValue(forKey: defaultName)
+            }
+        }
+
+        override func removeObject(forKey defaultName: String) {
+            lock.lock()
+            defer { lock.unlock() }
+            storage.removeValue(forKey: defaultName)
+        }
+    }
+
     /// UI テスト用のシナリオ配線。launch argument `-uiTestScenario <name>` で fake 依存を有効化し、
     /// `-uiTestDataRoot YES` で実データと隔離された永続化 root を使用する。
     /// 実モデルのダウンロードなしに UI 経路全体を検証できるようにする。
@@ -31,14 +59,17 @@
             UserDefaults.standard.bool(forKey: "uiTestResetState")
         }
 
-        /// テスト間の独立性を確保するため、永続化された設定・履歴・音声コピーを起動時に除去する。
+        /// テスト用の設定は in-memory にし、実ユーザーの UserDefaults を変更しない。
+        static func makeUserDefaults() -> UserDefaults {
+            let defaults = UITestUserDefaults()
+            defaults.set(false, forKey: "updateCheckEnabled")
+            return defaults
+        }
+
+        /// テスト間の独立性を確保するため、隔離 root 内の履歴・音声コピーを起動時に除去する。
         /// composition root の依存生成より前に呼ぶこと。
         static func resetStateIfNeeded() {
             guard isEnabled, shouldResetState else { return }
-            let defaults = UserDefaults.standard
-            for key in ["selectedModelID", "selectedLanguageID", "defaultExportFormat", "vadEnabled"] {
-                defaults.removeObject(forKey: key)
-            }
             _ = AppDirectories.clearDirectory(AppDirectories.historyDirectory)
             _ = AppDirectories.clearDirectory(AppDirectories.tempTranscriptsDirectory)
             _ = AppDirectories.clearDirectory(AppDirectories.importsDirectory)
