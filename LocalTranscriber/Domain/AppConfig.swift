@@ -2,6 +2,9 @@ import Foundation
 
 struct AppConfig {
     static let shared = AppConfig()
+    static let defaultModelsDirectoryName = "Models"
+    static let defaultSupportedExtensions = ["wav", "mp3", "m4a", "flac"]
+    static let defaultMaxImportFileSizeBytes: Int64 = 524_288_000
 
     let supportedExtensions: [String]
     let defaultModelID: String
@@ -88,6 +91,8 @@ struct AppConfig {
         maxImportFileSizeBytes = Self.int64(from: data["MaxImportFileSizeBytes"], fallback: 0)
     }
 
+    private final class BundleToken {}
+
     private static func loadDefaultsDictionary(from bundle: Bundle) -> [String: Any] {
         if let bundledURL = bundle.url(forResource: "Defaults", withExtension: "plist"),
             let loaded = NSDictionary(contentsOf: bundledURL) as? [String: Any]
@@ -96,7 +101,7 @@ struct AppConfig {
         }
         // Bundle.main がテストランナー等を指す場合でも、アプリバンドル同梱の Defaults.plist を正本として参照する。
         if bundle == .main {
-            let appBundle = Bundle(for: AppSettings.self)
+            let appBundle = Bundle(for: BundleToken.self)
             if let appBundledURL = appBundle.url(forResource: "Defaults", withExtension: "plist"),
                 let loaded = NSDictionary(contentsOf: appBundledURL) as? [String: Any]
             {
@@ -104,7 +109,7 @@ struct AppConfig {
             }
         }
         #if DEBUG
-            // #filePath: .../Transnote/LocalTranscriber/Domain/AppSettings.swift
+            // #filePath: .../Transnote/LocalTranscriber/Domain/AppConfig.swift
             let developmentPlistURL = URL(fileURLWithPath: #filePath)
                 .deletingLastPathComponent()
                 .deletingLastPathComponent()

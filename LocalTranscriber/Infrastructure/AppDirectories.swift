@@ -7,7 +7,11 @@ enum AppDirectories {
     }
 
     static var modelsDirectory: URL {
-        applicationSupport.appendingPathComponent(AppConfig.shared.modelsDirectoryName, isDirectory: true)
+        modelsDirectory(named: AppConfig.defaultModelsDirectoryName)
+    }
+
+    static func modelsDirectory(named directoryName: String) -> URL {
+        applicationSupport.appendingPathComponent(directoryName, isDirectory: true)
     }
 
     static var exportsDirectory: URL {
@@ -29,11 +33,13 @@ enum AppDirectories {
     /// 隠しファイルを含む、指定ディレクトリ配下の通常ファイルの合計サイズ（バイト）を計算する。
     static func directorySize(of directory: URL) -> Int64 {
         let keys: Set<URLResourceKey> = [.fileSizeKey, .isRegularFileKey]
-        guard let enumerator = FileManager.default.enumerator(
-            at: directory,
-            includingPropertiesForKeys: Array(keys),
-            options: []
-        ) else { return 0 }
+        guard
+            let enumerator = FileManager.default.enumerator(
+                at: directory,
+                includingPropertiesForKeys: Array(keys),
+                options: []
+            )
+        else { return 0 }
 
         var total: Int64 = 0
         for case let url as URL in enumerator {
@@ -59,11 +65,13 @@ enum AppDirectories {
                 return false
             }
         }
-        guard let entries = try? FileManager.default.contentsOfDirectory(
-            at: directory,
-            includingPropertiesForKeys: nil,
-            options: []
-        ) else { return false }
+        guard
+            let entries = try? FileManager.default.contentsOfDirectory(
+                at: directory,
+                includingPropertiesForKeys: nil,
+                options: []
+            )
+        else { return false }
         for entry in entries {
             do {
                 try FileManager.default.removeItem(at: entry)

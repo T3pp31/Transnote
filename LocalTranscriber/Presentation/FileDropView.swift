@@ -45,6 +45,7 @@ struct FileDropView: View {
             .help("音声ファイルを開く（⌘O）")
             .accessibilityLabel("音声ファイルを開く")
             .accessibilityHint("ファイルを開くダイアログを開きます")
+            .accessibilityIdentifier(AccessibilityID.openFileButton)
 
             if let dropErrorMessage = coordinator.dropErrorMessage {
                 HStack(spacing: DesignTokens.Spacing.compactSpacing) {
@@ -91,6 +92,7 @@ struct FileDropView: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(dropZoneAccessibilityLabel)
         .accessibilityHint(dropZoneAccessibilityHint)
+        .accessibilityIdentifier(AccessibilityID.dropZone)
     }
 
     private func formattedFileSize(for file: AudioFileInfo) -> String {
@@ -117,7 +119,9 @@ struct FileDropView: View {
 
     private var dropZoneSurface: some View {
         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            .fill(reduceTransparency ? AnyShapeStyle(DesignTokens.Colors.opaqueSurface) : AnyShapeStyle(.regularMaterial))
+            .fill(
+                reduceTransparency ? AnyShapeStyle(DesignTokens.Colors.opaqueSurface) : AnyShapeStyle(.regularMaterial)
+            )
             .overlay {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .fill(dropAccentFill)
@@ -253,9 +257,9 @@ struct FileDropView: View {
     private func finishDrop(
         generation: Int,
         orphanImportedURL: URL? = nil,
-        update: @escaping () -> Void
+        update: @escaping @MainActor () -> Void
     ) {
-        DispatchQueue.main.async {
+        Task { @MainActor in
             coordinator.completeDrop(
                 generation: generation,
                 isBusy: isBusy,
@@ -293,7 +297,8 @@ struct FileDropView: View {
                 from: tempURL,
                 preferredFileName: fileName
             )
-            let createdCopy = importedURL.standardizedFileURL != tempURL.standardizedFileURL
+            let createdCopy =
+                importedURL.standardizedFileURL != tempURL.standardizedFileURL
                 ? importedURL
                 : nil
             finishDrop(generation: generation, orphanImportedURL: createdCopy) {

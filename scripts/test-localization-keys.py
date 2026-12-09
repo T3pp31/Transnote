@@ -14,7 +14,7 @@ import unittest
 ROOT = Path(__file__).resolve().parent.parent
 CATALOG = json.loads((ROOT / "LocalTranscriber/Localizable.xcstrings").read_text(encoding="utf-8"))
 SOURCES = [
-    ROOT / "LocalTranscriber/Domain/TranscriptionProgressDisplay.swift",
+    ROOT / "LocalTranscriber/Presentation/TranscriptionProgressDisplay.swift",
     ROOT / "LocalTranscriber/Presentation/FileDropView.swift",
 ]
 KEY_PATTERN = re.compile(r'NSLocalizedString\(\s*"((?:[^"\\]|\\.)*)"', re.S)

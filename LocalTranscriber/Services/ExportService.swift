@@ -34,9 +34,10 @@ struct ExportService {
         var previousEnd: TimeInterval?
         for segment in segments {
             guard segment.startTime.isFinite,
-                  segment.endTime.isFinite,
-                  segment.startTime >= 0,
-                  segment.endTime >= 0 else {
+                segment.endTime.isFinite,
+                segment.startTime >= 0,
+                segment.endTime >= 0
+            else {
                 throw AppError.exportFailed("字幕の時間情報が不正です（負の値または非数値）。")
             }
             guard segment.endTime > segment.startTime else {
@@ -44,7 +45,8 @@ struct ExportService {
             }
             let maximumSeconds = Double(Int.max / 1_000_000)
             guard segment.startTime <= maximumSeconds,
-                  segment.endTime <= maximumSeconds else {
+                segment.endTime <= maximumSeconds
+            else {
                 throw AppError.exportFailed("字幕の時間情報が不正です（範囲外の値）。")
             }
             if let previousEnd, segment.startTime < previousEnd {
@@ -94,7 +96,8 @@ struct ExportService {
     /// Markdown の見出し・リスト・リンク・打ち消し線・表を壊さないよう、
     /// ファイル名・言語・セグメントテキストに含まれる特殊文字と生 HTML をエスケープする。
     private func escapeMarkdown(_ text: String) -> String {
-        let escaped = text
+        let escaped =
+            text
             .replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "*", with: "\\*")
             .replacingOccurrences(of: "_", with: "\\_")
@@ -114,9 +117,11 @@ struct ExportService {
         // 出力には元の改行とコードを使用する。
         let source = text.replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
-        guard let parsed = try? AttributedString(
-            markdown: source, options: .init(appliesSourcePositionAttributes: true)
-        ) else { return escapeHTML(text) }
+        guard
+            let parsed = try? AttributedString(
+                markdown: source, options: .init(appliesSourcePositionAttributes: true)
+            )
+        else { return escapeHTML(text) }
 
         var removedCarriageReturns = IndexSet()
         var offset = 0
@@ -137,12 +142,14 @@ struct ExportService {
 
         let lines = source.split(separator: "\n", omittingEmptySubsequences: false)
         let codeRanges = parsed.runs.compactMap { run -> Range<String.Index>? in
-            let isCodeBlock = run.presentationIntent?.components.contains {
-                if case .codeBlock = $0.kind { return true }
-                return false
-            } == true
+            let isCodeBlock =
+                run.presentationIntent?.components.contains {
+                    if case .codeBlock = $0.kind { return true }
+                    return false
+                } == true
             guard isCodeBlock || run.inlinePresentationIntent?.contains(.code) == true,
-                  let position = run.markdownSourcePosition else { return nil }
+                let position = run.markdownSourcePosition
+            else { return nil }
             guard let range = markdownSourceRange(position, in: source, lines: lines) else { return nil }
             // 引用・リスト内のフェンスでは、開始行のコンテナ記号も保持する。
             let start = isCodeBlock ? lines[position.startLine - 1].startIndex : range.lowerBound
@@ -166,13 +173,16 @@ struct ExportService {
         if let range = Range(position, in: text) { return range }
         // インデント付きブロックは末尾の空行を column 0 として報告する場合がある。
         guard position.endColumn == 0,
-              position.startLine > 0, position.startLine <= lines.count,
-              position.endLine > 0, position.endLine <= lines.count,
-              position.startColumn > 0 else { return nil }
+            position.startLine > 0, position.startLine <= lines.count,
+            position.endLine > 0, position.endLine <= lines.count,
+            position.startColumn > 0
+        else { return nil }
         let line = lines[position.startLine - 1]
-        guard let offset = line.utf8.index(
-            line.utf8.startIndex, offsetBy: position.startColumn - 1, limitedBy: line.utf8.endIndex
-        ), let start = String.Index(offset, within: text) else { return nil }
+        guard
+            let offset = line.utf8.index(
+                line.utf8.startIndex, offsetBy: position.startColumn - 1, limitedBy: line.utf8.endIndex
+            ), let start = String.Index(offset, within: text)
+        else { return nil }
         let end = lines[position.endLine - 1].startIndex
         return start <= end ? start..<end : nil
     }
@@ -198,7 +208,8 @@ struct ExportService {
 
     private func exportSRT(_ transcript: Transcript) -> String {
         var blocks: [String] = []
-        let segments = transcript.segments.isEmpty
+        let segments =
+            transcript.segments.isEmpty
             ? [fallbackSegment(for: transcript)]
             : transcript.segments
 
@@ -216,7 +227,8 @@ struct ExportService {
 
     private func exportVTT(_ transcript: Transcript) -> String {
         var lines = ["WEBVTT", ""]
-        let segments = transcript.segments.isEmpty
+        let segments =
+            transcript.segments.isEmpty
             ? [fallbackSegment(for: transcript)]
             : transcript.segments
 
@@ -234,7 +246,8 @@ struct ExportService {
     /// SRT/VTT のキュー境界（空行）とタイムスタンプ区切り（`-->`）・制御文字を無害化し、
     /// 1 セグメント = 1 キューを保証する。VTT では WebVTT のタグ・実体記号もエスケープする。
     private func sanitizeSubtitleText(_ text: String, escapeVTTEntities: Bool) -> String {
-        let normalizedLineEndings = text
+        let normalizedLineEndings =
+            text
             .replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
         let strippedControl = String(
@@ -244,7 +257,8 @@ struct ExportService {
                 return value >= 0x20 && value != 0x7F
             }
         )
-        let nonBlankLines = strippedControl
+        let nonBlankLines =
+            strippedControl
             .split(separator: "\n", omittingEmptySubsequences: false)
             .map(String.init)
             .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -253,7 +267,8 @@ struct ExportService {
             if escapeVTTEntities {
                 // WebVTT 仕様に従い & / < / > を実体参照化することで、
                 // タイムスタンプ区切り (-->) とタグ様文字列 (<v>, <00:00:01.000> 等) を同時に無害化する。
-                return line
+                return
+                    line
                     .replacingOccurrences(of: "&", with: "&amp;")
                     .replacingOccurrences(of: "<", with: "&lt;")
                     .replacingOccurrences(of: ">", with: "&gt;")

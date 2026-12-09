@@ -28,11 +28,6 @@ struct ModelOption: Identifiable, Sendable, Equatable {
         self.distributionSource = distributionSource
         self.modelVersion = modelVersion
     }
-
-    /// Localizable.xcstrings から取得するローカライズ済み表示名。
-    var localizedDisplayName: String {
-        NSLocalizedString("model.\(id)", comment: "Model display name")
-    }
 }
 
 /// 端末性能に応じて推奨するモデル ID。

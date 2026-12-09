@@ -169,17 +169,19 @@ struct MainWindowView: View {
             }
         }
         .animation(.easeInOut(duration: 0.25), value: viewModel.toast)
-        .focusedSceneValue(\.transcriptionActions, TranscriptionActionsValue(
-            canStart: viewModel.canStartTranscription,
-            startTranscription: viewModel.startTranscription,
-            canCancel: viewModel.canCancel,
-            cancelTranscription: viewModel.cancelCurrentOperation,
-            cancelMenuTitle: viewModel.cancelMenuTitle,
-            canCopy: viewModel.canCopyTranscript,
-            copyTranscript: viewModel.copyTranscript,
-            canOpenFile: !viewModel.isBusy,
-            openFile: openFilePanel
-        ))
+        .focusedSceneValue(
+            \.transcriptionActions,
+            TranscriptionActionsValue(
+                canStart: viewModel.canStartTranscription,
+                startTranscription: viewModel.startTranscription,
+                canCancel: viewModel.canCancel,
+                cancelTranscription: viewModel.cancelCurrentOperation,
+                cancelMenuTitle: viewModel.cancelMenuTitle,
+                canCopy: viewModel.canCopyTranscript,
+                copyTranscript: viewModel.copyTranscript,
+                canOpenFile: !viewModel.isBusy,
+                openFile: openFilePanel
+            ))
     }
 
     private var inputSection: some View {
@@ -298,6 +300,7 @@ struct MainWindowView: View {
             .buttonStyle(.bordered)
             .disabled(viewModel.isBusy)
             .accessibilityLabel("履歴")
+            .accessibilityIdentifier(AccessibilityID.historyButton)
 
             Button {
                 showingSettings = true
@@ -308,6 +311,7 @@ struct MainWindowView: View {
             .disabled(viewModel.isBusy)
             .accessibilityLabel("設定")
             .accessibilityHint("モデルや言語の設定を開きます")
+            .accessibilityIdentifier(AccessibilityID.settingsButton)
 
             if viewModel.shouldShowModelDownloadButton {
                 Button {
@@ -361,6 +365,7 @@ struct MainWindowView: View {
             .disabled(!viewModel.canExport)
             .accessibilityLabel("文字起こし結果をエクスポート")
             .accessibilityHint("テキスト、SRT、VTT などの形式で書き出します")
+            .accessibilityIdentifier(AccessibilityID.exportMenu)
 
             VStack(alignment: .trailing, spacing: 4) {
                 if !viewModel.canStartTranscription, let reason = viewModel.startTranscriptionDisabledReason {
@@ -382,6 +387,7 @@ struct MainWindowView: View {
                 )
                 .accessibilityLabel("文字起こしを開始")
                 .accessibilityHint("選択した音声ファイルの文字起こしを開始します")
+                .accessibilityIdentifier(AccessibilityID.startTranscriptionButton)
             }
         }
     }

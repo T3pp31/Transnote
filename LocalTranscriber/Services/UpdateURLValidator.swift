@@ -3,7 +3,8 @@ import Foundation
 enum UpdateURLValidator {
     static func isAllowedDownloadURL(_ url: URL, allowedHosts: [String]) -> Bool {
         guard url.scheme?.lowercased() == "https",
-              let host = url.host?.lowercased() else {
+            let host = url.host?.lowercased()
+        else {
             return false
         }
         return allowedHosts.contains { $0.lowercased() == host }
@@ -31,9 +32,10 @@ enum UpdateRepositoryValidator {
     /// クエリへリポジトリパスを埋め込む部分文字列一致は使わない。
     static func matchesReleaseHTMLURL(_ url: URL, expectedRepository: String) -> Bool {
         guard url.scheme?.lowercased() == "https",
-              url.user == nil,
-              url.password == nil,
-              url.host?.lowercased() == "github.com" else {
+            url.user == nil,
+            url.password == nil,
+            url.host?.lowercased() == "github.com"
+        else {
             return false
         }
 
@@ -44,8 +46,9 @@ enum UpdateRepositoryValidator {
         let components = url.pathComponents.filter { $0 != "/" && !$0.isEmpty }
         // タグ名に `/` が含まれると path が分割されることがある。owner/repo/releases/tag/ の後はタグとして扱う。
         guard components.count >= 5,
-              components[2] == "releases",
-              components[3] == "tag" else {
+            components[2] == "releases",
+            components[3] == "tag"
+        else {
             return false
         }
         let tag = components[4...].joined(separator: "/")

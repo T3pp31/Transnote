@@ -2,15 +2,17 @@ import Foundation
 import WhisperKit
 
 struct ModelDownloadService: Sendable {
-    typealias ModelDownloader = @Sendable (
-        _ variant: String,
-        _ downloadBase: URL,
-        _ progressCallback: @escaping (Progress) -> Void
-    ) async throws -> URL
-    typealias ModelIntegrityVerifier = @Sendable (
-        _ variant: String,
-        _ downloadedFolder: URL
-    ) async throws -> Void
+    typealias ModelDownloader =
+        @Sendable (
+            _ variant: String,
+            _ downloadBase: URL,
+            _ progressCallback: @escaping (Progress) -> Void
+        ) async throws -> URL
+    typealias ModelIntegrityVerifier =
+        @Sendable (
+            _ variant: String,
+            _ downloadedFolder: URL
+        ) async throws -> Void
 
     private let modelsRoot: URL
     private let modelAvailability: ModelAvailabilityService
@@ -162,7 +164,8 @@ struct ModelDownloadService: Sendable {
             ).map { $0.path }
         )
 
-        let resumeState = directoriesBeforeDownload.isEmpty
+        let resumeState =
+            directoriesBeforeDownload.isEmpty
             ? nil
             : NSLocalizedString("キャッシュから再開中", comment: "Resuming download")
 
@@ -268,8 +271,8 @@ struct ModelDownloadService: Sendable {
         if let urlError = error as? URLError {
             switch urlError.code {
             case .timedOut, .cannotConnectToHost, .networkConnectionLost,
-                 .notConnectedToInternet, .dnsLookupFailed, .resourceUnavailable,
-                 .cannotFindHost:
+                .notConnectedToInternet, .dnsLookupFailed, .resourceUnavailable,
+                .cannotFindHost:
                 return true
             default:
                 return false

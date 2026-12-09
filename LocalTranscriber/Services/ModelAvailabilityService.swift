@@ -1,5 +1,6 @@
 import Foundation
 
+// architecture-exempt: ARCH-CONC-003 — Foundation の FileManager は非 Sendable であり、キャッシュ状態は cacheLock で排他制御する封じ込め点
 final class ModelAvailabilityService: @unchecked Sendable {
     private let modelsRoot: URL
     private let fileManager: FileManager
@@ -117,10 +118,12 @@ final class ModelAvailabilityService: @unchecked Sendable {
         }
         guard fileManager.fileExists(atPath: modelsRoot.path) else { return [] }
 
-        guard let enumerator = fileManager.enumerator(
-            at: modelsRoot,
-            includingPropertiesForKeys: [.isDirectoryKey, .contentModificationDateKey]
-        ) else {
+        guard
+            let enumerator = fileManager.enumerator(
+                at: modelsRoot,
+                includingPropertiesForKeys: [.isDirectoryKey, .contentModificationDateKey]
+            )
+        else {
             return []
         }
 
@@ -235,8 +238,10 @@ final class ModelAvailabilityService: @unchecked Sendable {
             // .mlpackage は Data/com.apple.CoreML/Model.mil を持つ。単なる空ディレクトリでは不十分。
             let coreMLBinary = url.appendingPathComponent("coremldata.bin")
             let milFile = url.appendingPathComponent("model.mil")
-            let packageMil = url.appendingPathComponent("Data").appendingPathComponent("com.apple.CoreML").appendingPathComponent("Model.mil")
-            let hasCoreMLPayload = isNonEmptyFile(at: coreMLBinary)
+            let packageMil = url.appendingPathComponent("Data").appendingPathComponent("com.apple.CoreML")
+                .appendingPathComponent("Model.mil")
+            let hasCoreMLPayload =
+                isNonEmptyFile(at: coreMLBinary)
                 || isNonEmptyFile(at: milFile)
                 || isNonEmptyFile(at: packageMil)
 
@@ -265,11 +270,13 @@ final class ModelAvailabilityService: @unchecked Sendable {
     /// ディレクトリ配下の合計サイズをバイトで返す（整合性検証の補助）。
     private func directorySize(in directory: URL) -> Int64 {
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .fileSizeKey]
-        guard let enumerator = fileManager.enumerator(
-            at: directory,
-            includingPropertiesForKeys: Array(keys),
-            options: [.skipsHiddenFiles]
-        ) else { return 0 }
+        guard
+            let enumerator = fileManager.enumerator(
+                at: directory,
+                includingPropertiesForKeys: Array(keys),
+                options: [.skipsHiddenFiles]
+            )
+        else { return 0 }
         var total: Int64 = 0
         for case let url as URL in enumerator {
             guard (try? url.resourceValues(forKeys: keys))?.isRegularFile == true else { continue }

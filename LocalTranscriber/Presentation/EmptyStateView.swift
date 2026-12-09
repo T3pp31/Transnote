@@ -16,5 +16,6 @@ struct EmptyStateView: View {
         }
         .padding(DesignTokens.Spacing.sectionSpacing)
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(AccessibilityID.emptyState)
     }
 }

@@ -2,6 +2,7 @@ import Foundation
 
 /// entries は必ず lock の内側で参照・更新する。HistoryStore のコピー間でも共有する。
 /// 件数・バイト数の両方で上限を設け、超過時は最も古く参照されたエントリ（LRU）から破棄する。
+// architecture-exempt: ARCH-CONC-003 — 全可変状態は lock (NSLock) の内側のみで参照・更新される封じ込め点
 final class HistorySearchCache: @unchecked Sendable {
     let lock = NSLock()
     private let maxEntries: Int

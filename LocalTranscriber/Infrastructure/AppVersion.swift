@@ -34,7 +34,7 @@ enum AppVersion {
             return .orderedDescending
         case (_, nil):
             return .orderedAscending
-        case let (leftIdentifiers?, rightIdentifiers?):
+        case (let leftIdentifiers?, let rightIdentifiers?):
             return comparePrerelease(leftIdentifiers, rightIdentifiers)
         }
     }
@@ -63,7 +63,8 @@ enum AppVersion {
         }
         let prerelease = parts.count > 1 ? parts[1].split(separator: ".").map(String.init) : nil
 
-        let core = coreString
+        let core =
+            coreString
             .split(separator: ".", omittingEmptySubsequences: false)
             .map(String.init)
 
@@ -72,7 +73,8 @@ enum AppVersion {
 
     /// プレリリース識別子リストを SemVer 規約どおり比較する。
     /// - 同一プレフィックスの場合、短いリストの方が小さい
-    private static func comparePrerelease(_ leftIdentifiers: [String], _ rightIdentifiers: [String]) -> ComparisonResult {
+    private static func comparePrerelease(_ leftIdentifiers: [String], _ rightIdentifiers: [String]) -> ComparisonResult
+    {
         let count = max(leftIdentifiers.count, rightIdentifiers.count)
         for index in 0..<count {
             if index >= leftIdentifiers.count {
@@ -131,18 +133,18 @@ enum AppVersion {
 }
 
 enum AppDiagnostics {
-    static var summary: String {
+    static func summary(models: [ModelOption]) -> String {
         let appVersion = AppVersion.current()
         let os = ProcessInfo.processInfo.operatingSystemVersion
         let osText = "\(os.majorVersion).\(os.minorVersion).\(os.patchVersion)"
-        let models = AppConfig.shared.models.map { model in "- \(model.id): \(model.whisperKitModelName)" }
-        var lines = [
+        let modelLines = models.map { model in "- \(model.id): \(model.whisperKitModelName)" }
+        let lines = [
             "アプリバージョン: \(appVersion)",
             "macOS: \(osText)",
             "CPUコア数: \(ProcessInfo.processInfo.processorCount)",
             "メモリ: \(ProcessInfo.processInfo.physicalMemory / (1024 * 1024 * 1024)) GB",
             "モデル:",
         ]
-        return (lines + models).joined(separator: " | ")
+        return (lines + modelLines).joined(separator: " | ")
     }
 }

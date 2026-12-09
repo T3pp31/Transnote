@@ -42,7 +42,7 @@ final class AppSettings: ObservableObject, AppSettingsProviding {
     private let vadKey = "vadEnabled"
 
     init(
-        config: AppConfig = .shared,
+        config: AppConfig = AppConfig(),
         defaults: UserDefaults = .standard,
         physicalMemoryGBProvider: @escaping () -> Double = {
             Double(ProcessInfo.processInfo.physicalMemory) / (1024 * 1024 * 1024)
@@ -66,7 +66,8 @@ final class AppSettings: ObservableObject, AppSettingsProviding {
         selectedLanguageID = defaults.string(forKey: languageKey) ?? defaultLanguage
         updateCheckEnabled = defaults.object(forKey: updateCheckKey) as? Bool ?? config.updateCheckEnabled
         if let raw = defaults.string(forKey: defaultExportFormatKey),
-           let format = ExportFormat(rawValue: raw) {
+            let format = ExportFormat(rawValue: raw)
+        {
             defaultExportFormat = format
         } else {
             defaultExportFormat = .txt
@@ -75,12 +76,14 @@ final class AppSettings: ObservableObject, AppSettingsProviding {
 
         // 既定 ID も一覧に存在しない場合は、利用可能な先頭の選択肢へ戻す。
         if !models.contains(where: { $0.id == selectedModelID }) {
-            selectedModelID = models.first(where: { $0.id == defaultModel })?.id
+            selectedModelID =
+                models.first(where: { $0.id == defaultModel })?.id
                 ?? models.first?.id
                 ?? defaultModel
         }
         if !languages.contains(where: { $0.id == selectedLanguageID }) {
-            selectedLanguageID = languages.first(where: { $0.id == defaultLanguage })?.id
+            selectedLanguageID =
+                languages.first(where: { $0.id == defaultLanguage })?.id
                 ?? languages.first?.id
                 ?? defaultLanguage
         }

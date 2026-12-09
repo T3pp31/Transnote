@@ -4,7 +4,7 @@ import Foundation
 struct AudioFileService: Sendable {
     let supportedExtensions: [String]
 
-    init(supportedExtensions: [String] = AppConfig.shared.supportedExtensions) {
+    init(supportedExtensions: [String] = AppConfig.defaultSupportedExtensions) {
         self.supportedExtensions = supportedExtensions.map { $0.lowercased() }
     }
 
@@ -13,7 +13,8 @@ struct AudioFileService: Sendable {
         let ext: String
         if pathExt.isEmpty {
             guard let resolved = SupportedAudioTypes.resolveExtension(for: url, preferredFileName: preferredFileName),
-                  supportedExtensions.contains(resolved) else {
+                supportedExtensions.contains(resolved)
+            else {
                 throw AppError.unsupportedFileExtension("unknown")
             }
             ext = resolved

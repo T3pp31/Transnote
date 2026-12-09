@@ -88,7 +88,7 @@ final class SharedDependenciesTests: XCTestCase {
 
         dependencies.copyDiagnostics()
 
-        XCTAssertEqual(systemActions.copiedTexts, [AppDiagnostics.summary])
+        XCTAssertEqual(systemActions.copiedTexts, [AppDiagnostics.summary(models: dependencies.settings.models)])
     }
 
     private func injectedFileAccess(in viewModel: MainWindowViewModel) -> SecurityScopedFileAccess? {

@@ -143,6 +143,25 @@ def mask_swift_comments_and_strings(text):
     return "".join(chars)
 
 
+def extract_swift_comments(text):
+    chars = ["\n" if ch == "\n" else " " for ch in text]
+    index = 0
+    end = len(text)
+    while index < end:
+        comment_end = comment_end_at(text, index)
+        if comment_end is not None:
+            for pos in range(index, min(comment_end, end)):
+                chars[pos] = text[pos]
+            index = comment_end
+            continue
+        if string_start_at(text, index) is not None:
+            string_end, _ = parse_string_literal(text, index)
+            index = string_end
+            continue
+        index += 1
+    return "".join(chars)
+
+
 def normalized_line_hash(line):
     normalized = re.sub(r"\s+", "", line)
     return sha256(normalized.encode("utf-8")).hexdigest()[:20]
@@ -220,20 +239,33 @@ def validate_config(config):
                     raise ValueError(f"{rule['id']} has invalid regex for {pattern['name']}: {error}") from error
 
 
+EXEMPT_MARKER_RE = re.compile(r"architecture-exempt:\s*([A-Z0-9-]+)(?:\s*(?:—|--|:|-)\s*(.+?))?\s*$")
+
+
 def scan_file(path, root, config):
     relative = path.relative_to(root).as_posix()
     layer = layer_for(relative, config["layers"])
     if layer is None:
-        return []
+        return [], [], []
 
     original = path.read_text(encoding="utf-8")
     masked = mask_swift_comments_and_strings(original)
+    comments_only_text = extract_swift_comments(original)
     lines = masked.splitlines()
     original_lines = original.splitlines()
+    comment_lines = comments_only_text.splitlines()
     occurrences = []
     declared_exemptions = {}
-    for line_number, line in enumerate(original_lines, start=1):
-        for rule_id in re.findall(r"architecture-exempt:\s*([A-Z0-9-]+)", line):
+    invalid_exemptions = []
+    for line_number, line in enumerate(comment_lines, start=1):
+        match = EXEMPT_MARKER_RE.search(line)
+        if not match:
+            continue
+        rule_id = match.group(1)
+        reason = (match.group(2) or "").strip().rstrip("*/").strip()
+        if len(re.sub(r"\s+", "", reason)) < 4:
+            invalid_exemptions.append((relative, line_number, rule_id))
+        else:
             declared_exemptions.setdefault(rule_id, []).append(line_number)
     used_exemptions = set()
 
@@ -243,19 +275,23 @@ def scan_file(path, root, config):
         if relative in rule.get("exempt_files", []):
             continue
 
-        scan_lines = original_lines if rule.get("scan_comments") else lines
+        if rule.get("comments_only"):
+            scan_lines = comment_lines
+        elif rule.get("scan_comments"):
+            scan_lines = original_lines
+        else:
+            scan_lines = lines
+        regex_flags = re.IGNORECASE if rule.get("case_insensitive") else 0
 
         def add(line_number, symbol):
             # 恒久的な封じ込め点は行単位のマーカーコメントで免除する。
             # baseline（移行期の負債の台帳）とは区別し、マーカーがコードと一緒に動くようにする。
-            marker = f"architecture-exempt: {rule['id']}"
-            candidate_lines = []
-            if line_number - 1 < len(original_lines):
-                candidate_lines.append((line_number, original_lines[line_number - 1]))
-            if line_number - 2 >= 0:
-                candidate_lines.append((line_number - 1, original_lines[line_number - 2]))
-            for marker_line, original_line in candidate_lines:
-                if marker in original_line:
+            candidate_lines = [line_number]
+            if line_number - 1 >= 1:
+                candidate_lines.append(line_number - 1)
+            declared_for_rule = set(declared_exemptions.get(rule["id"], []))
+            for marker_line in candidate_lines:
+                if marker_line in declared_for_rule:
                     used_exemptions.add((relative, marker_line, rule["id"]))
                     return
             line_text = scan_lines[line_number - 1] if line_number - 1 < len(scan_lines) else ""
@@ -284,7 +320,8 @@ def scan_file(path, root, config):
         elif rule["kind"] == "forbidden_symbols":
             expressions = {
                 symbol: re.compile(
-                    r"(?<![A-Za-z0-9_])" + re.escape(symbol) + (r"(?![A-Za-z0-9_])" if symbol[-1].isalnum() or symbol[-1] == "_" else "")
+                    r"(?<![A-Za-z0-9_])" + re.escape(symbol) + (r"(?![A-Za-z0-9_])" if symbol[-1].isalnum() or symbol[-1] == "_" else ""),
+                    regex_flags,
                 )
                 for symbol in rule["symbols"]
             }
@@ -294,10 +331,10 @@ def scan_file(path, root, config):
                         add(line_number, symbol)
         else:
             patterns = [
-                (item["name"], re.compile(item["pattern"]))
+                (item["name"], re.compile(item["pattern"], regex_flags))
                 for item in rule["patterns"]
             ]
-            for line_number, line in enumerate(lines, start=1):
+            for line_number, line in enumerate(scan_lines, start=1):
                 for name, expression in patterns:
                     for _ in expression.finditer(line):
                         add(line_number, name)
@@ -307,32 +344,41 @@ def scan_file(path, root, config):
         for line_number in line_numbers:
             if (relative, line_number, rule_id) not in used_exemptions:
                 unused.append((relative, line_number, rule_id))
-    return occurrences, unused
+    return occurrences, unused, invalid_exemptions
 
 
 def scan(root, config):
     source_roots = config.get("sourceRoots") or [config.get("sourceRoot", "LocalTranscriber")]
     occurrences = []
+    unused_exemptions = []
+    invalid_exemptions = []
     for source_root_name in source_roots:
         source_root = root / source_root_name
         if not source_root.is_dir():
             raise ValueError(f"source root not found: {source_root}")
         unclassified = []
-        unused_exemptions = []
         for path in sorted(source_root.rglob("*.swift")):
             relative = path.relative_to(root).as_posix()
             if layer_for(relative, config["layers"]) is None:
                 unclassified.append(relative)
             else:
-                file_occurrences, file_unused = scan_file(path, root, config)
+                file_occurrences, file_unused, file_invalid = scan_file(path, root, config)
                 occurrences.extend(file_occurrences)
                 unused_exemptions.extend(file_unused)
+                invalid_exemptions.extend(file_invalid)
         if unclassified:
             raise ValueError(
                 "Swift files are not assigned to an architecture layer: "
                 + ", ".join(unclassified)
                 + ". Add the owning layer path to Config/architecture.json."
             )
+    if invalid_exemptions:
+        details = ", ".join(f"{file}:{line} ({rule})" for file, line, rule in invalid_exemptions)
+        raise ValueError(
+            "architecture-exempt markers must include a justification after '—' or ':': "
+            + details
+            + ". Fix the underlying violation, or document why this line is an approved containment point."
+        )
     if unused_exemptions:
         details = ", ".join(f"{file}:{line} ({rule})" for file, line, rule in unused_exemptions)
         raise ValueError(

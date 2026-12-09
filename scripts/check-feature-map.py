@@ -1,25 +1,150 @@
 #!/usr/bin/env python3
 """docs/feature-map.yml の構造と検証参照の整合性を検査する。"""
 
+import argparse
 import re
 import sys
 from pathlib import Path
 
-try:
-    import yaml
-except ImportError:
-    print("PyYAML is required: pip install pyyaml", file=sys.stderr)
-    sys.exit(2)
+
+def _strip_inline_comment(raw: str) -> str:
+    in_single = False
+    in_double = False
+    for index, ch in enumerate(raw):
+        if ch == "'" and not in_double:
+            in_single = not in_single
+        elif ch == '"' and not in_single:
+            in_double = not in_double
+        elif ch == "#" and not in_single and not in_double:
+            if index == 0 or raw[index - 1].isspace():
+                return raw[:index].rstrip()
+    return raw.rstrip()
+
+
+def _parse_scalar(raw: str):
+    value = raw.strip()
+    if value in ("", "null", "~", "Null", "NULL"):
+        return None
+    if value == "{}":
+        return {}
+    if value == "[]":
+        return []
+    if value.startswith("[") and value.endswith("]"):
+        inner = value[1:-1].strip()
+        if not inner:
+            return []
+        return [_parse_scalar(part) for part in inner.split(",")]
+    if (value.startswith('"') and value.endswith('"')) or (
+        value.startswith("'") and value.endswith("'")
+    ):
+        return value[1:-1]
+    if re.fullmatch(r"-?\d+", value):
+        return int(value)
+    if value in ("true", "True"):
+        return True
+    if value in ("false", "False"):
+        return False
+    return value
+
+
+def _split_key_value(content: str):
+    if ":" not in content:
+        raise ValueError(f"Expected 'key: value' mapping entry, got: {content!r}")
+    key, rest = content.split(":", 1)
+    return key.strip(), rest.strip()
+
+
+def parse_feature_map_yaml(text: str):
+    """Parse the restricted YAML subset used by docs/feature-map.yml without third-party dependencies."""
+    lines = []
+    for line_no, raw_line in enumerate(text.splitlines(), start=1):
+        cleaned = _strip_inline_comment(raw_line)
+        if not cleaned.strip():
+            continue
+        indent = len(cleaned) - len(cleaned.lstrip(" "))
+        lines.append((line_no, indent, cleaned.lstrip(" ")))
+
+    if not lines:
+        return None
+
+    def parse_block(index: int, min_indent: int):
+        _, first_indent, first_text = lines[index]
+        if first_text.startswith("- ") or first_text == "-":
+            return parse_list(index, first_indent)
+        return parse_mapping(index, first_indent)
+
+    def parse_list(index: int, list_indent: int):
+        items = []
+        while index < len(lines):
+            line_no, indent, text = lines[index]
+            if indent < list_indent:
+                break
+            if indent != list_indent or not (text.startswith("- ") or text == "-"):
+                break
+            rest = text[1:].strip()
+            index += 1
+            if not rest:
+                if index < len(lines) and lines[index][1] > list_indent:
+                    item, index = parse_block(index, lines[index][1])
+                    items.append(item)
+                else:
+                    items.append(None)
+            elif ":" in rest and not (rest.startswith('"') or rest.startswith("'") or rest.startswith("[")):
+                key, val_str = _split_key_value(rest)
+                entry = {}
+                if val_str:
+                    entry[key] = _parse_scalar(val_str)
+                elif index < len(lines) and lines[index][1] > list_indent + 2:
+                    entry[key], index = parse_block(index, lines[index][1])
+                else:
+                    entry[key] = None
+                if index < len(lines) and lines[index][1] > list_indent:
+                    extra, index = parse_mapping(index, lines[index][1])
+                    entry.update(extra)
+                items.append(entry)
+            else:
+                items.append(_parse_scalar(rest))
+        return items, index
+
+    def parse_mapping(index: int, map_indent: int):
+        mapping = {}
+        while index < len(lines):
+            line_no, indent, text = lines[index]
+            if indent < map_indent:
+                break
+            if indent != map_indent:
+                raise ValueError(f"Line {line_no}: unexpected indentation {indent} (expected {map_indent})")
+            if text.startswith("- ") or text == "-":
+                break
+            key, val_str = _split_key_value(text)
+            index += 1
+            if val_str:
+                mapping[key] = _parse_scalar(val_str)
+            elif index < len(lines) and lines[index][1] > map_indent:
+                mapping[key], index = parse_block(index, lines[index][1])
+            else:
+                mapping[key] = None
+        return mapping, index
+
+    parsed, _ = parse_block(0, lines[0][1])
+    return parsed
+
+
+def load_feature_map(map_path: Path):
+    return parse_feature_map_yaml(map_path.read_text(encoding="utf-8"))
+
 
 def main(argv=None) -> int:
-    import argparse
-
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent)
     args = parser.parse_args(argv)
     root = args.root
     map_path = root / "docs/feature-map.yml"
-    data = yaml.safe_load(map_path.read_text(encoding="utf-8"))
+    try:
+        data = load_feature_map(map_path)
+    except (OSError, ValueError) as error:
+        print(f"Feature map parse failed: {error}", file=sys.stderr)
+        return 1
     errors = []
 
     if not isinstance(data, dict) or not isinstance(data.get("features"), list):
