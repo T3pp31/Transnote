@@ -30,17 +30,45 @@ def build_phases(*phase_ids):
 
 
 class VerifyXcodeProjectTests(unittest.TestCase):
+    APP_TARGET = "0" * 24
+    CONFIG_LIST = "1" * 24
+    DEBUG_CONFIG = "2" * 24
+    RELEASE_CONFIG = "3" * 24
+
+    def app_target_objects(self, strict_concurrency=True):
+        # strict_concurrency: True=両構成あり / "partial"=Debugのみ / False=両方なし
+        debug_settings = (
+            "\t\t\tbuildSettings = {\n\t\t\t\tSWIFT_STRICT_CONCURRENCY = complete;\n\t\t\t};\n"
+            if strict_concurrency in (True, "partial")
+            else "\t\t\tbuildSettings = {\n\t\t\t};\n"
+        )
+        release_settings = (
+            "\t\t\tbuildSettings = {\n\t\t\t\tSWIFT_STRICT_CONCURRENCY = complete;\n\t\t\t};\n"
+            if strict_concurrency is True
+            else "\t\t\tbuildSettings = {\n\t\t\t};\n"
+        )
+        target_body = (
+            "\t\t\tbuildPhases = (\n\t\t\t);\n"
+            f"\t\t\tbuildConfigurationList = {self.CONFIG_LIST} /* Build configuration list */;\n"
+            '\t\t\tproductType = "com.apple.product-type.application";\n'
+        )
+        objects = object_block(self.APP_TARGET, "PBXNativeTarget", target_body)
+        objects += object_block(
+            self.CONFIG_LIST,
+            "XCConfigurationList",
+            f"\t\t\tbuildConfigurations = (\n\t\t\t\t{self.DEBUG_CONFIG} /* Debug */,\n\t\t\t\t{self.RELEASE_CONFIG} /* Release */,\n\t\t\t);\n",
+        )
+        objects += object_block(self.DEBUG_CONFIG, "XCBuildConfiguration", debug_settings)
+        objects += object_block(self.RELEASE_CONFIG, "XCBuildConfiguration", release_settings)
+        return objects
+
     def verify(self, objects, include_strict_concurrency=True):
         with tempfile.TemporaryDirectory() as work:
             project = Path(work) / "LocalTranscriber.xcodeproj"
             project.mkdir()
-            strict_concurrency = (
-                "\t\tbuildSettings = { SWIFT_STRICT_CONCURRENCY = complete; };\n"
-                if include_strict_concurrency
-                else ""
-            )
+            objects = objects + self.app_target_objects(include_strict_concurrency)
             (project / "project.pbxproj").write_text(
-                "// !$*UTF8*$!\n{\n\tobjects = {\n" + objects + "\t};\n}\n" + strict_concurrency,
+                "// !$*UTF8*$!\n{\n\tobjects = {\n" + objects + "\t};\n}\n",
                 encoding="utf-8",
             )
             return subprocess.run(
@@ -147,6 +175,21 @@ class VerifyXcodeProjectTests(unittest.TestCase):
         objects += object_block(FRAMEWORKS, "PBXFrameworksBuildPhase")
         result = self.verify(objects, include_strict_concurrency=False)
         self.assert_failure(result, "SWIFT_STRICT_CONCURRENCY")
+
+    def test_partial_strict_concurrency_fails(self):
+        # Release 構成だけ strict concurrency が欠落していても検出できること
+        objects = object_block(TARGETS[0], "PBXNativeTarget", build_phases(FRAMEWORKS))
+        objects += object_block(FRAMEWORKS, "PBXFrameworksBuildPhase")
+        result = self.verify(objects, include_strict_concurrency="partial")
+        self.assert_failure(result, "SWIFT_STRICT_CONCURRENCY")
+        self.assertIn(self.RELEASE_CONFIG, result.stderr)
+
+    def test_complete_strict_concurrency_passes(self):
+        objects = object_block(TARGETS[0], "PBXNativeTarget", build_phases(FRAMEWORKS))
+        objects += object_block(FRAMEWORKS, "PBXFrameworksBuildPhase")
+        result = self.verify(objects, include_strict_concurrency=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("strict concurrency enabled in 2 config(s)", result.stdout)
 
 
 if __name__ == "__main__":

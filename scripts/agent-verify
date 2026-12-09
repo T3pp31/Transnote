@@ -2,7 +2,7 @@
 """エージェント検証用の単一CLI。低トークンで検証入口を統一する。
 
 使い方:
-  scripts/agent-verify --fast       Linux で実行可能な全検証（architecture / checker / feature-map / xcodeproj / release-scripts / localization）
+  scripts/agent-verify --fast       Linux で実行可能な静的検証の全量（CI lint ジョブ相当 + architecture / feature-map / xcodeproj / release-scripts / localization）
   scripts/agent-verify --xctest     macOS XCTest（run-tests.sh。macOSでのみ動作）
   scripts/agent-verify --format     swift-format チェック（macOSのみ）
   scripts/agent-verify --full       fast + xctest + format
@@ -12,6 +12,7 @@
 
 import argparse
 import platform
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -61,6 +62,44 @@ CHECKS = {
         "purpose": "ローカライズキーと xcstrings の整合。",
         "fix": "UI 文字列を変更したら Localizable.xcstrings を更新する。",
     },
+    "xcodeproj-verifier-tests": {
+        "command": ["python3", "scripts/test_verify_xcode_project.py"],
+        "linux": True,
+        "purpose": "verify-xcode-project.py の回帰テスト（strict concurrency の構成単位検証を含む）。",
+        "fix": "verifier の挙動変更時は fixture テストを先に更新する。",
+    },
+    "feature-map-tests": {
+        "command": ["python3", "scripts/test_feature_map_checker.py"],
+        "linux": True,
+        "purpose": "check-feature-map.py のエラーパス回帰テスト。",
+        "fix": "checker の検証ルール変更時は fixture テストを先に更新する。",
+    },
+    "xcodeproj-sync-tests": {
+        "command": ["python3", "scripts/test_check_xcodeproj_sync.py"],
+        "linux": True,
+        "purpose": "check-xcodeproj-sync.py の復元・冪等性の回帰テスト。",
+        "fix": "sync checker の挙動変更時は fixture テストを先に更新する。",
+    },
+    "shellcheck": {
+        "command": ["shellcheck", "scripts/*.sh", "scripts/*.command"],
+        "linux": True,
+        "shell_glob": True,
+        "requires_binary": "shellcheck",
+        "purpose": "シェルスクリプトの静的解析。",
+        "fix": "指摘に従うか、意図的な場合は # shellcheck disable=SCxxxx を理由コメント付きで付ける。Linux では sudo apt-get install shellcheck で導入。",
+    },
+    "format-script-tests": {
+        "command": ["bash", "scripts/test-check-swift-format.sh"],
+        "linux": True,
+        "purpose": "check-swift-format.sh の allowlist ロジックの回帰テスト。",
+        "fix": "allowlist の挙動を変えたらテスト側の期待も更新する。",
+    },
+    "py-compile": {
+        "command": ["python3", "-c", "import py_compile, glob; [py_compile.compile(f, doraise=True) for f in sorted(glob.glob('scripts/*.py')) + ['scripts/agent-verify']]"],
+        "linux": True,
+        "purpose": "scripts 配下の Python ファイルの構文検査。",
+        "fix": "構文エラーを修正する。新しい Python スクリプトは scripts/ 配下に置けば自動で対象になる。",
+    },
     "diff-check": {
         "command": ["git", "diff", "--check", "HEAD"],
         "linux": True,
@@ -83,7 +122,6 @@ CHECKS = {
 
 # FAST は linux フラグから導出する。新しいチェックを追加したら linux フラグだけを設定すればよい。
 FAST = [name for name, check in CHECKS.items() if check["linux"]]
-assert set(FAST) == {name for name, check in CHECKS.items() if check["linux"]}
 
 
 def run_check(name: str) -> str:
@@ -91,8 +129,15 @@ def run_check(name: str) -> str:
     if platform.system() != "Darwin" and not check["linux"]:
         print(f"SKIP {name}: macOS が必要です（{check['purpose']}）")
         return "skip"
+    required_binary = check.get("requires_binary")
+    if required_binary and not shutil.which(required_binary):
+        print(f"SKIP {name}: {required_binary} が未インストールです（{check['fix']}）")
+        return "skip"
     print(f"--- {name}")
-    result = subprocess.run(check["command"], cwd=ROOT)
+    command = check["command"]
+    if check.get("shell_glob"):
+        command = ["bash", "-c", " ".join(command)]
+    result = subprocess.run(command, cwd=ROOT)
     if result.returncode != 0:
         print(f"FAIL {name}: {check['fix']}")
         return "fail"
@@ -148,7 +193,7 @@ def main() -> int:
         return 1
     summary = f"\nOK: {passed} checks passed"
     if skipped:
-        summary += f", {skipped} skipped (macOS only・未検証)"
+        summary += f", {skipped} skipped (未検証。環境不足のため未実行)"
     print(summary)
     if skipped and (args.full or args.xctest or args.format):
         print("skip された検証は成功に含まれません。これらの検証には macOS が必要です。")

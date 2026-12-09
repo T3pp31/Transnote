@@ -90,12 +90,52 @@ def main():
     if frameworks_phases != referenced_frameworks:
         return fail("Frameworks phase definitions and target references do not match")
 
-    strict_concurrency_count = text.count("SWIFT_STRICT_CONCURRENCY = complete;")
-    if strict_concurrency_count == 0:
-        return fail(
-            "SWIFT_STRICT_CONCURRENCY = complete is missing from project.pbxproj; "
-            "the app target must keep strict concurrency enabled"
+    config_lists = {
+        match.group(1): re.findall(r"([A-F0-9]{24})(?: /\*.*?\*/)?", match.group(2))
+        for match in re.finditer(
+            r"^\t\t([A-F0-9]{24})(?: /\*[^\n]*?\*/)? = \{\n"
+            r"\t\t\tisa = XCConfigurationList;\n"
+            r"\t\t\tbuildConfigurations = \(\n(.*?)\t\t\t\);",
+            text,
+            re.MULTILINE | re.DOTALL,
         )
+    }
+    build_configs = {
+        match.group(1): "SWIFT_STRICT_CONCURRENCY = complete;" in match.group(2)
+        for match in re.finditer(
+            r"^\t\t([A-F0-9]{24})(?: /\*[^\n]*?\*/)? = \{\n"
+            r"\t\t\tisa = XCBuildConfiguration;\n(.*?)^\t\t\};",
+            text,
+            re.MULTILINE | re.DOTALL,
+        )
+    }
+    app_targets = []
+    for target_id, body in targets.items():
+        if 'productType = "com.apple.product-type.application";' not in body:
+            continue
+        list_match = re.search(r"buildConfigurationList = ([A-F0-9]{24})", body)
+        if list_match is None:
+            return fail(f"app target {target_id} has no buildConfigurationList")
+        app_targets.append((target_id, list_match.group(1)))
+    if not app_targets:
+        return fail("no application PBXNativeTarget found in project.pbxproj")
+
+    strict_concurrency_count = 0
+    for target_id, list_id in app_targets:
+        config_ids = config_lists.get(list_id)
+        if not config_ids:
+            return fail(
+                f"app target {target_id} references configuration list {list_id} "
+                "with no readable build configurations"
+            )
+        for config_id in config_ids:
+            if not build_configs.get(config_id, False):
+                return fail(
+                    f"app target build configuration {config_id} lacks "
+                    "SWIFT_STRICT_CONCURRENCY = complete; every configuration of the "
+                    "app target must keep strict concurrency enabled"
+                )
+            strict_concurrency_count += 1
 
     print(
         f"OK: {len(phase_references)} build phase references resolve; "

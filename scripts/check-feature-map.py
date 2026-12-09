@@ -11,11 +11,14 @@ except ImportError:
     print("PyYAML is required: pip install pyyaml", file=sys.stderr)
     sys.exit(2)
 
-ROOT = Path(__file__).resolve().parent.parent
+def main(argv=None) -> int:
+    import argparse
 
-
-def main() -> int:
-    map_path = ROOT / "docs/feature-map.yml"
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent)
+    args = parser.parse_args(argv)
+    root = args.root
+    map_path = root / "docs/feature-map.yml"
     data = yaml.safe_load(map_path.read_text(encoding="utf-8"))
     errors = []
 
@@ -27,7 +30,7 @@ def main() -> int:
 
     # テストクラス名 -> 定義ファイル。1ファイルに複数クラスがあり得るためクラス単位で索引する。
     test_classes = {}
-    for path in (ROOT / "LocalTranscriberTests").rglob("*.swift"):
+    for path in (root / "LocalTranscriberTests").rglob("*.swift"):
         for line in path.read_text(encoding="utf-8").splitlines():
             if line.lstrip().startswith("//"):
                 continue
