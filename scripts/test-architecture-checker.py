@@ -489,6 +489,33 @@ class ArchitectureCheckerTests(unittest.TestCase):
             status, stdout, _stderr = self.run_checker(root)
             self.assertEqual(status, 0, stdout)
 
+    def test_exempt_marker_on_preceding_line_suppresses_violation(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.make_config()
+            config["rules"].append({
+                "id": "TEST-SLEEP",
+                "layers": ["services"],
+                "kind": "forbidden_symbols",
+                "symbols": ["Task.sleep"],
+                "message": "no direct sleep",
+                "fix": "use clock",
+            })
+            self.write_fixture(
+                root,
+                {
+                    "LocalTranscriber/Services/Clock.swift": (
+                        "func f() async throws {\n"
+                        "    // architecture-exempt: TEST-SLEEP — containment point\n"
+                        "    try await Task.sleep(nanoseconds: 1)\n"
+                        "}\n"
+                    ),
+                },
+                config=config,
+            )
+            status, stdout, _stderr = self.run_checker(root)
+            self.assertEqual(status, 0, stdout)
+
     def test_stale_exempt_marker_fails(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

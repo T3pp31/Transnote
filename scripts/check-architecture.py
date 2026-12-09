@@ -248,10 +248,15 @@ def scan_file(path, root, config):
         def add(line_number, symbol):
             # 恒久的な封じ込め点は行単位のマーカーコメントで免除する。
             # baseline（移行期の負債の台帳）とは区別し、マーカーがコードと一緒に動くようにする。
+            marker = f"architecture-exempt: {rule['id']}"
+            candidate_lines = []
             if line_number - 1 < len(original_lines):
-                original_line = original_lines[line_number - 1]
-                if f"architecture-exempt: {rule['id']}" in original_line:
-                    used_exemptions.add((relative, line_number, rule["id"]))
+                candidate_lines.append((line_number, original_lines[line_number - 1]))
+            if line_number - 2 >= 0:
+                candidate_lines.append((line_number - 1, original_lines[line_number - 2]))
+            for marker_line, original_line in candidate_lines:
+                if marker in original_line:
+                    used_exemptions.add((relative, marker_line, rule["id"]))
                     return
             line_text = scan_lines[line_number - 1] if line_number - 1 < len(scan_lines) else ""
             occurrences.append(
