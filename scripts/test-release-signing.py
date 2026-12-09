@@ -65,7 +65,10 @@ security() {
     [[ $# -eq 1 ]] || exit 5
     IFS= read -r line || exit 5
     ! IFS= read -r extra || exit 5
-    mapfile -d '' args < <(MOCK_SECURITY_LINE="$line" python3 -c "$MOCK_SPLIT_SECURITY_LINE")
+    args=()
+    while IFS= read -r -d '' arg; do
+      args+=("$arg")
+    done < <(MOCK_SECURITY_LINE="$line" python3 -c "$MOCK_SPLIT_SECURITY_LINE")
   fi
   set -- "${args[@]}"
   local command="$1"
