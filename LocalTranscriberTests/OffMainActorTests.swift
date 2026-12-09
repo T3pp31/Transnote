@@ -20,8 +20,14 @@ final class OffMainActorTests: XCTestCase {
     }
 
     func testOffMainActorObservesCallerCancellation() async {
+        // cancel() とクロージャ実行の順序に依存しないよう、
+        // キャンセルされるまで待機してから伝播を確認する（順序が逆でも検出できる）。
         let task = Task {
             try await offMainActor {
+                let deadline = Date().addingTimeInterval(5)
+                while !Task.isCancelled, Date() < deadline {
+                    Thread.sleep(forTimeInterval: 0.001)
+                }
                 try Task.checkCancellation()
             }
         }

@@ -10,22 +10,37 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-PROJECT = ROOT / "LocalTranscriber.xcodeproj/project.pbxproj"
+def main(argv=None) -> int:
+    import argparse
 
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent)
+    parser.add_argument(
+        "--generator",
+        default="python3 scripts/generate_xcodeproj.py",
+        help="project.pbxproj を再生成するコマンド（スペース区切り）",
+    )
+    args = parser.parse_args(argv)
+    root = args.root
+    project = root / "LocalTranscriber.xcodeproj/project.pbxproj"
 
-def main() -> int:
-    original = PROJECT.read_text(encoding="utf-8")
+    original = project.read_text(encoding="utf-8")
+    regenerated = None
     try:
-        subprocess.run(
-            ["python3", "scripts/generate_xcodeproj.py"],
-            cwd=ROOT,
-            check=True,
+        result = subprocess.run(
+            args.generator.split(),
+            cwd=root,
             capture_output=True,
+            text=True,
         )
-        regenerated = PROJECT.read_text(encoding="utf-8")
+        if result.returncode != 0:
+            print(f"FAIL: generator exited with {result.returncode}: {result.stderr.strip()[:200]}", file=sys.stderr)
+            return 2
+        regenerated = project.read_text(encoding="utf-8")
     finally:
-        PROJECT.write_text(original, encoding="utf-8")
+        project.write_text(original, encoding="utf-8")
+
+    assert regenerated is not None
 
     if regenerated == original:
         print("OK: project.pbxproj is in sync with generate_xcodeproj.py")

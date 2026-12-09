@@ -60,6 +60,7 @@
 		001FC6B9DE6ADBA69F73BC70 /* TranscriptionCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0FB36DFC2980A393B57380A /* TranscriptionCommands.swift */; };
 		DE6A6CA173B78B5A689ED8CE /* WorkflowReducerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AAC473849D77B8DD37FB295 /* WorkflowReducerTests.swift */; };
 		5D066DD186165EA0E0FD9612 /* OffMainActorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78E0FE44D88AC5DFCBE94C74 /* OffMainActorTests.swift */; };
+		A16D628820B95F5B77B552D5 /* SpySleepClockTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 474B1557140EF1233395024F /* SpySleepClockTests.swift */; };
 		7DE6BC5541F7EF3C7034C795 /* DocumentReducerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40E6D2BBA9413540691C28A8 /* DocumentReducerTests.swift */; };
 		3B091B3F888D62DA19BD4B21 /* PlaybackReducerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE483D305528FDF2AC04707 /* PlaybackReducerTests.swift */; };
 		F7696685AB64E80D17F85267 /* FeedbackReducerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEA110C57F28A6E60829F8DC /* FeedbackReducerTests.swift */; };
@@ -156,6 +157,7 @@
 		B0FB36DFC2980A393B57380A /* TranscriptionCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptionCommands.swift; sourceTree = "<group>"; };
 		9AAC473849D77B8DD37FB295 /* WorkflowReducerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkflowReducerTests.swift; sourceTree = "<group>"; };
 		78E0FE44D88AC5DFCBE94C74 /* OffMainActorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OffMainActorTests.swift; sourceTree = "<group>"; };
+		474B1557140EF1233395024F /* SpySleepClockTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpySleepClockTests.swift; sourceTree = "<group>"; };
 		40E6D2BBA9413540691C28A8 /* DocumentReducerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentReducerTests.swift; sourceTree = "<group>"; };
 		EFE483D305528FDF2AC04707 /* PlaybackReducerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackReducerTests.swift; sourceTree = "<group>"; };
 		FEA110C57F28A6E60829F8DC /* FeedbackReducerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedbackReducerTests.swift; sourceTree = "<group>"; };
@@ -324,6 +326,7 @@
 			children = (
 				9AAC473849D77B8DD37FB295 /* WorkflowReducerTests.swift */,
 				78E0FE44D88AC5DFCBE94C74 /* OffMainActorTests.swift */,
+				474B1557140EF1233395024F /* SpySleepClockTests.swift */,
 				40E6D2BBA9413540691C28A8 /* DocumentReducerTests.swift */,
 				EFE483D305528FDF2AC04707 /* PlaybackReducerTests.swift */,
 				FEA110C57F28A6E60829F8DC /* FeedbackReducerTests.swift */,
@@ -575,6 +578,7 @@
 			files = (
 				DE6A6CA173B78B5A689ED8CE /* WorkflowReducerTests.swift in Sources */,
 				5D066DD186165EA0E0FD9612 /* OffMainActorTests.swift in Sources */,
+				A16D628820B95F5B77B552D5 /* SpySleepClockTests.swift in Sources */,
 				7DE6BC5541F7EF3C7034C795 /* DocumentReducerTests.swift in Sources */,
 				3B091B3F888D62DA19BD4B21 /* PlaybackReducerTests.swift in Sources */,
 				F7696685AB64E80D17F85267 /* FeedbackReducerTests.swift in Sources */,

@@ -74,40 +74,13 @@ jobs:
       - name: Install ShellCheck
         run: sudo apt-get update && sudo apt-get install -y shellcheck
 
-      - name: ShellCheck
-        run: |
-          shellcheck scripts/*.sh scripts/*.command
+      - name: Install PyYAML
+        run: python3 -c "import yaml" 2>/dev/null || pip install --user "pyyaml==6.0.2"
 
-      - name: Swift format script tests
-        run: |
-          bash scripts/test-check-swift-format.sh
-
-      - name: Python syntax check
-        run: |
-          python3 -m py_compile \
-            scripts/generate_xcodeproj.py \
-            scripts/verify-xcode-project.py \
-            scripts/check-architecture.py \
-            scripts/test-architecture-checker.py \
-            scripts/check-feature-map.py \
-            scripts/agent-verify
-
-      - name: Architecture boundary tests
-        run: |
-          python3 scripts/test-architecture-checker.py
-
-      - name: Architecture boundary check
-        run: |
-          python3 scripts/check-architecture.py
-
-      - name: Feature map validation
-        run: |
-          python3 -c "import yaml" 2>/dev/null || pip install --user "pyyaml==6.0.2"
-          python3 scripts/check-feature-map.py
-
-      - name: Verify Xcode project structure
-        run: |
-          python3 scripts/verify-xcode-project.py
+      # lint ジョブの内容は scripts/agent-verify --fast と同一に保つ。
+      # 検証を追加するときは scripts/agent-verify の CHECKS に登録する（ここに個別ステップを足さない）。
+      - name: Agent verification (fast)
+        run: python3 scripts/agent-verify --fast
 
   readme-version:
     runs-on: ubuntu-latest
