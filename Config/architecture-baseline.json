@@ -2,6 +2,53 @@
   "version": 1,
   "entries": [
     {
+      "rule": "ARCH-CONC-001",
+      "file": "LocalTranscriber/Infrastructure/ContinuousSleepClock.swift",
+      "symbol": "Task.sleep",
+      "line_hashes": [
+        "52f42b5420e4ef946de1"
+      ],
+      "reason": "Intentional containment point: SleepClock adapter is the single product-code sleep implementation."
+    },
+    {
+      "rule": "ARCH-CONC-003",
+      "file": "LocalTranscriber/Services/HistoryStore.swift",
+      "symbol": "@unchecked Sendable",
+      "line_hashes": [
+        "b96fbbb34c9626d7c15e"
+      ],
+      "reason": "Existing violation accepted temporarily during the architecture migration."
+    },
+    {
+      "rule": "ARCH-CONC-003",
+      "file": "LocalTranscriber/Services/ModelAvailabilityService.swift",
+      "symbol": "@unchecked Sendable",
+      "line_hashes": [
+        "f3f201b8ffe11602b7e0"
+      ],
+      "reason": "Existing violation accepted temporarily during the architecture migration."
+    },
+    {
+      "rule": "ARCH-CONC-003",
+      "file": "LocalTranscriber/Services/SecurityScopedFileAccess.swift",
+      "symbol": "@unchecked Sendable",
+      "line_hashes": [
+        "d30753aa690e88d92f7c"
+      ],
+      "reason": "Existing violation accepted temporarily during the architecture migration."
+    },
+    {
+      "rule": "ARCH-CONC-004",
+      "file": "LocalTranscriber/Domain/TranscriptTextSanitizer.swift",
+      "symbol": "try!",
+      "line_hashes": [
+        "f88816e91f98736f69a6",
+        "f88816e91f98736f69a6",
+        "900bdb18e21e8f9fb85f"
+      ],
+      "reason": "Existing violation accepted temporarily during the architecture migration."
+    },
+    {
       "rule": "ARCH-DOMAIN-001",
       "file": "LocalTranscriber/Domain/AppSettings.swift",
       "symbol": "Combine",
@@ -82,15 +129,6 @@
       "symbol": "AppConfig.shared",
       "line_hashes": [
         "bd4b57195c73efdcbd04"
-      ],
-      "reason": "Existing violation accepted temporarily during the architecture migration."
-    },
-    {
-      "rule": "ARCH-SINGLETON-001",
-      "file": "LocalTranscriber/Presentation/HistorySearchViewModel.swift",
-      "symbol": "AppConfig.shared",
-      "line_hashes": [
-        "625a5d2fbf82196040f1"
       ],
       "reason": "Existing violation accepted temporarily during the architecture migration."
     },

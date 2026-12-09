@@ -15,6 +15,7 @@ APP_SOURCES = [
     "LocalTranscriber/Application/PlaybackReducer.swift",
     "LocalTranscriber/Application/FeedbackReducer.swift",
     "LocalTranscriber/Application/Ports.swift",
+    "LocalTranscriber/Application/OffMainActor.swift",
     "LocalTranscriber/Application/Transcriber.swift",
     "LocalTranscriber/Domain/TranscriptionJob.swift",
     "LocalTranscriber/Domain/AudioFileInfo.swift",
@@ -35,6 +36,7 @@ APP_SOURCES = [
     "LocalTranscriber/Infrastructure/AppKitSystemActions.swift",
     "LocalTranscriber/Infrastructure/NSSavePanelPresenter.swift",
     "LocalTranscriber/Infrastructure/AppDirectoriesStorageManager.swift",
+    "LocalTranscriber/Infrastructure/ContinuousSleepClock.swift",
     "LocalTranscriber/Infrastructure/AVAudioDurationLoader.swift",
     "LocalTranscriber/Services/WhisperKitTranscriber.swift",
     "LocalTranscriber/Services/ModelAvailabilityService.swift",
@@ -65,6 +67,7 @@ APP_SOURCES = [
 
 TEST_SOURCES = [
     "LocalTranscriberTests/WorkflowReducerTests.swift",
+    "LocalTranscriberTests/OffMainActorTests.swift",
     "LocalTranscriberTests/DocumentReducerTests.swift",
     "LocalTranscriberTests/PlaybackReducerTests.swift",
     "LocalTranscriberTests/FeedbackReducerTests.swift",
@@ -514,6 +517,7 @@ def build_settings(name, cfg_id, is_app=True, is_test=False, is_ui_test=False):
         lines.append("				PRODUCT_MODULE_NAME = LocalTranscriber;")
         lines.append("				PRODUCT_NAME = Transnote;")
         lines.append("				SWIFT_EMIT_LOC_STRINGS = YES;")
+        lines.append("				SWIFT_STRICT_CONCURRENCY = complete;")
         lines.append("				SWIFT_VERSION = 5.0;")
     elif is_ui_test:
         lines.append("				CODE_SIGN_STYLE = Automatic;")

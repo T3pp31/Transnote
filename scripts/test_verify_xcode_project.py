@@ -30,12 +30,17 @@ def build_phases(*phase_ids):
 
 
 class VerifyXcodeProjectTests(unittest.TestCase):
-    def verify(self, objects):
+    def verify(self, objects, include_strict_concurrency=True):
         with tempfile.TemporaryDirectory() as work:
             project = Path(work) / "LocalTranscriber.xcodeproj"
             project.mkdir()
+            strict_concurrency = (
+                "\t\tbuildSettings = { SWIFT_STRICT_CONCURRENCY = complete; };\n"
+                if include_strict_concurrency
+                else ""
+            )
             (project / "project.pbxproj").write_text(
-                "// !$*UTF8*$!\n{\n\tobjects = {\n" + objects + "\t};\n}\n",
+                "// !$*UTF8*$!\n{\n\tobjects = {\n" + objects + "\t};\n}\n" + strict_concurrency,
                 encoding="utf-8",
             )
             return subprocess.run(
@@ -135,6 +140,13 @@ class VerifyXcodeProjectTests(unittest.TestCase):
         result = self.verify(objects)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("1 build phase references resolve", result.stdout)
+
+
+    def test_missing_strict_concurrency_fails(self):
+        objects = object_block(TARGETS[0], "PBXNativeTarget", build_phases(FRAMEWORKS))
+        objects += object_block(FRAMEWORKS, "PBXFrameworksBuildPhase")
+        result = self.verify(objects, include_strict_concurrency=False)
+        self.assert_failure(result, "SWIFT_STRICT_CONCURRENCY")
 
 
 if __name__ == "__main__":

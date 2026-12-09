@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""エージェント検証用の単一CLI。低トークンで検証入口を統一する。
+
+使い方:
+  scripts/agent-verify --fast       Linux で実行可能な全検証（architecture / checker / feature-map / xcodeproj / release-scripts / localization）
+  scripts/agent-verify --xctest     macOS XCTest（run-tests.sh。macOSでのみ動作）
+  scripts/agent-verify --format     swift-format チェック（macOSのみ）
+  scripts/agent-verify --full       fast + xctest + format
+  scripts/agent-verify --list       検証項目と対象を一覧
+  scripts/agent-verify --explain CHECK  個別検証の目的と修正指針
+"""
+
+import argparse
+import platform
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+CHECKS = {
+    "architecture": {
+        "command": ["python3", "scripts/check-architecture.py"],
+        "linux": True,
+        "purpose": "層境界・禁止シンボル・singleton 利用の静的検査。baseline 外の新規違反を blocking。",
+        "fix": "違反メッセージの fix 欄に従い port 注入や adapter へ移す。既存違反の解消時は --write-baseline で baseline を更新する。",
+    },
+    "architecture-tests": {
+        "command": ["python3", "scripts/test-architecture-checker.py"],
+        "linux": True,
+        "purpose": "architecture checker 自体の回帰テスト。",
+        "fix": "checker の挙動変更時は fixture テストを先に更新する。",
+    },
+    "feature-map": {
+        "command": ["python3", "scripts/check-feature-map.py"],
+        "linux": True,
+        "purpose": "docs/feature-map.yml の構造と、自動検証参照が実在の XCTestCase に解決されることの検査。",
+        "fix": "テストクラス名をリネームしたら feature-map.yml 側も更新する。未自動化の機能は manual に理由を書く。",
+    },
+    "xcodeproj": {
+        "command": ["python3", "scripts/verify-xcode-project.py"],
+        "linux": True,
+        "purpose": "生成済み xcodeproj のビルドフェーズ参照整合性。",
+        "fix": "Swift ファイルを追加/削除したら scripts/generate_xcodeproj.py の一覧を更新して再生成する。",
+    },
+    "xcodeproj-sync": {
+        "command": ["python3", "scripts/check-xcodeproj-sync.py"],
+        "linux": True,
+        "purpose": "project.pbxproj が generator と同期していること（CI の再生成ゲート相当）。",
+        "fix": "python3 scripts/generate_xcodeproj.py を実行して差分をコミットする。",
+    },
+    "release-scripts": {
+        "command": ["bash", "scripts/test-release-scripts.sh"],
+        "linux": True,
+        "purpose": "リリース・署名・インストール系スクリプトとプライバシー配線の回帰テスト群。",
+        "fix": "失敗したテストファイルを個別に python3 で再実行し詳細を確認する。",
+    },
+    "localization": {
+        "command": ["python3", "scripts/test-localization-keys.py"],
+        "linux": True,
+        "purpose": "ローカライズキーと xcstrings の整合。",
+        "fix": "UI 文字列を変更したら Localizable.xcstrings を更新する。",
+    },
+    "diff-check": {
+        "command": ["git", "diff", "--check", "HEAD"],
+        "linux": True,
+        "purpose": "空白エラーや conflict marker の残存検出。",
+        "fix": "指摘行の空白を修正する。",
+    },
+    "xctest": {
+        "command": ["bash", "scripts/run-tests.sh"],
+        "linux": False,
+        "purpose": "macOS XCTest 全件。feature-map の automated 参照はこの中で実行される。",
+        "fix": "macOS で実行する。Linux ではアプリをコンパイルできない。",
+    },
+    "format": {
+        "command": ["bash", "scripts/check-swift-format.sh"],
+        "linux": False,
+        "purpose": "swift-format --strict。allowlist 外ファイルの違反を blocking。",
+        "fix": "macOS で xcrun swift-format --in-place を対象ファイルに実行する。",
+    },
+}
+
+# FAST は linux フラグから導出する。新しいチェックを追加したら linux フラグだけを設定すればよい。
+FAST = [name for name, check in CHECKS.items() if check["linux"]]
+assert set(FAST) == {name for name, check in CHECKS.items() if check["linux"]}
+
+
+def run_check(name: str) -> str:
+    check = CHECKS[name]
+    if platform.system() != "Darwin" and not check["linux"]:
+        print(f"SKIP {name}: macOS が必要です（{check['purpose']}）")
+        return "skip"
+    print(f"--- {name}")
+    result = subprocess.run(check["command"], cwd=ROOT)
+    if result.returncode != 0:
+        print(f"FAIL {name}: {check['fix']}")
+        return "fail"
+    print(f"PASS {name}")
+    return "pass"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--fast", action="store_true", help="Linux で実行可能な全検証")
+    parser.add_argument("--xctest", action="store_true", help="macOS XCTest")
+    parser.add_argument("--format", action="store_true", help="swift-format チェック")
+    parser.add_argument("--full", action="store_true", help="fast + xctest + format")
+    parser.add_argument("--list", action="store_true", help="検証項目の一覧")
+    parser.add_argument("--explain", metavar="CHECK", help="検証項目の目的と修正指針")
+    args = parser.parse_args()
+
+    if args.list:
+        for name, check in CHECKS.items():
+            platform_note = "macOS" if not check["linux"] else "Linux/macOS"
+            print(f"{name} [{platform_note}] {check['purpose']}")
+        return 0
+
+    if args.explain:
+        check = CHECKS.get(args.explain)
+        if not check:
+            print(f"unknown check: {args.explain}", file=sys.stderr)
+            return 2
+        print(f"{args.explain}:")
+        print(f"  purpose: {check['purpose']}")
+        print(f"  fix: {check['fix']}")
+        print(f"  command: {' '.join(check['command'])}")
+        return 0
+
+    selected = []
+    if args.fast or args.full:
+        selected += FAST
+    if args.xctest or args.full:
+        selected.append("xctest")
+    if args.format or args.full:
+        selected.append("format")
+    if not selected:
+        parser.print_help()
+        return 2
+
+    results = {name: run_check(name) for name in selected}
+    failures = [name for name, result in results.items() if result == "fail"]
+    passed = sum(1 for result in results.values() if result == "pass")
+    skipped = sum(1 for result in results.values() if result == "skip")
+    if failures:
+        print(f"\nFAILED: {', '.join(failures)}")
+        print("詳細は scripts/agent-verify --explain <name> を参照")
+        return 1
+    summary = f"\nOK: {passed} checks passed"
+    if skipped:
+        summary += f", {skipped} skipped (macOS only・未検証)"
+    print(summary)
+    if skipped and (args.full or args.xctest or args.format):
+        print("skip された検証は成功に含まれません。これらの検証には macOS が必要です。")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

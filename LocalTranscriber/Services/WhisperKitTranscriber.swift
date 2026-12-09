@@ -14,7 +14,7 @@ actor WhisperKitTranscriber: Transcriber {
         modelDownloadService: ModelDownloadService? = nil
     ) {
         self.modelAvailability = modelAvailability
-        self.modelDownloadService = modelDownloadService ?? ModelDownloadService(modelAvailability: modelAvailability)
+        self.modelDownloadService = modelDownloadService ?? ModelDownloadService(modelAvailability: modelAvailability, sleepClock: ContinuousSleepClock())
     }
 
     func transcribe(

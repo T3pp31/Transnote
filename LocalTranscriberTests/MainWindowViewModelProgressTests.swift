@@ -49,7 +49,7 @@ final class MainWindowViewModelProgressTests: XCTestCase {
             fileAccess: SecurityScopedFileAccess(),
             settings: isolatedSettings,
             modelAvailability: availability,
-            modelDownloadService: modelDownloadService ?? ModelDownloadService(modelsRoot: root, modelAvailability: availability),
+            modelDownloadService: modelDownloadService ?? ModelDownloadService(modelsRoot: root, modelAvailability: availability, sleepClock: ContinuousSleepClock()),
             historyStore: isolatedHistoryStore
         )
     }
@@ -973,7 +973,8 @@ final class MainWindowViewModelProgressTests: XCTestCase {
                 return folder
             },
             verifyModelIntegrity: { _, _ in },
-            retryDelayNanoseconds: { _ in 0 }
+            retryDelayNanoseconds: { _ in 0 },
+            sleepClock: ContinuousSleepClock()
         )
 
         isolatedSettings.selectedModelID = "base"
@@ -1036,7 +1037,8 @@ final class MainWindowViewModelProgressTests: XCTestCase {
                 }
             },
             verifyModelIntegrity: { _, _ in },
-            retryDelayNanoseconds: { _ in 0 }
+            retryDelayNanoseconds: { _ in 0 },
+            sleepClock: ContinuousSleepClock()
         )
 
         isolatedSettings.selectedModelID = "base"

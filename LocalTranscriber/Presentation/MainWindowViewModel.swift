@@ -166,6 +166,7 @@ final class MainWindowViewModel: ObservableObject {
     private let fileExistsChecker: (String) -> Bool
     private let audioDurationLoader: any AudioDurationLoading
     private let systemActions: any SystemActionPerforming
+    private let sleepClock: any SleepClock
 
     init(
         transcriber: any Transcriber,
@@ -181,7 +182,8 @@ final class MainWindowViewModel: ObservableObject {
         historyStore: any TranscriptHistoryStoring,
         fileExistsChecker: @escaping (String) -> Bool,
         audioDurationLoader: any AudioDurationLoading,
-        systemActions: any SystemActionPerforming
+        systemActions: any SystemActionPerforming,
+        sleepClock: any SleepClock
     ) {
         self.transcriber = transcriber
         self.audioFileService = audioFileService
@@ -197,6 +199,7 @@ final class MainWindowViewModel: ObservableObject {
         self.fileExistsChecker = fileExistsChecker
         self.audioDurationLoader = audioDurationLoader
         self.systemActions = systemActions
+        self.sleepClock = sleepClock
         configureAudioPlayerCallbacks()
         refreshModelAvailability()
     }
@@ -466,10 +469,10 @@ final class MainWindowViewModel: ObservableObject {
         let modelName = model.whisperKitModelName
         let availability = modelAvailability
         modelDiskUsageTask?.cancel()
-        modelDiskUsageTask = Task { [weak self] in
-            let bytes = await Task.detached(priority: .utility) {
+        modelDiskUsageTask = Task(priority: .utility) { [weak self] in
+            let bytes = await offMainActor {
                 availability.diskUsage(whisperKitModelName: modelName)
-            }.value
+            }
             guard let self,
                   !Task.isCancelled,
                   self.modelDiskUsageGeneration == generation,
@@ -653,7 +656,7 @@ final class MainWindowViewModel: ObservableObject {
 
         importTask = Task {
             do {
-                let outcome = try await Task.detached(priority: .userInitiated) { () throws -> (info: AudioFileInfo, createdCopy: URL?) in
+                let outcome = try await offMainActor { () throws -> (info: AudioFileInfo, createdCopy: URL?) in
                     try Task.checkCancellation()
                     let resolvedPreferredFileName = preferredFileName
                         ?? Self.preferredImportFileName(for: url, supportedExtensions: supportedExtensions)
@@ -677,7 +680,7 @@ final class MainWindowViewModel: ObservableObject {
                         }
                         throw error
                     }
-                }.value
+                }
 
                 guard isActiveWorkflowOperation(.importing, id: importID), !Task.isCancelled else {
                     if let createdCopy = outcome.createdCopy {
@@ -855,13 +858,13 @@ final class MainWindowViewModel: ObservableObject {
                 // エンコードと書き込みは MainActor 外で行うが、完了表示より前に
                 // 保存完了を待つ（完了直後の終了で履歴・復旧データが失われないように）。
                 let store = historyStore
-                await Task.detached(priority: .utility) {
+                await offMainActor {
                     do {
                         try store.saveWithTemporary(transcript)
                     } catch {
                         AppLogger.error("Failed to save transcript: \(error.localizedDescription)", logger: AppLogger.transcription)
                     }
-                }.value
+                }
                 guard isActiveWorkflowOperation(.transcription, id: job.id) else { return }
                 let presentedText = TranscriptTextSanitizer.presentableText(from: transcript.fullText)
                     ?? TranscriptTextSanitizer.sanitize(transcript.fullText)
@@ -955,7 +958,7 @@ final class MainWindowViewModel: ObservableObject {
         guard let toastState = feedbackState.toast else { return }
 
         toastDismissTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: toastState.dismissAfterNanoseconds)
+            try? await sleepClock.sleep(nanoseconds: toastState.dismissAfterNanoseconds)
             guard let self, !Task.isCancelled else { return }
             self.clearToastAction(id: toastID)
             self.applyFeedbackEvent(.dismissToast(id: toastID))

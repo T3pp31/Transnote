@@ -10,6 +10,7 @@
 		CC969E983FA23D87E1AA4E75 /* PlaybackReducer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A305F019B7D34A151EB0795 /* PlaybackReducer.swift */; };
 		527CEB1ACC5CA4BF6CBE22F0 /* FeedbackReducer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3107FA2436E7D2BED5753313 /* FeedbackReducer.swift */; };
 		EFB9DBEDFF60B4CF3BDF314E /* Ports.swift in Sources */ = {isa = PBXBuildFile; fileRef = A17E7B732BC19943E7DC5634 /* Ports.swift */; };
+		45C6D39C5ED7EABBAB712B8E /* OffMainActor.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8C36411C465B0CDEF56A75D /* OffMainActor.swift */; };
 		F84A0D76EB93FA462D227F70 /* Transcriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = 468F58D44815008149C105DA /* Transcriber.swift */; };
 		451B7C9354C7250AD2C75B0B /* TranscriptionJob.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F641B9AFD5669C91812AA6F /* TranscriptionJob.swift */; };
 		2AFE1498380F2F9EBF1DA45F /* AudioFileInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E917F793C87F160A883AB2C /* AudioFileInfo.swift */; };
@@ -30,6 +31,7 @@
 		09218FEE9B6EB7B44D3289AC /* AppKitSystemActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC4AE243A86426BD1F35A66D /* AppKitSystemActions.swift */; };
 		612ED7F9EA16B0BE2149E4DE /* NSSavePanelPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6632CB5FD6AFA26F7E6C7D94 /* NSSavePanelPresenter.swift */; };
 		072B7035BC8CCDC780991F61 /* AppDirectoriesStorageManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 585AFB635E46C6B9EDAF17B6 /* AppDirectoriesStorageManager.swift */; };
+		77AD12BB467F59DE9CFA631E /* ContinuousSleepClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C170275467DED32A057B6D1 /* ContinuousSleepClock.swift */; };
 		27CCAB4D823EEFC41430FE71 /* AVAudioDurationLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63A807A06B197C98C43AC1A2 /* AVAudioDurationLoader.swift */; };
 		26F0FBE6141D41C9C0225844 /* WhisperKitTranscriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0686E11531C94A806AE7C12 /* WhisperKitTranscriber.swift */; };
 		B4C4CE8A160A3C59D2D099B9 /* ModelAvailabilityService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BDAE805C2C8E3478EAE1962 /* ModelAvailabilityService.swift */; };
@@ -57,6 +59,7 @@
 		95A3A185AA85F147AA48F659 /* DesignTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74CE583CE4BA6C1444DE98DF /* DesignTokens.swift */; };
 		001FC6B9DE6ADBA69F73BC70 /* TranscriptionCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0FB36DFC2980A393B57380A /* TranscriptionCommands.swift */; };
 		DE6A6CA173B78B5A689ED8CE /* WorkflowReducerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AAC473849D77B8DD37FB295 /* WorkflowReducerTests.swift */; };
+		5D066DD186165EA0E0FD9612 /* OffMainActorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78E0FE44D88AC5DFCBE94C74 /* OffMainActorTests.swift */; };
 		7DE6BC5541F7EF3C7034C795 /* DocumentReducerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40E6D2BBA9413540691C28A8 /* DocumentReducerTests.swift */; };
 		3B091B3F888D62DA19BD4B21 /* PlaybackReducerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE483D305528FDF2AC04707 /* PlaybackReducerTests.swift */; };
 		F7696685AB64E80D17F85267 /* FeedbackReducerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEA110C57F28A6E60829F8DC /* FeedbackReducerTests.swift */; };
@@ -103,6 +106,7 @@
 		6A305F019B7D34A151EB0795 /* PlaybackReducer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackReducer.swift; sourceTree = "<group>"; };
 		3107FA2436E7D2BED5753313 /* FeedbackReducer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedbackReducer.swift; sourceTree = "<group>"; };
 		A17E7B732BC19943E7DC5634 /* Ports.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Ports.swift; sourceTree = "<group>"; };
+		E8C36411C465B0CDEF56A75D /* OffMainActor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OffMainActor.swift; sourceTree = "<group>"; };
 		468F58D44815008149C105DA /* Transcriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Transcriber.swift; sourceTree = "<group>"; };
 		1F641B9AFD5669C91812AA6F /* TranscriptionJob.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptionJob.swift; sourceTree = "<group>"; };
 		9E917F793C87F160A883AB2C /* AudioFileInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioFileInfo.swift; sourceTree = "<group>"; };
@@ -123,6 +127,7 @@
 		BC4AE243A86426BD1F35A66D /* AppKitSystemActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppKitSystemActions.swift; sourceTree = "<group>"; };
 		6632CB5FD6AFA26F7E6C7D94 /* NSSavePanelPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NSSavePanelPresenter.swift; sourceTree = "<group>"; };
 		585AFB635E46C6B9EDAF17B6 /* AppDirectoriesStorageManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDirectoriesStorageManager.swift; sourceTree = "<group>"; };
+		8C170275467DED32A057B6D1 /* ContinuousSleepClock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContinuousSleepClock.swift; sourceTree = "<group>"; };
 		63A807A06B197C98C43AC1A2 /* AVAudioDurationLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AVAudioDurationLoader.swift; sourceTree = "<group>"; };
 		F0686E11531C94A806AE7C12 /* WhisperKitTranscriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhisperKitTranscriber.swift; sourceTree = "<group>"; };
 		6BDAE805C2C8E3478EAE1962 /* ModelAvailabilityService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelAvailabilityService.swift; sourceTree = "<group>"; };
@@ -150,6 +155,7 @@
 		74CE583CE4BA6C1444DE98DF /* DesignTokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignTokens.swift; sourceTree = "<group>"; };
 		B0FB36DFC2980A393B57380A /* TranscriptionCommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptionCommands.swift; sourceTree = "<group>"; };
 		9AAC473849D77B8DD37FB295 /* WorkflowReducerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkflowReducerTests.swift; sourceTree = "<group>"; };
+		78E0FE44D88AC5DFCBE94C74 /* OffMainActorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OffMainActorTests.swift; sourceTree = "<group>"; };
 		40E6D2BBA9413540691C28A8 /* DocumentReducerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentReducerTests.swift; sourceTree = "<group>"; };
 		EFE483D305528FDF2AC04707 /* PlaybackReducerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackReducerTests.swift; sourceTree = "<group>"; };
 		FEA110C57F28A6E60829F8DC /* FeedbackReducerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedbackReducerTests.swift; sourceTree = "<group>"; };
@@ -216,6 +222,7 @@
 				6A305F019B7D34A151EB0795 /* PlaybackReducer.swift */,
 				3107FA2436E7D2BED5753313 /* FeedbackReducer.swift */,
 				A17E7B732BC19943E7DC5634 /* Ports.swift */,
+				E8C36411C465B0CDEF56A75D /* OffMainActor.swift */,
 				468F58D44815008149C105DA /* Transcriber.swift */,
 			);
 			path = Application;
@@ -250,6 +257,7 @@
 				BC4AE243A86426BD1F35A66D /* AppKitSystemActions.swift */,
 				6632CB5FD6AFA26F7E6C7D94 /* NSSavePanelPresenter.swift */,
 				585AFB635E46C6B9EDAF17B6 /* AppDirectoriesStorageManager.swift */,
+				8C170275467DED32A057B6D1 /* ContinuousSleepClock.swift */,
 				63A807A06B197C98C43AC1A2 /* AVAudioDurationLoader.swift */,
 			);
 			path = Infrastructure;
@@ -315,6 +323,7 @@
 			isa = PBXGroup;
 			children = (
 				9AAC473849D77B8DD37FB295 /* WorkflowReducerTests.swift */,
+				78E0FE44D88AC5DFCBE94C74 /* OffMainActorTests.swift */,
 				40E6D2BBA9413540691C28A8 /* DocumentReducerTests.swift */,
 				EFE483D305528FDF2AC04707 /* PlaybackReducerTests.swift */,
 				FEA110C57F28A6E60829F8DC /* FeedbackReducerTests.swift */,
@@ -509,6 +518,7 @@
 				CC969E983FA23D87E1AA4E75 /* PlaybackReducer.swift in Sources */,
 				527CEB1ACC5CA4BF6CBE22F0 /* FeedbackReducer.swift in Sources */,
 				EFB9DBEDFF60B4CF3BDF314E /* Ports.swift in Sources */,
+				45C6D39C5ED7EABBAB712B8E /* OffMainActor.swift in Sources */,
 				F84A0D76EB93FA462D227F70 /* Transcriber.swift in Sources */,
 				451B7C9354C7250AD2C75B0B /* TranscriptionJob.swift in Sources */,
 				2AFE1498380F2F9EBF1DA45F /* AudioFileInfo.swift in Sources */,
@@ -529,6 +539,7 @@
 				09218FEE9B6EB7B44D3289AC /* AppKitSystemActions.swift in Sources */,
 				612ED7F9EA16B0BE2149E4DE /* NSSavePanelPresenter.swift in Sources */,
 				072B7035BC8CCDC780991F61 /* AppDirectoriesStorageManager.swift in Sources */,
+				77AD12BB467F59DE9CFA631E /* ContinuousSleepClock.swift in Sources */,
 				27CCAB4D823EEFC41430FE71 /* AVAudioDurationLoader.swift in Sources */,
 				26F0FBE6141D41C9C0225844 /* WhisperKitTranscriber.swift in Sources */,
 				B4C4CE8A160A3C59D2D099B9 /* ModelAvailabilityService.swift in Sources */,
@@ -563,6 +574,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				DE6A6CA173B78B5A689ED8CE /* WorkflowReducerTests.swift in Sources */,
+				5D066DD186165EA0E0FD9612 /* OffMainActorTests.swift in Sources */,
 				7DE6BC5541F7EF3C7034C795 /* DocumentReducerTests.swift in Sources */,
 				3B091B3F888D62DA19BD4B21 /* PlaybackReducerTests.swift in Sources */,
 				F7696685AB64E80D17F85267 /* FeedbackReducerTests.swift in Sources */,
@@ -680,6 +692,7 @@
 				PRODUCT_MODULE_NAME = LocalTranscriber;
 				PRODUCT_NAME = Transnote;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_VERSION = 5.0;
 			};
 			name = Debug;
@@ -706,6 +719,7 @@
 				PRODUCT_MODULE_NAME = LocalTranscriber;
 				PRODUCT_NAME = Transnote;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_VERSION = 5.0;
 			};
 			name = Release;
