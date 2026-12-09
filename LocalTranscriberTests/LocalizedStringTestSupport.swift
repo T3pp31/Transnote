@@ -1,4 +1,5 @@
 import Foundation
+
 @testable import LocalTranscriber
 
 /// Resolves a localization key from the app bundle that owns `Localizable.xcstrings`.

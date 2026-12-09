@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import LocalTranscriber
 
 final class ModelDownloadIntegrationTests: XCTestCase {

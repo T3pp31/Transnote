@@ -1,6 +1,7 @@
 import AVFoundation
 import WhisperKit
 import XCTest
+
 @testable import LocalTranscriber
 
 /// 調査用の速度計測プローブ（回帰テスト／閾値アサーションではない）。
@@ -16,7 +17,10 @@ final class PerformanceBaselineTests: XCTestCase {
     override func setUpWithError() throws {
         // WhisperKit リポジトリ内のテスト用 wav を探す（相対パス優先）
         var candidates = [
-            URL(fileURLWithPath: "DerivedData/SourcePackages/checkouts/argmax-oss-swift/Tests/WhisperKitTests/Resources/ja_test_clip.wav"),
+            URL(
+                fileURLWithPath:
+                    "DerivedData/SourcePackages/checkouts/argmax-oss-swift/Tests/WhisperKitTests/Resources/ja_test_clip.wav"
+            )
         ]
         if let overridePath = ProcessInfo.processInfo.environment["TRANSNOTE_BENCH_FIXTURE"], !overridePath.isEmpty {
             candidates.insert(URL(fileURLWithPath: overridePath), at: 0)
@@ -117,7 +121,8 @@ final class PerformanceBaselineTests: XCTestCase {
         try p.run()
         p.waitUntilExit()
         guard p.terminationStatus == 0,
-              FileManager.default.fileExists(atPath: tmp.path) else {
+            FileManager.default.fileExists(atPath: tmp.path)
+        else {
             try? FileManager.default.removeItem(at: tmp)
             throw NSError(domain: "bench", code: 1, userInfo: [NSLocalizedDescriptionKey: "ffmpeg failed"])
         }

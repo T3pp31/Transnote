@@ -2,6 +2,7 @@ import AppKit
 import ApplicationServices
 import SwiftUI
 import XCTest
+
 @testable import LocalTranscriber
 
 @MainActor

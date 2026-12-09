@@ -1,6 +1,7 @@
-import XCTest
-@testable import LocalTranscriber
 import WhisperKit
+import XCTest
+
+@testable import LocalTranscriber
 
 final class ModelAvailabilityPathTests: XCTestCase {
     func testWhisperKitLoadsFromDetectedModelFolder() async throws {

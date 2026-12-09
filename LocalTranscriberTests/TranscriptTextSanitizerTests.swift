@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import LocalTranscriber
 
 final class TranscriptTextSanitizerTests: XCTestCase {
@@ -8,7 +9,8 @@ final class TranscriptTextSanitizerTests: XCTestCase {
     }
 
     func testRemovesTagsFromRealWorldSample() {
-        let input = "<|startoftranscript|><|nocaptions|><|endoftext|> <|startoftranscript|><|ja|><|transcribe|><|0.00|>そういう事をしてあっていました。<|2.00|>"
+        let input =
+            "<|startoftranscript|><|nocaptions|><|endoftext|> <|startoftranscript|><|ja|><|transcribe|><|0.00|>そういう事をしてあっていました。<|2.00|>"
         XCTAssertEqual(TranscriptTextSanitizer.sanitize(input), "そういう事をしてあっていました。")
     }
 

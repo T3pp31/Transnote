@@ -1,0 +1,230 @@
+import XCTest
+
+@testable import LocalTranscriber
+
+extension MainWindowViewModelProgressTests {
+    func testPartialTextUpdatesDuringTranscription() async throws {
+        // Given: partialText を2回 emit する Mock Transcriber
+        let firstPartialGate = ProgressGate()
+        let secondPartialGate = ProgressGate()
+        let mock = MockProgressTranscriber(
+            partialTexts: ["Hello", "Hello world"],
+            finalText: "Hello world final",
+            delayNanoseconds: 50_000_000,
+            progressGates: [firstPartialGate, secondPartialGate]
+        )
+        viewModel = makeIsolatedViewModel(transcriber: mock)
+        configureForTranscription()
+
+        // When
+        viewModel.startTranscription()
+
+        // Then: 1回目の partialText が反映される
+        try await waitUntil { self.viewModel.transcriptText == "Hello" }
+        XCTAssertEqual(viewModel.uiState, .transcribing)
+        XCTAssertNil(viewModel.currentTranscript)
+        XCTAssertFalse(viewModel.canExport)
+        firstPartialGate.open()
+
+        // Then: 2回目の partialText が反映される
+        try await waitUntil { self.viewModel.transcriptText == "Hello world" }
+        XCTAssertFalse(viewModel.canExport)
+        secondPartialGate.open()
+
+        // Then: 完了後は最終 Transcript で上書きされる
+        try await waitUntil { self.viewModel.uiState == .done }
+        XCTAssertEqual(viewModel.transcriptText, "Hello world final")
+        XCTAssertEqual(viewModel.currentTranscript?.fullText, "Hello world final")
+        XCTAssertTrue(viewModel.canExport)
+    }
+
+    func testPartialTextWithOnlySpecialTokenArtifactsDoesNotUpdateTranscript() async throws {
+        let mock = MockProgressTranscriber(
+            partialTexts: ["<|startoftranscript|><|nocaptions|><|endoftext|>"],
+            finalText: "final",
+            delayNanoseconds: 50_000_000,
+            finalDelayNanoseconds: 500_000_000
+        )
+        viewModel = makeIsolatedViewModel(transcriber: mock)
+        configureForTranscription()
+
+        viewModel.startTranscription()
+
+        try await waitUntil { self.viewModel.uiState == .transcribing }
+        try await waitUntil { mock.partialTextCount == 1 }
+        XCTAssertEqual(viewModel.transcriptText, "")
+        try await waitUntil { self.viewModel.uiState == .done }
+        XCTAssertEqual(viewModel.transcriptText, "final")
+    }
+
+    func testCompletedTranscriptWithSanitizedTextHasNoUnsavedChangesUntilEdited() async throws {
+        let mock = MockProgressTranscriber(
+            partialTexts: [],
+            finalText: "<|startoftranscript|>こんにちは<|endoftext|>",
+            delayNanoseconds: 0
+        )
+        viewModel = makeIsolatedViewModel(transcriber: mock)
+        configureForTranscription()
+
+        viewModel.startTranscription()
+
+        try await waitUntil { self.viewModel.uiState == .done }
+        XCTAssertEqual(viewModel.transcriptText, "こんにちは")
+        XCTAssertEqual(viewModel.baselineTranscriptText, "こんにちは")
+        XCTAssertFalse(viewModel.hasUnsavedChanges)
+
+        viewModel.updateTranscriptText("こんにちは、編集")
+        XCTAssertEqual(viewModel.baselineTranscriptText, "こんにちは")
+        XCTAssertTrue(viewModel.hasUnsavedChanges)
+
+        viewModel.updateTranscriptText("こんにちは")
+        XCTAssertFalse(viewModel.hasUnsavedChanges)
+    }
+
+    func testPartialGuidanceAndTranscriptShareSanitizedResult() async throws {
+        let rawTexts = [
+            "<|ja|> こんにちは 🌏 <|endoftext|>",
+            "<｜nocaptions｜>",
+            " \t\n ",
+            "<|ja|>こんにちは 🌏   続き<｜endoftext｜>",
+        ]
+        let presentableTexts: [String?] = ["こんにちは 🌏", nil, nil, "こんにちは 🌏 続き"]
+        let gates = rawTexts.map { _ in ProgressGate() }
+        let mock = MockProgressTranscriber(
+            partialTexts: rawTexts,
+            finalText: "final",
+            delayNanoseconds: 0,
+            progressGates: gates
+        )
+        viewModel = makeIsolatedViewModel(transcriber: mock)
+        configureForTranscription()
+        defer {
+            gates.forEach { $0.open() }
+            viewModel.cancelTranscription()
+        }
+
+        viewModel.startTranscription()
+        var lastPresentableText = ""
+        let guidance = L("途中結果を表示中", comment: "Partial transcription guidance")
+        for index in rawTexts.indices {
+            let fraction = Double(index + 1) / Double(rawTexts.count + 1)
+            // emit 済みかではなく、メインアクターで適用済みかを待つ。
+            try await waitUntil { self.viewModel.progressDisplay.fraction == fraction }
+            let presentable = presentableTexts[index]
+            if let presentable {
+                lastPresentableText = presentable
+            }
+            let percent = Int(fraction * 100)
+            XCTAssertEqual(viewModel.transcriptText, lastPresentableText)
+            XCTAssertEqual(viewModel.progressDisplay.presentablePartialText, presentable)
+            XCTAssertEqual(
+                viewModel.progressDisplay.detailLabel,
+                presentable == nil ? "\(percent)%" : "\(guidance) · \(percent)%"
+            )
+            XCTAssertEqual(viewModel.uiState, .transcribing)
+            gates[index].open()
+        }
+
+        try await waitUntil { self.viewModel.uiState == .done }
+        XCTAssertEqual(viewModel.transcriptText, "final")
+    }
+
+    func testStartTranscriptionClearsPreviousResult() async throws {
+        // Given: 前回の文字起こし結果が残っている
+        let mock = MockProgressTranscriber(
+            partialTexts: [],
+            finalText: "new result",
+            delayNanoseconds: 100_000_000
+        )
+        viewModel = makeIsolatedViewModel(transcriber: mock)
+        configureForTranscription()
+        viewModel.transcriptText = "previous result"
+        viewModel.currentTranscript = Transcript(
+            sourceFileName: "old.wav",
+            fullText: "previous result"
+        )
+
+        // When
+        viewModel.startTranscription()
+        // 既存結果がある場合は確認が表示され、完了するまで結果を保持する。
+        XCTAssertTrue(viewModel.confirmFileImport)
+        XCTAssertEqual(viewModel.transcriptText, "previous result")
+        XCTAssertNotNil(viewModel.currentTranscript)
+
+        viewModel.cancelPendingFileImport()
+        XCTAssertFalse(viewModel.confirmFileImport)
+
+        // Then: 開始直後に前回結果がクリアされる
+        XCTAssertEqual(viewModel.transcriptText, "previous result")
+        XCTAssertNotNil(viewModel.currentTranscript)
+    }
+
+    func testRejectedTranscriptionStartPreservesActiveTranscriptionState() async throws {
+        let gate = ProgressGate()
+        let mock = MockProgressTranscriber(
+            partialTexts: ["partial"],
+            finalText: "final",
+            delayNanoseconds: 0,
+            progressGates: [gate]
+        )
+        viewModel = makeIsolatedViewModel(transcriber: mock)
+        configureForTranscription()
+        defer {
+            gate.open()
+            viewModel.cancelTranscription()
+        }
+        viewModel.startTranscription()
+        try await waitUntil { self.viewModel.uiState == .transcribing }
+
+        viewModel.startTranscription()
+
+        XCTAssertEqual(viewModel.uiState, .transcribing)
+        XCTAssertEqual(viewModel.progressDisplay.phase, .transcribing)
+        XCTAssertEqual(viewModel.transcriptText, "partial")
+        XCTAssertTrue(viewModel.isBusy)
+        XCTAssertFalse(viewModel.isDownloadingModel)
+        XCTAssertEqual(viewModel.inlineErrorTitle, L("処理中", comment: "Busy title"))
+        XCTAssertFalse(viewModel.canRetryError)
+
+        gate.open()
+        try await waitUntil { self.viewModel.uiState == .done }
+        XCTAssertEqual(viewModel.transcriptText, "final")
+    }
+
+    func testTranscriptionFailureStillResetsUIStateToIdle() async throws {
+        viewModel = makeIsolatedViewModel(transcriber: FailingProgressTranscriber())
+        configureForTranscription()
+
+        viewModel.startTranscription()
+        XCTAssertEqual(viewModel.uiState, .preparing)
+        try await waitUntil { self.viewModel.inlineErrorMessage != nil && !self.viewModel.isBusy }
+
+        XCTAssertEqual(viewModel.uiState, .idle)
+        XCTAssertEqual(viewModel.inlineErrorTitle, L("文字起こしエラー", comment: "Transcription error title"))
+        XCTAssertTrue(viewModel.canRetryError)
+        XCTAssertFalse(viewModel.canCancel)
+        XCTAssertNil(viewModel.transcriptionTask)
+    }
+
+    func testCancelActiveOperationCancelsRunningTranscription() async throws {
+        let gate = ProgressGate()
+        let mock = MockProgressTranscriber(
+            partialTexts: ["途中"],
+            finalText: "完了",
+            delayNanoseconds: 50_000_000,
+            progressGates: [gate]
+        )
+        viewModel = makeIsolatedViewModel(transcriber: mock)
+        configureForTranscription()
+        defer { gate.open() }
+
+        viewModel.startTranscription()
+        try await waitUntil { self.viewModel.transcriptText == "途中" }
+        XCTAssertTrue(viewModel.canCancel)
+
+        viewModel.cancelActiveOperation()
+        XCTAssertEqual(viewModel.uiState, .idle)
+        XCTAssertFalse(viewModel.isBusy)
+        XCTAssertNil(viewModel.currentTranscript)
+    }
+}

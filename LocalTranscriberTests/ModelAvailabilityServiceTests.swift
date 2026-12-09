@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import LocalTranscriber
 
 final class ModelAvailabilityServiceTests: XCTestCase {
@@ -261,7 +262,8 @@ final class ModelAvailabilityServiceTests: XCTestCase {
     func testExactVariantMatchBeatsOpenAIWhisperPrefixMatch() throws {
         // Given: 完全一致（100）と openai_whisper- 一致（90）の候補を用意
         let exactMatch = try makeVariantFolder("base", modificationDate: Date(timeIntervalSince1970: 1_000_000))
-        let prefixMatch = try makeVariantFolder("openai_whisper-base", modificationDate: Date(timeIntervalSince1970: 2_000_000))
+        let prefixMatch = try makeVariantFolder(
+            "openai_whisper-base", modificationDate: Date(timeIntervalSince1970: 2_000_000))
 
         // When
         let folder = service.modelFolder(for: "base")

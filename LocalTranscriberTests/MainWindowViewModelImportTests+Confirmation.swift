@@ -1,0 +1,106 @@
+import XCTest
+
+@testable import LocalTranscriber
+
+extension MainWindowViewModelImportTests {
+    func testApplyPendingFileImportReplacesResultAfterConfirmation() async throws {
+        seedExistingTranscriptResult()
+        let sourceURL = sourceRoot.appendingPathComponent("CFNetworkDownload_tmp")
+        let m4aHeader = Data([
+            0x00, 0x00, 0x00, 0x1c, 0x66, 0x74, 0x79, 0x70,
+            0x4d, 0x34, 0x41, 0x20, 0x00, 0x00, 0x00, 0x00,
+            0x6d, 0x70, 0x34, 0x32, 0x69, 0x73, 0x6f, 0x6d,
+        ])
+        FileManager.default.createFile(atPath: sourceURL.path, contents: m4aHeader)
+
+        viewModel.selectFile(url: sourceURL)
+        viewModel.applyPendingFileImport()
+        await viewModel.importTask?.value
+
+        XCTAssertFalse(viewModel.confirmFileImport)
+        XCTAssertNil(viewModel.pendingFileImport)
+        XCTAssertNil(viewModel.currentTranscript)
+        XCTAssertEqual(viewModel.transcriptText, "")
+        XCTAssertEqual(viewModel.selectedFile?.fileExtension, "m4a")
+        XCTAssertNil(viewModel.transcriptionTask)
+        XCTAssertFalse(viewModel.isBusy)
+    }
+
+    func testCancelPendingFileImportKeepsExistingResult() throws {
+        seedExistingTranscriptResult()
+        let sourceURL = sourceRoot.appendingPathComponent("CFNetworkDownload_tmp")
+        let m4aHeader = Data([
+            0x00, 0x00, 0x00, 0x1c, 0x66, 0x74, 0x79, 0x70,
+            0x4d, 0x34, 0x41, 0x20, 0x00, 0x00, 0x00, 0x00,
+            0x6d, 0x70, 0x34, 0x32, 0x69, 0x73, 0x6f, 0x6d,
+        ])
+        FileManager.default.createFile(atPath: sourceURL.path, contents: m4aHeader)
+
+        let previousFile = viewModel.selectedFile
+
+        viewModel.selectFile(url: sourceURL)
+        viewModel.cancelPendingFileImport()
+
+        XCTAssertFalse(viewModel.confirmFileImport)
+        XCTAssertNil(viewModel.pendingFileImport)
+        XCTAssertEqual(viewModel.selectedFile, previousFile)
+        XCTAssertEqual(viewModel.transcriptText, "existing text")
+    }
+
+    func testApplyPendingFileImportDoesNotRestartTranscriptionWhenImportFails() async throws {
+        let gate = AsyncGate()
+        defer { gate.open() }
+        let selectedFile = try await prepareTranscriptionRestart(gate: gate)
+        // 未保存の編集が失われないことを検証するため、baseline と異なる内容にする。
+        viewModel.transcriptText = "edited text"
+
+        viewModel.startTranscription()
+        XCTAssertTrue(viewModel.confirmFileImport)
+        XCTAssertNil(viewModel.pendingFileImport)
+
+        // インポート元が存在しないため、applyFileImport は失敗する。
+        viewModel.selectFile(url: sourceRoot.appendingPathComponent("missing.wav"))
+        XCTAssertNotNil(viewModel.pendingFileImport)
+
+        viewModel.applyPendingFileImport()
+        await viewModel.importTask?.value
+
+        XCTAssertNil(viewModel.transcriptionTask, "インポート失敗後に旧ファイルの文字起こしを開始しないこと")
+        XCTAssertEqual(viewModel.selectedFile, selectedFile)
+        XCTAssertEqual(viewModel.currentTranscript?.fullText, "existing text")
+        XCTAssertEqual(viewModel.transcriptText, "edited text", "未保存の編集を保持すること")
+        XCTAssertTrue(
+            FileManager.default.fileExists(atPath: selectedFile.url.path),
+            "インポート失敗時に旧ファイルの sandbox コピーを削除しないこと"
+        )
+        XCTAssertNotNil(viewModel.errorMessage)
+        XCTAssertEqual(viewModel.uiState, .done)
+        XCTAssertEqual(viewModel.progressDisplay, .done())
+    }
+
+    func testCancelledTranscriptionRestartKeepsResultAndRequiresConfirmationAgain() async throws {
+        let gate = AsyncGate()
+        defer { gate.open() }
+        let selectedFile = try await prepareTranscriptionRestart(gate: gate)
+        let transcriptID = viewModel.currentTranscript?.id
+        viewModel.transcriptText = "edited text"
+
+        viewModel.startTranscription()
+        viewModel.cancelPendingFileImport()
+        // キャンセル後に承認処理が呼ばれても再実行しない。
+        viewModel.applyPendingFileImport()
+
+        XCTAssertFalse(viewModel.confirmFileImport)
+        XCTAssertNil(viewModel.pendingFileImport)
+        XCTAssertNil(viewModel.transcriptionTask)
+        XCTAssertFalse(viewModel.isBusy)
+        XCTAssertEqual(viewModel.selectedFile, selectedFile)
+        XCTAssertEqual(viewModel.currentTranscript?.id, transcriptID)
+        XCTAssertEqual(viewModel.transcriptText, "edited text")
+
+        viewModel.startTranscription()
+        XCTAssertTrue(viewModel.confirmFileImport)
+        XCTAssertNil(viewModel.transcriptionTask)
+        viewModel.cancelPendingFileImport()
+    }
+}

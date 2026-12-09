@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import LocalTranscriber
 
 final class TranscriptionSmokeTests: XCTestCase {
@@ -10,7 +11,7 @@ final class TranscriptionSmokeTests: XCTestCase {
 
         let candidates = [
             URL(fileURLWithPath: "Fixtures/sample.wav"),
-            URL(fileURLWithPath: "LocalTranscriberTests/Fixtures/sample.wav")
+            URL(fileURLWithPath: "LocalTranscriberTests/Fixtures/sample.wav"),
         ]
 
         for candidate in candidates where FileManager.default.fileExists(atPath: candidate.path) {
@@ -27,7 +28,9 @@ final class TranscriptionSmokeTests: XCTestCase {
         )
 
         guard let audioURL = fixtureURL else {
-            XCTFail("RUN_WHISPER_SMOKE_TEST=1 was set, but audio fixture LocalTranscriberTests/Fixtures/sample.wav is missing.")
+            XCTFail(
+                "RUN_WHISPER_SMOKE_TEST=1 was set, but audio fixture LocalTranscriberTests/Fixtures/sample.wav is missing."
+            )
             return
         }
 
@@ -80,7 +83,7 @@ final class TranscriptionSmokeTests: XCTestCase {
                     domain: NSURLErrorDomain,
                     code: code.rawValue,
                     userInfo: [NSLocalizedDescriptionKey: "Temporary network outage"]
-                )
+                ),
             ]
             for expected in errors {
                 var diagnostics: [String] = []
@@ -91,9 +94,11 @@ final class TranscriptionSmokeTests: XCTestCase {
                     XCTFail("Expected a skip for \(expected)")
                 } catch is XCTSkip {
                     // XCTSkip 自体の文字列表現ではなく、実際にログへ渡した診断を検証する。
-                    XCTAssertEqual(diagnostics, [
-                        "Model download temporarily unavailable (URLError \(code.rawValue)): \(expected)"
-                    ])
+                    XCTAssertEqual(
+                        diagnostics,
+                        [
+                            "Model download temporarily unavailable (URLError \(code.rawValue)): \(expected)"
+                        ])
                 } catch {
                     XCTFail("Expected XCTSkip, got \(error)")
                 }
@@ -106,7 +111,7 @@ final class TranscriptionSmokeTests: XCTestCase {
             .badURL, .unsupportedURL, .cannotFindHost, .badServerResponse,
             .secureConnectionFailed, .serverCertificateUntrusted,
             .fileDoesNotExist, .noPermissionsToReadFile, .cannotWriteToFile,
-            .cannotDecodeContentData, .cancelled, .unknown
+            .cannotDecodeContentData, .cancelled, .unknown,
         ]
         for code in codes {
             let expected = URLError(code)
@@ -128,9 +133,11 @@ final class TranscriptionSmokeTests: XCTestCase {
             CocoaError(.fileWriteOutOfSpace),
             CocoaError(.fileWriteNoPermission),
             CancellationError(),
-            NSError(domain: "SmokeTest", code: 1, userInfo: [
-                NSLocalizedDescriptionKey: "Model network configuration is invalid"
-            ])
+            NSError(
+                domain: "SmokeTest", code: 1,
+                userInfo: [
+                    NSLocalizedDescriptionKey: "Model network configuration is invalid"
+                ]),
         ]
         for expected in errors {
             do {
