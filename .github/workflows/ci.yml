@@ -88,7 +88,9 @@ jobs:
             scripts/generate_xcodeproj.py \
             scripts/verify-xcode-project.py \
             scripts/check-architecture.py \
-            scripts/test-architecture-checker.py
+            scripts/test-architecture-checker.py \
+            scripts/check-feature-map.py \
+            scripts/agent-verify
 
       - name: Architecture boundary tests
         run: |
@@ -97,6 +99,11 @@ jobs:
       - name: Architecture boundary check
         run: |
           python3 scripts/check-architecture.py
+
+      - name: Feature map validation
+        run: |
+          python3 -c "import yaml" 2>/dev/null || pip install --user "pyyaml==6.0.2"
+          python3 scripts/check-feature-map.py
 
       - name: Verify Xcode project structure
         run: |

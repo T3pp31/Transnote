@@ -523,6 +523,44 @@
       ],
       "message": "Force operations crash the app on unexpected input instead of surfacing a recoverable error.",
       "fix": "Model the failure in the type system or throw a typed error. Compile-time-constant regex compilation is the only accepted try! use and must stay in the baseline."
+    },
+    {
+      "id": "ARCH-COMMENT-001",
+      "layers": [
+        "app",
+        "domain",
+        "application",
+        "presentation",
+        "services",
+        "infrastructure"
+      ],
+      "kind": "forbidden_symbols",
+      "symbols": [
+        "TODO",
+        "FIXME",
+        "HACK",
+        "XXX"
+      ],
+      "message": "TODO/FIXME/HACK/XXX トークンをコメント・コードのいずれにも残さないでください",
+      "fix": "Resolve the underlying design issue now, or track it in an issue with a reference. Do not leave unexplained placeholders in product code.",
+      "scan_comments": true
+    },
+    {
+      "id": "ARCH-LOG-001",
+      "layers": [
+        "app",
+        "domain",
+        "application",
+        "presentation",
+        "services",
+        "infrastructure"
+      ],
+      "kind": "forbidden_symbols",
+      "symbols": [
+        "NSLog"
+      ],
+      "message": "Unstructured logging bypasses the app's logging categories and cannot be filtered or diagnosed.",
+      "fix": "Use AppLogger with the appropriate category instead."
     }
   ]
 }

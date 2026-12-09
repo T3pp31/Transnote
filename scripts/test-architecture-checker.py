@@ -402,6 +402,128 @@ class ArchitectureCheckerTests(unittest.TestCase):
                 "Legacy composition root migration is still in progress.",
             )
 
+    def test_at_prefixed_symbol_is_detected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.make_config()
+            config["rules"].append({
+                "id": "TEST-UNCHECKED",
+                "layers": ["services"],
+                "kind": "forbidden_symbols",
+                "symbols": ["@unchecked Sendable"],
+                "message": "unchecked sendable is restricted",
+                "fix": "protect state instead",
+            })
+            self.write_fixture(
+                root,
+                {
+                    "LocalTranscriber/Services/Thing.swift": (
+                        "final class Thing: @unchecked Sendable {\n"
+                    )
+                },
+                config=config,
+            )
+            status, stdout, _stderr = self.run_checker(root)
+            self.assertNotEqual(status, 0)
+            self.assertIn("TEST-UNCHECKED", stdout)
+            self.assertIn("@unchecked Sendable", stdout)
+
+    def test_dotted_symbol_is_detected_but_not_longer_words(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.make_config()
+            config["rules"].append({
+                "id": "TEST-SLEEP",
+                "layers": ["services"],
+                "kind": "forbidden_symbols",
+                "symbols": ["Task.sleep"],
+                "message": "sleep is restricted",
+                "fix": "inject a clock",
+            })
+            self.write_fixture(
+                root,
+                {
+                    "LocalTranscriber/Services/Bad.swift": (
+                        "func f() async throws {\n"
+                        "    try await Task.sleep(nanoseconds: 1)\n"
+                        "}\n"
+                    ),
+                    "LocalTranscriber/Services/Good.swift": (
+                        "func g() async throws {\n"
+                        "    try await myTask.sleepAndWake(nanoseconds: 1)\n"
+                        "}\n"
+                    ),
+                },
+                config=config,
+            )
+            status, stdout, _stderr = self.run_checker(root)
+            self.assertNotEqual(status, 0)
+            self.assertIn("TEST-SLEEP", stdout)
+            self.assertIn("Bad.swift", stdout)
+            self.assertNotIn("Good.swift", stdout)
+
+
+    def test_scan_comments_rule_detects_comment_tokens(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.make_config()
+            config["rules"].append({
+                "id": "TEST-COMMENT",
+                "layers": ["services"],
+                "kind": "forbidden_symbols",
+                "symbols": ["TODO"],
+                "scan_comments": True,
+                "message": "no placeholders",
+                "fix": "resolve or link an issue",
+            })
+            self.write_fixture(
+                root,
+                {
+                    "LocalTranscriber/Services/Bad.swift": (
+                        "func f() {\n"
+                        "    // TODO: replace this\n"
+                        "}\n"
+                    ),
+                    "LocalTranscriber/Services/Good.swift": (
+                        "func g() {\n"
+                        "    let todoListCount = 1\n"
+                        "}\n"
+                    ),
+                },
+                config=config,
+            )
+            status, stdout, _stderr = self.run_checker(root)
+            self.assertNotEqual(status, 0)
+            self.assertIn("TEST-COMMENT", stdout)
+            self.assertIn("Bad.swift", stdout)
+            self.assertNotIn("Good.swift", stdout)
+
+    def test_non_scan_comments_rules_still_ignore_comment_tokens(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.make_config()
+            config["rules"].append({
+                "id": "TEST-NOSCAN",
+                "layers": ["services"],
+                "kind": "forbidden_symbols",
+                "symbols": ["TODO"],
+                "message": "no placeholders",
+                "fix": "resolve or link an issue",
+            })
+            self.write_fixture(
+                root,
+                {
+                    "LocalTranscriber/Services/Good.swift": (
+                        "func g() {\n"
+                        "    // TODO: comment-only token must not fire\n"
+                        "}\n"
+                    ),
+                },
+                config=config,
+            )
+            status, stdout, _stderr = self.run_checker(root)
+            self.assertEqual(status, 0, stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
