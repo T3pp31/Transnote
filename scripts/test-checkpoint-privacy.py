@@ -54,10 +54,14 @@ class CheckpointPrivacyTests(unittest.TestCase):
         )
 
         settings = (ROOT / "LocalTranscriber/Presentation/SettingsView.swift").read_text(encoding="utf-8")
-        self.assertIn("directory: AppDirectories.transientAudioDirectory", settings)
-        self.assertIn("AppDirectories.clearDirectory(directory)", settings)
+        self.assertIn("category: .transientAudio", settings)
         self.assertIn('Button("クリア")', settings)
         self.assertIn("onCleared?()", settings)
+
+        storage = (ROOT / "LocalTranscriber/Infrastructure/AppDirectoriesStorageManager.swift").read_text(encoding="utf-8")
+        self.assertIn("AppDirectories.clearDirectory", storage)
+        self.assertIn("AppDirectories.transientAudioDirectory", storage)
+        self.assertIn("case .transientAudio", storage)
 
 
 if __name__ == "__main__":

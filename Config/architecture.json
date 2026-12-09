@@ -80,7 +80,11 @@
         "AudioPlayerService",
         "HistoryStore",
         "UpdateCheckService",
-        "SecurityScopedFileAccess"
+        "SecurityScopedFileAccess",
+        "AppKitSystemActions",
+        "AVAudioDurationLoader",
+        "NSSavePanelPresenter",
+        "AppDirectoriesStorageManager"
       ],
       "message": "Application must not perform platform I/O or depend on concrete service implementations.",
       "fix": "Model the decision or transition in Application and define a narrow port for side effects. Implement that port in Services or Infrastructure and inject it from the composition root."
@@ -91,7 +95,6 @@
       "kind": "forbidden_symbols",
       "symbols": [
         "MainWindowViewModel",
-        "SavePanelPresenting",
         "NSSavePanelPresenter",
         "MainWindowView",
         "HistorySheetEmptyState",
@@ -150,7 +153,11 @@
         "AudioPlayerService",
         "HistoryStore",
         "UpdateCheckService",
-        "SecurityScopedFileAccess"
+        "SecurityScopedFileAccess",
+        "AppKitSystemActions",
+        "AVAudioDurationLoader",
+        "NSSavePanelPresenter",
+        "AppDirectoriesStorageManager"
       ],
       "message": "Presentation depends on a concrete service implementation, so the dependency cannot be replaced or verified at the architecture boundary.",
       "fix": "Define the required operation as an Application port, inject it from the App composition root, and keep the concrete implementation in Services or Infrastructure."
@@ -185,9 +192,9 @@
       "id": "ARCH-INFRA-001",
       "layers": ["infrastructure"],
       "kind": "forbidden_imports",
-      "imports": ["SwiftUI", "AppKit", "WhisperKit"],
-      "message": "Infrastructure must not depend on UI frameworks or the transcription engine boundary.",
-      "fix": "Keep Infrastructure adapters small and platform-specific. Put transcription integration in the designated WhisperKit adapter boundary."
+      "imports": ["SwiftUI", "WhisperKit"],
+      "message": "Infrastructure must not depend on SwiftUI view composition or cross the transcription engine boundary.",
+      "fix": "Keep AppKit/Foundation adapters small and platform-specific in Infrastructure. Put transcription integration in the designated WhisperKit adapter boundary."
     },
     {
       "id": "ARCH-DOMAIN-003",
@@ -202,7 +209,6 @@
         "SupportedAudioTypes",
         "WhisperKitTranscriber",
         "AudioFileService",
-        "AudioFileInfo",
         "AudioImportService",
         "ExportService",
         "ModelAvailabilityService",
@@ -241,7 +247,6 @@
         "FeedbackToastState",
         "AppDependencies",
         "MainWindowViewModel",
-        "SavePanelPresenting",
         "NSSavePanelPresenter",
         "MainWindowView",
         "HistorySheetEmptyState",

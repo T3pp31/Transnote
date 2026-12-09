@@ -17,7 +17,7 @@ final class MainWindowViewModelImportTests: XCTestCase {
         try FileManager.default.createDirectory(at: importsRoot, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: sourceRoot, withIntermediateDirectories: true)
 
-        viewModel = MainWindowViewModel(
+        viewModel = makeTestMainWindowViewModel(
             audioImportService: AudioImportService(importsRoot: importsRoot),
             fileAccess: SecurityScopedFileAccess(),
             settings: settings
@@ -347,8 +347,7 @@ final class MainWindowViewModelImportTests: XCTestCase {
     }
 
     func testHandleImportsClearedClearsSelectionUnderImportsDirectory() throws {
-        let importsDirectory = AppDirectories.importsDirectory
-        let copiedURL = importsDirectory.appendingPathComponent("cleared-\(UUID().uuidString).wav")
+        let copiedURL = importsRoot.appendingPathComponent("cleared-\(UUID().uuidString).wav")
         defer { try? FileManager.default.removeItem(at: copiedURL) }
         try Data("audio".utf8).write(to: copiedURL)
 
@@ -356,8 +355,7 @@ final class MainWindowViewModelImportTests: XCTestCase {
             url: copiedURL,
             fileName: copiedURL.lastPathComponent,
             fileExtension: "wav",
-            fileSizeBytes: 5,
-            formattedFileSize: "5 bytes"
+            fileSizeBytes: 5
         )
         settings.selectedModelID = "base"
         viewModel.downloadedModelIDs = ["base"]
@@ -385,8 +383,7 @@ final class MainWindowViewModelImportTests: XCTestCase {
             url: externalURL,
             fileName: externalURL.lastPathComponent,
             fileExtension: "wav",
-            fileSizeBytes: 5,
-            formattedFileSize: "5 bytes"
+            fileSizeBytes: 5
         )
         settings.selectedModelID = "base"
         viewModel.downloadedModelIDs = ["base"]
@@ -406,7 +403,7 @@ final class MainWindowViewModelImportTests: XCTestCase {
     func testRepeatedCanStartAndDisabledReasonReadsDoNotRepeatFileExistsChecks() throws {
         var checkCount = 0
         var existsOnDisk = true
-        let vm = MainWindowViewModel(
+        let vm = makeTestMainWindowViewModel(
             audioImportService: AudioImportService(importsRoot: importsRoot),
             fileAccess: SecurityScopedFileAccess(),
             settings: settings,
@@ -423,8 +420,7 @@ final class MainWindowViewModelImportTests: XCTestCase {
             url: externalURL,
             fileName: "cached.wav",
             fileExtension: "wav",
-            fileSizeBytes: 5,
-            formattedFileSize: "5 bytes"
+            fileSizeBytes: 5
         )
         XCTAssertEqual(checkCount, 1, "ファイル選択時に 1 回だけ存在確認すること")
 
@@ -449,8 +445,7 @@ final class MainWindowViewModelImportTests: XCTestCase {
             url: externalURL,
             fileName: externalURL.lastPathComponent,
             fileExtension: "wav",
-            fileSizeBytes: 5,
-            formattedFileSize: "5 bytes"
+            fileSizeBytes: 5
         )
 
         viewModel.handleImportsCleared()
@@ -485,7 +480,7 @@ final class MainWindowViewModelImportTests: XCTestCase {
     }
 
     private func prepareTranscriptionRestart(gate: AsyncGate) async throws -> AudioFileInfo {
-        viewModel = MainWindowViewModel(
+        viewModel = makeTestMainWindowViewModel(
             transcriber: MockTranscriber(gate: gate),
             audioImportService: AudioImportService(importsRoot: importsRoot),
             fileAccess: SecurityScopedFileAccess(),
@@ -508,7 +503,7 @@ final class MainWindowViewModelImportTests: XCTestCase {
     func testFileSelectionIsIgnoredWhileTranscriptionIsRunning() async throws {
         let gate = AsyncGate()
         let transcriber = MockTranscriber(gate: gate)
-        let vm = MainWindowViewModel(
+        let vm = makeTestMainWindowViewModel(
             transcriber: transcriber,
             audioImportService: AudioImportService(importsRoot: importsRoot),
             fileAccess: SecurityScopedFileAccess(),
@@ -600,7 +595,10 @@ final class MainWindowViewModelImportTests: XCTestCase {
         coordinator.completeDrop(
             generation: staleGeneration,
             isBusy: false,
-            orphanImportedURL: droppedCopy
+            orphanImportedURL: droppedCopy,
+            cleanupOrphan: { url in
+                try? FileManager.default.removeItem(at: url)
+            }
         ) {
             selectedURLs.append(droppedCopy)
         }
@@ -615,7 +613,7 @@ final class MainWindowViewModelImportTests: XCTestCase {
         let nextURL = importsRoot.appendingPathComponent("next-drop.wav")
         let nextGeneration = coordinator.beginDrop()
         XCTAssertTrue(coordinator.isImportingDrop)
-        coordinator.completeDrop(generation: nextGeneration, isBusy: false) {
+        coordinator.completeDrop(generation: nextGeneration, isBusy: false, cleanupOrphan: { _ in }) {
             selectedURLs.append(nextURL)
         }
         XCTAssertFalse(coordinator.isImportingDrop)
@@ -636,12 +634,12 @@ final class MainWindowViewModelImportTests: XCTestCase {
         XCTAssertTrue(coordinator.isImportingDrop)
 
         // 1回目のドロップが2回目の実行中に遅れて完了しても、2回目の isImportingDrop を解除しない。
-        coordinator.completeDrop(generation: firstGeneration, isBusy: false) {
+        coordinator.completeDrop(generation: firstGeneration, isBusy: false, cleanupOrphan: { _ in }) {
             XCTFail("古いドロップの update を実行してはならない")
         }
         XCTAssertTrue(coordinator.isImportingDrop)
 
-        coordinator.completeDrop(generation: secondGeneration, isBusy: false) {
+        coordinator.completeDrop(generation: secondGeneration, isBusy: false, cleanupOrphan: { _ in }) {
             selectedURLs.append(newerDropURL)
         }
         XCTAssertFalse(coordinator.isImportingDrop)
@@ -660,7 +658,10 @@ final class MainWindowViewModelImportTests: XCTestCase {
         coordinator.completeDrop(
             generation: generation,
             isBusy: true,
-            orphanImportedURL: droppedCopy
+            orphanImportedURL: droppedCopy,
+            cleanupOrphan: { url in
+                try? FileManager.default.removeItem(at: url)
+            }
         ) {
             called = true
         }
@@ -687,7 +688,7 @@ final class MainWindowViewModelImportTests: XCTestCase {
             started: [oldStarted, newStarted],
             completions: [completion, .success("new result")]
         )
-        let vm = MainWindowViewModel(
+        let vm = makeTestMainWindowViewModel(
             transcriber: transcriber,
             audioImportService: AudioImportService(importsRoot: importsRoot),
             fileAccess: SecurityScopedFileAccess(),
@@ -747,7 +748,7 @@ final class MainWindowViewModelImportTests: XCTestCase {
                 _ = release.wait(timeout: .now() + 5)
             }
         )
-        let vm = MainWindowViewModel(
+        let vm = makeTestMainWindowViewModel(
             audioImportService: AudioImportService(importsRoot: importsRoot, fileManager: blockingManager),
             fileAccess: SecurityScopedFileAccess(),
             settings: settings

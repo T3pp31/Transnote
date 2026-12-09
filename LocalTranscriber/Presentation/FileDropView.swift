@@ -31,7 +31,7 @@ final class FileDropCoordinator: ObservableObject {
         generation: Int,
         isBusy: Bool,
         orphanImportedURL: URL? = nil,
-        cleanupOrphan: (URL) -> Void = { try? FileManager.default.removeItem(at: $0) },
+        cleanupOrphan: (URL) -> Void,
         update: () -> Void
     ) {
         guard generation == dropGeneration else {
@@ -58,7 +58,7 @@ struct FileDropView: View {
     let supportedExtensions: [String]
     let selectedFile: AudioFileInfo?
     let onFileSelected: (URL, String?) -> Void
-    let audioImportService: AudioImportService
+    let audioImportService: any AudioImporting
     var isBusy: Bool = false
     var externalSelectionGeneration: Int = 0
 
@@ -79,7 +79,7 @@ struct FileDropView: View {
             if let selectedFile {
                 Text(selectedFile.fileName)
                     .font(.headline)
-                Text("\(selectedFile.fileExtension.uppercased()) · \(selectedFile.formattedFileSize)")
+                Text("\(selectedFile.fileExtension.uppercased()) · \(formattedFileSize(for: selectedFile))")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             } else {
@@ -144,6 +144,10 @@ struct FileDropView: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(dropZoneAccessibilityLabel)
         .accessibilityHint(dropZoneAccessibilityHint)
+    }
+
+    private func formattedFileSize(for file: AudioFileInfo) -> String {
+        ByteCountFormatter.string(fromByteCount: file.fileSizeBytes, countStyle: .file)
     }
 
     private var supportedFormatsDescription: String {
@@ -309,6 +313,9 @@ struct FileDropView: View {
                 generation: generation,
                 isBusy: isBusy,
                 orphanImportedURL: orphanImportedURL,
+                cleanupOrphan: { url in
+                    try? audioImportService.removeFileIfExists(url)
+                },
                 update: update
             )
         }

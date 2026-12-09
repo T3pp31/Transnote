@@ -116,3 +116,5 @@ final class SecurityScopedFileAccess: @unchecked Sendable {
     }
   }
 }
+
+extension SecurityScopedFileAccess: SecurityScopedFileAccessing {}

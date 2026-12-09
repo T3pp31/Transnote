@@ -62,7 +62,7 @@ final class AudioPlayerServiceTests: XCTestCase {
     }
 
     func testStopPlaybackClearsViewModelPlayingSegmentID() {
-        let viewModel = MainWindowViewModel(
+        let viewModel = makeTestMainWindowViewModel(
             fileAccess: SecurityScopedFileAccess(),
             settings: AppSettings(),
             audioPlayer: service
@@ -128,7 +128,7 @@ final class AudioPlayerServiceTests: XCTestCase {
     }
 
     func testDependencyInitWiresPlaybackTimeUpdateCallback() async {
-        let viewModel = MainWindowViewModel(
+        let viewModel = makeTestMainWindowViewModel(
             fileAccess: SecurityScopedFileAccess(),
             settings: AppSettings(),
             audioPlayer: service
@@ -145,7 +145,7 @@ final class AudioPlayerServiceTests: XCTestCase {
     }
 
     func testPlaybackPositionUpdatesPublishOnlyWhenDisplayedSecondChanges() {
-        let viewModel = MainWindowViewModel(
+        let viewModel = makeTestMainWindowViewModel(
             fileAccess: SecurityScopedFileAccess(),
             settings: AppSettings(),
             audioPlayer: service
@@ -319,7 +319,7 @@ final class AudioPlayerServiceTests: XCTestCase {
     }
 
     func testViewModelPauseResumeClearsPlayingAndPausedStateOnFinish() async throws {
-        let viewModel = MainWindowViewModel(
+        let viewModel = makeTestMainWindowViewModel(
             fileAccess: SecurityScopedFileAccess(),
             settings: AppSettings(),
             audioPlayer: service
@@ -328,8 +328,7 @@ final class AudioPlayerServiceTests: XCTestCase {
             url: tempAudioURL,
             fileName: tempAudioURL.lastPathComponent,
             fileExtension: "wav",
-            fileSizeBytes: 128,
-            formattedFileSize: "128 bytes"
+            fileSizeBytes: 128
         )
         let segment = TranscriptSegment(startTime: 0.0, endTime: 0.3, text: "hello")
 

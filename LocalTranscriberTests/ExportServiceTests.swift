@@ -1,4 +1,3 @@
-import UniformTypeIdentifiers
 import XCTest
 @testable import LocalTranscriber
 
@@ -584,7 +583,7 @@ final class MainWindowViewModelExportTests: XCTestCase {
             updatedAt: Date(timeIntervalSince1970: 1_700_000_000)
         )
         let editedMultiLineText = "編集後の前半\n編集後の後半"
-        let viewModel = MainWindowViewModel(
+        let viewModel = makeTestMainWindowViewModel(
             fileAccess: SecurityScopedFileAccess(),
             savePanelPresenter: StubSavePanelPresenter(url: destination),
             settings: AppSettings()
@@ -635,15 +634,18 @@ final class MainWindowViewModelExportTests: XCTestCase {
             segments: [firstSegment, secondSegment]
         )
 
-        let srtViewModel = MainWindowViewModel(
+        let srtPresenter = StubSavePanelPresenter(url: srtDestination)
+        let srtViewModel = makeTestMainWindowViewModel(
             fileAccess: SecurityScopedFileAccess(),
-            savePanelPresenter: StubSavePanelPresenter(url: srtDestination),
+            savePanelPresenter: srtPresenter,
             settings: AppSettings()
         )
         srtViewModel.restoreTranscript(multiSegmentTranscript)
         srtViewModel.updateTranscriptText("編集後の前半\n編集後の後半")
         srtViewModel.exportTranscript(format: .srt)
 
+        XCTAssertEqual(srtPresenter.receivedAllowedFileExtensions, ["srt"])
+        XCTAssertTrue(srtPresenter.receivedDefaultFileName?.hasSuffix(".srt") == true)
         let srtContent = try String(contentsOf: srtDestination, encoding: .utf8)
         let expectedSRT = """
         1
@@ -662,7 +664,7 @@ final class MainWindowViewModelExportTests: XCTestCase {
         XCTAssertEqual(srtCommitted.segments.map(\.startTime), [0, 1.5])
         XCTAssertEqual(srtCommitted.segments.map(\.endTime), [1.5, 3.0])
 
-        let txtViewModel = MainWindowViewModel(
+        let txtViewModel = makeTestMainWindowViewModel(
             fileAccess: SecurityScopedFileAccess(),
             savePanelPresenter: StubSavePanelPresenter(url: txtDestination),
             settings: AppSettings()
@@ -681,7 +683,7 @@ final class MainWindowViewModelExportTests: XCTestCase {
     }
 
     private func makeViewModel(exportURL: URL?) -> MainWindowViewModel {
-        let viewModel = MainWindowViewModel(
+        let viewModel = makeTestMainWindowViewModel(
             fileAccess: SecurityScopedFileAccess(),
             savePanelPresenter: StubSavePanelPresenter(url: exportURL),
             settings: AppSettings()
@@ -706,10 +708,21 @@ final class MainWindowViewModelExportTests: XCTestCase {
     }
 }
 
-private struct StubSavePanelPresenter: SavePanelPresenting {
+@MainActor
+private final class StubSavePanelPresenter: SavePanelPresenting {
     let url: URL?
+    private(set) var receivedDefaultFileName: String?
+    private(set) var receivedAllowedFileExtensions: [String]?
+    private(set) var receivedInitialDirectoryURL: URL?
 
-    func presentSavePanel(defaultFileName: String, allowedContentTypes: [UTType], initialDirectoryURL: URL?) -> URL? {
-        url
+    init(url: URL?) {
+        self.url = url
+    }
+
+    func presentSavePanel(defaultFileName: String, allowedFileExtensions: [String], initialDirectoryURL: URL?) -> URL? {
+        receivedDefaultFileName = defaultFileName
+        receivedAllowedFileExtensions = allowedFileExtensions
+        receivedInitialDirectoryURL = initialDirectoryURL
+        return url
     }
 }

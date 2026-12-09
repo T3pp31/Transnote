@@ -276,3 +276,5 @@ final class AudioPlayerService {
         cancelStatusObservation()
     }
 }
+
+extension AudioPlayerService: AudioPlaying {}

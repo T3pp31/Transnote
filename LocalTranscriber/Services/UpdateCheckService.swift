@@ -1,17 +1,5 @@
 import Foundation
 
-struct UpdateOffer: Sendable, Equatable {
-    let latestVersion: String
-    let currentVersion: String
-    let downloadURL: URL
-    let sha256URL: URL?
-    let releaseNotes: String?
-}
-
-protocol UpdateChecking: Sendable {
-    func checkForUpdate() async -> UpdateOffer?
-}
-
 struct UpdateCheckService: UpdateChecking {
     private let config: AppConfig
     private let session: URLSession

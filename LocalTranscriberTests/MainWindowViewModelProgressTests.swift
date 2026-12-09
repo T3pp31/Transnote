@@ -43,7 +43,7 @@ final class MainWindowViewModelProgressTests: XCTestCase {
     ) -> MainWindowViewModel {
         let root = modelsRoot ?? isolatedRoot.appendingPathComponent("Models", isDirectory: true)
         let availability = modelAvailability ?? ModelAvailabilityService(modelsRoot: root)
-        return MainWindowViewModel(
+        return makeTestMainWindowViewModel(
             transcriber: transcriber,
             audioImportService: AudioImportService(importsRoot: isolatedRoot.appendingPathComponent("Imports", isDirectory: true)),
             fileAccess: SecurityScopedFileAccess(),
@@ -246,8 +246,7 @@ final class MainWindowViewModelProgressTests: XCTestCase {
             url: audioURL,
             fileName: audioURL.lastPathComponent,
             fileExtension: "wav",
-            fileSizeBytes: 64,
-            formattedFileSize: "64 bytes"
+            fileSizeBytes: 64
         )
         viewModel.simulateModelDownloadForTesting()
 
@@ -449,8 +448,7 @@ final class MainWindowViewModelProgressTests: XCTestCase {
             url: audioURL,
             fileName: audioURL.lastPathComponent,
             fileExtension: "wav",
-            fileSizeBytes: 64,
-            formattedFileSize: "64 bytes"
+            fileSizeBytes: 64
         )
         viewModel.downloadedModelIDs = []
 
@@ -481,8 +479,7 @@ final class MainWindowViewModelProgressTests: XCTestCase {
             url: audioURL,
             fileName: audioURL.lastPathComponent,
             fileExtension: "wav",
-            fileSizeBytes: 64,
-            formattedFileSize: "64 bytes"
+            fileSizeBytes: 64
         )
         XCTAssertNil(viewModel.startTranscriptionDisabledReason)
         XCTAssertTrue(viewModel.canStartTranscription)
@@ -495,8 +492,7 @@ final class MainWindowViewModelProgressTests: XCTestCase {
             url: audioURL,
             fileName: audioURL.lastPathComponent,
             fileExtension: "wav",
-            fileSizeBytes: 64,
-            formattedFileSize: "64 bytes"
+            fileSizeBytes: 64
         )
 
         XCTAssertTrue(viewModel.modelDownloadSuccessToastMessage().contains("文字起こしを開始"))
@@ -618,10 +614,26 @@ final class MainWindowViewModelProgressTests: XCTestCase {
         }
     }
 
+    func testCopyTranscriptCopiesCurrentEditedTextThroughSystemActions() {
+        let systemActions = SpySystemActions()
+        viewModel = makeTestMainWindowViewModel(
+            fileAccess: SecurityScopedFileAccess(),
+            settings: AppSettings(),
+            systemActions: systemActions
+        )
+        viewModel.restoreTranscript(Transcript(sourceFileName: "copy.wav", fullText: "元の本文"))
+        viewModel.updateTranscriptText("編集後の本文")
+
+        viewModel.copyTranscript()
+
+        XCTAssertEqual(systemActions.copiedTexts, ["編集後の本文"])
+        XCTAssertNotNil(viewModel.toast)
+    }
+
     // MARK: - Full Text & segment synchronization (#195)
 
     func testUpdateTranscriptTextSyncsMultiSegmentLinesOneToOne() {
-        viewModel = MainWindowViewModel(
+        viewModel = makeTestMainWindowViewModel(
             fileAccess: SecurityScopedFileAccess(),
             settings: AppSettings()
         )
@@ -644,7 +656,7 @@ final class MainWindowViewModelProgressTests: XCTestCase {
     }
 
     func testUpdateTranscriptTextSyncsInsertedAndDeletedLinesAnchoringUnchangedSegments() {
-        viewModel = MainWindowViewModel(
+        viewModel = makeTestMainWindowViewModel(
             fileAccess: SecurityScopedFileAccess(),
             settings: AppSettings()
         )
@@ -667,7 +679,7 @@ final class MainWindowViewModelProgressTests: XCTestCase {
     }
 
     func testUpdateTranscriptTextSyncsSingleLineEditAcrossMultipleSegments() {
-        viewModel = MainWindowViewModel(
+        viewModel = makeTestMainWindowViewModel(
             fileAccess: SecurityScopedFileAccess(),
             settings: AppSettings()
         )
@@ -1141,8 +1153,7 @@ final class MainWindowViewModelProgressTests: XCTestCase {
             url: audioURL,
             fileName: audioURL.lastPathComponent,
             fileExtension: "wav",
-            fileSizeBytes: 64,
-            formattedFileSize: "64 bytes"
+            fileSizeBytes: 64
         )
         viewModel.downloadedModelIDs = ["base"]
     }

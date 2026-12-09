@@ -18,14 +18,21 @@ final class HistorySearchViewModel: ObservableObject {
     private var searchTaskGeneration: Int?
 
     init(
-        historyStore: HistoryStore = HistoryStore(),
+        historyStore: (any TranscriptSearching)? = nil,
         searchHistory: (@Sendable (String) -> [Transcript])? = nil,
         waitForDebounce: @escaping @Sendable () async throws -> Void = {
             try await Task.sleep(nanoseconds: AppConfig.shared.historySearchDebounceNanoseconds)
         }
     ) {
         // 同じストアを保持し、検索語が変わってもデコード・正規化キャッシュを再利用する。
-        self.searchHistory = searchHistory ?? { query in historyStore.search(query: query) }
+        if let searchHistory {
+            self.searchHistory = searchHistory
+        } else if let historyStore {
+            self.searchHistory = { query in historyStore.search(query: query) }
+        } else {
+            // production では必ず historyStore を注入する。未注入は検索を空結果に倒し、I/O を発生させない。
+            self.searchHistory = { _ in [] }
+        }
         self.waitForDebounce = waitForDebounce
     }
 

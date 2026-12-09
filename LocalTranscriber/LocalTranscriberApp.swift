@@ -1,3 +1,5 @@
+import AppKit
+import Combine
 import SwiftUI
 
 @MainActor
@@ -5,19 +7,47 @@ struct SharedDependencies {
     let fileAccess: SecurityScopedFileAccess
     let settings: AppSettings
     let updateCheckService: any UpdateChecking
+    let systemActions: any SystemActionPerforming
+    /// 検索・保存でデコードキャッシュを共有するため、全ウィンドウで同一インスタンスを使う。
+    let historyStore: HistoryStore
+    let appStorage: any AppStorageManaging
 
     static func makeDefault() -> SharedDependencies {
         SharedDependencies(
             fileAccess: SecurityScopedFileAccess(),
             settings: AppSettings(),
-            updateCheckService: UpdateCheckService()
+            updateCheckService: UpdateCheckService(),
+            systemActions: AppKitSystemActions(),
+            historyStore: HistoryStore(),
+            appStorage: AppDirectoriesStorageManager()
         )
     }
 
+    func copyDiagnostics() {
+        systemActions.copyText(AppDiagnostics.summary)
+    }
+
+    func makeAudioImportService() -> any AudioImporting {
+        AudioImportService()
+    }
+
     func makeMainWindowViewModel() -> MainWindowViewModel {
-        MainWindowViewModel(
+        let modelAvailability = ModelAvailabilityService()
+        return MainWindowViewModel(
+            transcriber: WhisperKitTranscriber(),
+            audioFileService: AudioFileService(),
+            audioImportService: AudioImportService(),
+            exportService: ExportService(),
             fileAccess: fileAccess,
-            settings: settings
+            savePanelPresenter: NSSavePanelPresenter(),
+            settings: settings,
+            modelAvailability: modelAvailability,
+            modelDownloadService: ModelDownloadService(modelAvailability: modelAvailability),
+            audioPlayer: AudioPlayerService(),
+            historyStore: historyStore,
+            fileExistsChecker: { FileManager.default.fileExists(atPath: $0) },
+            audioDurationLoader: AVAudioDurationLoader(),
+            systemActions: systemActions
         )
     }
 }
@@ -25,6 +55,7 @@ struct SharedDependencies {
 @main
 struct LocalTranscriberApp: App {
     private let sharedDependencies: SharedDependencies
+    private let becameActivePublisher: AnyPublisher<Void, Never>
     @StateObject private var updateChecker: UpdateCheckViewModel
 
     @MainActor
@@ -34,7 +65,8 @@ struct LocalTranscriberApp: App {
         _updateChecker = StateObject(
             wrappedValue: UpdateCheckViewModel(
                 updateChecker: sharedDependencies.updateCheckService,
-                settings: sharedDependencies.settings
+                settings: sharedDependencies.settings,
+                systemActions: sharedDependencies.systemActions
             )
         )
 
@@ -67,6 +99,11 @@ struct LocalTranscriberApp: App {
         for error in AppConfig.shared.validationErrors {
             AppLogger.error("AppConfig validation: \(error)", logger: AppLogger.general)
         }
+
+        becameActivePublisher = NotificationCenter.default
+            .publisher(for: NSApplication.didBecomeActiveNotification)
+            .map { _ in () }
+            .eraseToAnyPublisher()
     }
 
     var body: some Scene {
@@ -74,7 +111,12 @@ struct LocalTranscriberApp: App {
             MainWindowView(
                 makeViewModel: { sharedDependencies.makeMainWindowViewModel() },
                 settings: sharedDependencies.settings,
-                updateChecker: updateChecker
+                updateChecker: updateChecker,
+                audioImportService: sharedDependencies.makeAudioImportService(),
+                copyDiagnostics: sharedDependencies.copyDiagnostics,
+                transcriptSearcher: sharedDependencies.historyStore,
+                appStorage: sharedDependencies.appStorage,
+                becameActivePublisher: becameActivePublisher
             )
         }
         .defaultSize(width: 800, height: 680)

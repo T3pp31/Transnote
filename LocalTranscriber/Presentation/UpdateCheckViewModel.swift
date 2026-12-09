@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 
 @MainActor
@@ -7,15 +6,18 @@ final class UpdateCheckViewModel: ObservableObject {
 
     private let updateChecker: any UpdateChecking
     private let settings: any AppSettingsProviding
+    private let systemActions: any SystemActionPerforming
     private var hasCheckedOnLaunch = false
     private var checkGeneration = 0
 
     init(
         updateChecker: any UpdateChecking,
-        settings: any AppSettingsProviding
+        settings: any AppSettingsProviding,
+        systemActions: any SystemActionPerforming
     ) {
         self.updateChecker = updateChecker
         self.settings = settings
+        self.systemActions = systemActions
     }
 
     func checkOnLaunch() {
@@ -49,7 +51,7 @@ final class UpdateCheckViewModel: ObservableObject {
 
     func openDownloadPage() {
         guard let downloadURL = updateOffer?.downloadURL else { return }
-        NSWorkspace.shared.open(downloadURL)
+        systemActions.open(downloadURL)
         checkGeneration += 1
         updateOffer = nil
     }

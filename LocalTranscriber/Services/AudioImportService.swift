@@ -174,12 +174,17 @@ struct AudioImportService: Sendable {
         }
     }
 
-    /// ファイルが存在する場合のみ削除する。importFile の失敗時にストリームを閉じてから
-    /// 一時ファイルの残骸を取り除くためのヘルパー。失敗しても無視する。
-    func removeFileIfExistsIfFailed(_ url: URL) {
+    /// ファイルが存在する場合のみ削除する。
+    func removeFileIfExists(_ url: URL) throws {
         if fileManager.fileExists(atPath: url.path) {
-            try? fileManager.removeItem(at: url)
+            try fileManager.removeItem(at: url)
         }
+    }
+
+    /// importFile の失敗時にストリームを閉じてから一時ファイルの残骸を取り除く。
+    /// キャンセル後処理で失敗しても元のキャンセル完了を隠さないため無視する。
+    func removeFileIfExistsIfFailed(_ url: URL) {
+        try? removeFileIfExists(url)
     }
 
     private func isAlreadyImported(_ url: URL) -> Bool {
@@ -249,5 +254,11 @@ struct AudioImportService: Sendable {
                 try? fileManager.removeItem(at: url)
             }
         }
+    }
+}
+
+extension AudioImportService: AudioImporting {
+    func importFile(from sourceURL: URL, preferredFileName: String?) throws -> URL {
+        try importFile(from: sourceURL, preferredFileName: preferredFileName, isCancelled: { Task.isCancelled })
     }
 }

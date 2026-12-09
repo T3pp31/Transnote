@@ -20,7 +20,10 @@ final class SharedDependenciesTests: XCTestCase {
         let dependencies = SharedDependencies(
             fileAccess: fileAccess,
             settings: AppSettings(),
-            updateCheckService: UpdateCheckService()
+            updateCheckService: UpdateCheckService(),
+            systemActions: SpySystemActions(),
+            historyStore: HistoryStore(historyRoot: temporaryRoot),
+            appStorage: AppDirectoriesStorageManager()
         )
         let firstViewModel = dependencies.makeMainWindowViewModel()
         let secondViewModel = dependencies.makeMainWindowViewModel()
@@ -39,7 +42,10 @@ final class SharedDependenciesTests: XCTestCase {
         let dependencies = SharedDependencies(
             fileAccess: SecurityScopedFileAccess(),
             settings: settings,
-            updateCheckService: UpdateCheckService()
+            updateCheckService: UpdateCheckService(),
+            systemActions: SpySystemActions(),
+            historyStore: HistoryStore(historyRoot: temporaryRoot),
+            appStorage: AppDirectoriesStorageManager()
         )
         let firstViewModel = dependencies.makeMainWindowViewModel()
         let secondViewModel = dependencies.makeMainWindowViewModel()
@@ -54,8 +60,7 @@ final class SharedDependenciesTests: XCTestCase {
                 url: audioURL,
                 fileName: audioURL.lastPathComponent,
                 fileExtension: "wav",
-                fileSizeBytes: 64,
-                formattedFileSize: "64 bytes"
+                fileSizeBytes: 64
             )
             viewModel.refreshSelectedFileAvailability()
             viewModel.downloadedModelIDs = [targetModel.id]
@@ -64,6 +69,22 @@ final class SharedDependenciesTests: XCTestCase {
                 "composition root が注入した settings の変更が window ごとの ViewModel へ共有されること"
             )
         }
+    }
+
+    func testCopyDiagnosticsUsesInjectedSystemActions() {
+        let systemActions = SpySystemActions()
+        let dependencies = SharedDependencies(
+            fileAccess: SecurityScopedFileAccess(),
+            settings: AppSettings(),
+            updateCheckService: UpdateCheckService(),
+            systemActions: systemActions,
+            historyStore: HistoryStore(historyRoot: temporaryRoot),
+            appStorage: AppDirectoriesStorageManager()
+        )
+
+        dependencies.copyDiagnostics()
+
+        XCTAssertEqual(systemActions.copiedTexts, [AppDiagnostics.summary])
     }
 
     private func injectedFileAccess(in viewModel: MainWindowViewModel) -> SecurityScopedFileAccess? {
