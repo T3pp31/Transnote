@@ -469,7 +469,7 @@ final class MainWindowViewModel: ObservableObject {
         let modelName = model.whisperKitModelName
         let availability = modelAvailability
         modelDiskUsageTask?.cancel()
-        modelDiskUsageTask = Task { [weak self] in
+        modelDiskUsageTask = Task(priority: .utility) { [weak self] in
             let bytes = await offMainActor {
                 availability.diskUsage(whisperKitModelName: modelName)
             }

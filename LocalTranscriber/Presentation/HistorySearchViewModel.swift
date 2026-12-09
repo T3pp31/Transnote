@@ -54,7 +54,7 @@ final class HistorySearchViewModel: ObservableObject {
 
         // 同期 I/O は offMainActor で cooperative pool へ隔離しつつ、タスク階層と cancel 伝播を維持する。
         let searchHistory = searchHistory
-        let task = Task {
+        let task = Task(priority: .userInitiated) {
             await offMainActor { () -> [Transcript]? in
                 // 実行前にキャンセルされた走査は開始しない。実行中の走査は同期処理のため中断できない。
                 // キャンセルは「0件」と区別するため nil で表す。

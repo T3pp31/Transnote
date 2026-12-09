@@ -150,8 +150,8 @@ def main() -> int:
     if skipped:
         summary += f", {skipped} skipped (macOS only・未検証)"
     print(summary)
-    if args.full and skipped:
-        print("--full は macOS で実行してください。skip された検証は成功に含まれません。")
+    if skipped and (args.full or args.xctest or args.format):
+        print("skip された検証は成功に含まれません。これらの検証には macOS が必要です。")
         return 1
     return 0
 

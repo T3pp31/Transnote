@@ -492,6 +492,7 @@
     {
       "id": "ARCH-CONC-003",
       "layers": [
+        "app",
         "domain",
         "application",
         "presentation",
@@ -508,6 +509,7 @@
     {
       "id": "ARCH-CONC-004",
       "layers": [
+        "app",
         "domain",
         "application",
         "presentation",

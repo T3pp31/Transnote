@@ -463,6 +463,34 @@ class ArchitectureCheckerTests(unittest.TestCase):
             self.assertNotIn("Good.swift", stdout)
 
 
+    def test_force_operations_without_whitespace_are_detected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.make_config()
+            config["rules"].append({
+                "id": "TEST-FORCE",
+                "layers": ["services"],
+                "kind": "forbidden_symbols",
+                "symbols": ["try!", "as!"],
+                "message": "no force ops",
+                "fix": "use try",
+            })
+            self.write_fixture(
+                root,
+                {
+                    "LocalTranscriber/Services/Bad.swift": (
+                        "func f() {\n"
+                        "    let x = try!bar()\n"
+                        "    let y = z as! Baz\n"
+                        "}\n"
+                    ),
+                },
+                config=config,
+            )
+            status, stdout, _stderr = self.run_checker(root)
+            self.assertEqual(status, 1)
+            self.assertIn("TEST-FORCE", stdout)
+
     def test_scan_comments_rule_detects_comment_tokens(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
