@@ -231,6 +231,11 @@ def scan_file(path, root, config):
     lines = masked.splitlines()
     original_lines = original.splitlines()
     occurrences = []
+    declared_exemptions = {}
+    for line_number, line in enumerate(original_lines, start=1):
+        for rule_id in re.findall(r"architecture-exempt:\s*([A-Z0-9-]+)", line):
+            declared_exemptions.setdefault(rule_id, []).append(line_number)
+    used_exemptions = set()
 
     for rule in config["rules"]:
         if layer not in rule["layers"]:
@@ -241,6 +246,13 @@ def scan_file(path, root, config):
         scan_lines = original_lines if rule.get("scan_comments") else lines
 
         def add(line_number, symbol):
+            # 恒久的な封じ込め点は行単位のマーカーコメントで免除する。
+            # baseline（移行期の負債の台帳）とは区別し、マーカーがコードと一緒に動くようにする。
+            if line_number - 1 < len(original_lines):
+                original_line = original_lines[line_number - 1]
+                if f"architecture-exempt: {rule['id']}" in original_line:
+                    used_exemptions.add((relative, line_number, rule["id"]))
+                    return
             line_text = scan_lines[line_number - 1] if line_number - 1 < len(scan_lines) else ""
             occurrences.append(
                 Occurrence(
@@ -285,7 +297,12 @@ def scan_file(path, root, config):
                     for _ in expression.finditer(line):
                         add(line_number, name)
 
-    return occurrences
+    unused = []
+    for rule_id, line_numbers in declared_exemptions.items():
+        for line_number in line_numbers:
+            if (relative, line_number, rule_id) not in used_exemptions:
+                unused.append((relative, line_number, rule_id))
+    return occurrences, unused
 
 
 def scan(root, config):
@@ -296,18 +313,28 @@ def scan(root, config):
         if not source_root.is_dir():
             raise ValueError(f"source root not found: {source_root}")
         unclassified = []
+        unused_exemptions = []
         for path in sorted(source_root.rglob("*.swift")):
             relative = path.relative_to(root).as_posix()
             if layer_for(relative, config["layers"]) is None:
                 unclassified.append(relative)
             else:
-                occurrences.extend(scan_file(path, root, config))
+                file_occurrences, file_unused = scan_file(path, root, config)
+                occurrences.extend(file_occurrences)
+                unused_exemptions.extend(file_unused)
         if unclassified:
             raise ValueError(
                 "Swift files are not assigned to an architecture layer: "
                 + ", ".join(unclassified)
                 + ". Add the owning layer path to Config/architecture.json."
             )
+    if unused_exemptions:
+        details = ", ".join(f"{file}:{line} ({rule})" for file, line, rule in unused_exemptions)
+        raise ValueError(
+            "architecture-exempt markers no longer match any violation: "
+            + details
+            + ". Remove the stale markers, or restore the containment they documented."
+        )
     return occurrences
 
 

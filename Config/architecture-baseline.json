@@ -2,15 +2,6 @@
   "version": 1,
   "entries": [
     {
-      "rule": "ARCH-CONC-001",
-      "file": "LocalTranscriber/Infrastructure/ContinuousSleepClock.swift",
-      "symbol": "Task.sleep",
-      "line_hashes": [
-        "52f42b5420e4ef946de1"
-      ],
-      "reason": "Intentional containment point: SleepClock adapter is the single product-code sleep implementation."
-    },
-    {
       "rule": "ARCH-CONC-003",
       "file": "LocalTranscriber/Services/HistoryStore.swift",
       "symbol": "@unchecked Sendable",

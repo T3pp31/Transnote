@@ -463,6 +463,87 @@ class ArchitectureCheckerTests(unittest.TestCase):
             self.assertNotIn("Good.swift", stdout)
 
 
+    def test_exempt_marker_suppresses_violation_on_that_line(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.make_config()
+            config["rules"].append({
+                "id": "TEST-SLEEP",
+                "layers": ["services"],
+                "kind": "forbidden_symbols",
+                "symbols": ["Task.sleep"],
+                "message": "no direct sleep",
+                "fix": "use clock",
+            })
+            self.write_fixture(
+                root,
+                {
+                    "LocalTranscriber/Services/Clock.swift": (
+                        "func f() async throws {\n"
+                        "    try await Task.sleep(nanoseconds: 1) // architecture-exempt: TEST-SLEEP — containment point\n"
+                        "}\n"
+                    ),
+                },
+                config=config,
+            )
+            status, stdout, _stderr = self.run_checker(root)
+            self.assertEqual(status, 0, stdout)
+
+    def test_stale_exempt_marker_fails(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.make_config()
+            config["rules"].append({
+                "id": "TEST-SLEEP",
+                "layers": ["services"],
+                "kind": "forbidden_symbols",
+                "symbols": ["Task.sleep"],
+                "message": "no direct sleep",
+                "fix": "use clock",
+            })
+            self.write_fixture(
+                root,
+                {
+                    "LocalTranscriber/Services/Clock.swift": (
+                        "func f() {\n"
+                        "    let x = 1 // architecture-exempt: TEST-SLEEP — no violation here anymore\n"
+                        "}\n"
+                    ),
+                },
+                config=config,
+            )
+            status, stdout, stderr = self.run_checker(root)
+            self.assertNotEqual(status, 0)
+            self.assertIn("no longer match", stderr + stdout)
+
+    def test_exempt_marker_for_other_rule_does_not_suppress(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.make_config()
+            config["rules"].append({
+                "id": "TEST-SLEEP",
+                "layers": ["services"],
+                "kind": "forbidden_symbols",
+                "symbols": ["Task.sleep"],
+                "message": "no direct sleep",
+                "fix": "use clock",
+            })
+            self.write_fixture(
+                root,
+                {
+                    "LocalTranscriber/Services/Clock.swift": (
+                        "func f() async throws {\n"
+                        "    try await Task.sleep(nanoseconds: 1) // architecture-exempt: OTHER-RULE\n"
+                        "}\n"
+                    ),
+                },
+                config=config,
+            )
+            status, stdout, stderr = self.run_checker(root)
+            # 他ルール向けのマーカーでは抑制されない（違反報告または stale マーカー検出で失敗する）。
+            self.assertNotEqual(status, 0)
+            self.assertTrue("TEST-SLEEP" in stdout or "no longer match" in stderr, stdout + stderr)
+
     def test_force_operations_without_whitespace_are_detected(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
