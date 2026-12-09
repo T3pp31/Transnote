@@ -42,11 +42,13 @@ struct HistoryStore: Sendable {
             sourceFileName = try container.decode(String.self, forKey: .sourceFileName)
             createdAt = try container.decode(Date.self, forKey: .createdAt)
             fullText = try container.decode(String.self, forKey: .fullText)
-            let rawVersion = try container.decodeIfPresent(Int.self, forKey: .schemaVersion)
+            let rawVersion =
+                try container.decodeIfPresent(Int.self, forKey: .schemaVersion)
                 ?? Transcript.currentSchemaVersion
             guard rawVersion >= 1, rawVersion <= Transcript.currentSchemaVersion else {
                 throw DecodingError.dataCorrupted(
-                    .init(codingPath: container.codingPath, debugDescription: "Unsupported schemaVersion: \(rawVersion)")
+                    .init(
+                        codingPath: container.codingPath, debugDescription: "Unsupported schemaVersion: \(rawVersion)")
                 )
             }
             schemaVersion = rawVersion
@@ -132,11 +134,13 @@ struct HistoryStore: Sendable {
         isCancelled: @Sendable () -> Bool = { Task.isCancelled }
     ) -> [Transcript] {
         guard limit > 0, !isCancelled() else { return [] }
-        guard let enumerator = fileManager.enumerator(
-            at: historyRoot,
-            includingPropertiesForKeys: [.isRegularFileKey],
-            options: [.skipsHiddenFiles]
-        ) else { return [] }
+        guard
+            let enumerator = fileManager.enumerator(
+                at: historyRoot,
+                includingPropertiesForKeys: [.isRegularFileKey],
+                options: [.skipsHiddenFiles]
+            )
+        else { return [] }
 
         var candidates: [(url: URL, createdAt: Date)] = []
         for case let url as URL in enumerator {
@@ -165,10 +169,11 @@ struct HistoryStore: Sendable {
 
     private func fileVersion(at url: URL) -> FileVersion? {
         guard let attributes = try? fileManager.attributesOfItem(atPath: url.path),
-              attributes[.type] as? FileAttributeType == .typeRegular,
-              let date = attributes[.modificationDate] as? Date,
-              let size = attributes[.size] as? NSNumber,
-              let number = attributes[.systemFileNumber] as? NSNumber else { return nil }
+            attributes[.type] as? FileAttributeType == .typeRegular,
+            let date = attributes[.modificationDate] as? Date,
+            let size = attributes[.size] as? NSNumber,
+            let number = attributes[.systemFileNumber] as? NSNumber
+        else { return nil }
         return FileVersion(
             modificationTime: date.timeIntervalSince1970, size: size.uint64Value, fileNumber: number.uint64Value
         )
@@ -197,8 +202,9 @@ struct HistoryStore: Sendable {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         if let data = try? Data(contentsOf: recentMetadataURL(for: url)),
-           let metadata = try? decoder.decode(RecentMetadata.self, from: data),
-           metadata.fileVersion == version {
+            let metadata = try? decoder.decode(RecentMetadata.self, from: data),
+            metadata.fileVersion == version
+        {
             return metadata.createdAt
         }
 
@@ -229,11 +235,13 @@ struct HistoryStore: Sendable {
             // ロック待機中に新しい検索へ切り替わった場合は、走査を行わず即座に打ち切る。
             guard !isCancelled() else { return [] }
             let resourceKeys: Set<URLResourceKey> = [.isRegularFileKey, .contentModificationDateKey, .fileSizeKey]
-            guard let enumerator = fileManager.enumerator(
-                at: historyRoot,
-                includingPropertiesForKeys: Array(resourceKeys),
-                options: [.skipsHiddenFiles]
-            ) else {
+            guard
+                let enumerator = fileManager.enumerator(
+                    at: historyRoot,
+                    includingPropertiesForKeys: Array(resourceKeys),
+                    options: [.skipsHiddenFiles]
+                )
+            else {
                 searchCache.removeAllLocked()
                 return []
             }
@@ -247,9 +255,10 @@ struct HistoryStore: Sendable {
             for case let url as URL in enumerator {
                 guard !isCancelled() else { return [] }
                 guard let values = try? url.resourceValues(forKeys: resourceKeys),
-                      values.isRegularFile == true,
-                      let modificationDate = values.contentModificationDate,
-                      let fileSize = values.fileSize else { continue }
+                    values.isRegularFile == true,
+                    let modificationDate = values.contentModificationDate,
+                    let fileSize = values.fileSize
+                else { continue }
                 candidates.append(Candidate(url: url, modificationDate: modificationDate, fileSize: fileSize))
             }
             candidates.sort { $0.modificationDate > $1.modificationDate }
@@ -290,7 +299,8 @@ struct HistoryStore: Sendable {
                 }
 
                 guard let createdAt = entry.createdAt,
-                      entry.normalizedText.contains(normalized) || entry.normalizedFileName.contains(normalized) else {
+                    entry.normalizedText.contains(normalized) || entry.normalizedFileName.contains(normalized)
+                else {
                     continue
                 }
                 matches.append((url: url, createdAt: createdAt))
@@ -312,7 +322,6 @@ struct HistoryStore: Sendable {
         }
         return results
     }
-
 
     func delete(_ transcript: Transcript) {
         Self.metadataLock.lock()

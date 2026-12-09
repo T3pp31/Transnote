@@ -24,7 +24,7 @@ features:
     summary: 文字起こしを開始し、進捗・部分テキストを表示、キャンセルできる
     user_surface: メイン画面の開始ボタン・進捗表示・キャンセル
     verify:
-      automated: [MainWindowViewModelProgressTests, WorkflowReducerTests]
+      automated: [MainWindowViewModelProgressTests, WorkflowReducerTests, ReducerPropertyTests]
       manual: null
 
   - id: transcript-edit
@@ -32,7 +32,7 @@ features:
     summary: 全文とセグメントを編集し、同期された状態を保つ
     user_surface: 結果エリアのテキスト編集・セグメント編集
     verify:
-      automated: [MainWindowViewModelProgressTests, DocumentReducerTests]
+      automated: [MainWindowViewModelProgressTests, DocumentReducerTests, ReducerPropertyTests]
       manual: null
 
   - id: transcript-playback
@@ -40,7 +40,7 @@ features:
     summary: セグメントをクリックして該当位置を再生し、再生位置を表示する
     user_surface: セグメント行・再生コントロール
     verify:
-      automated: [AudioPlayerServiceTests, PlaybackReducerTests]
+      automated: [AudioPlayerServiceTests, PlaybackReducerTests, ReducerPropertyTests]
       manual: null
 
   - id: transcript-export

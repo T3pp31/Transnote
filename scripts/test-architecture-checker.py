@@ -560,7 +560,7 @@ class ArchitectureCheckerTests(unittest.TestCase):
                 {
                     "LocalTranscriber/Services/Clock.swift": (
                         "func f() async throws {\n"
-                        "    try await Task.sleep(nanoseconds: 1) // architecture-exempt: OTHER-RULE\n"
+                        "    try await Task.sleep(nanoseconds: 1) // architecture-exempt: OTHER-RULE — another rule containment\n"
                         "}\n"
                     ),
                 },
@@ -659,6 +659,74 @@ class ArchitectureCheckerTests(unittest.TestCase):
             )
             status, stdout, _stderr = self.run_checker(root)
             self.assertEqual(status, 0, stdout)
+
+    def test_exempt_marker_without_reason_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.make_config()
+            config["rules"].append({
+                "id": "TEST-SLEEP",
+                "layers": ["services"],
+                "kind": "forbidden_symbols",
+                "symbols": ["Task.sleep"],
+                "message": "no direct sleep",
+                "fix": "use clock",
+            })
+            self.write_fixture(
+                root,
+                {
+                    "LocalTranscriber/Services/Clock.swift": (
+                        "func f() async throws {\n"
+                        "    try await Task.sleep(nanoseconds: 1) // architecture-exempt: TEST-SLEEP\n"
+                        "}\n"
+                    ),
+                },
+                config=config,
+            )
+            status, _stdout, stderr = self.run_checker(root)
+            self.assertEqual(status, 2)
+            self.assertIn("must include a justification", stderr)
+
+    def test_comments_only_pattern_ignores_code_and_strings_but_flags_comments(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.make_config()
+            config["rules"].append({
+                "id": "TEST-EXCUSE",
+                "layers": ["services"],
+                "kind": "forbidden_patterns",
+                "comments_only": True,
+                "case_insensitive": True,
+                "patterns": [
+                    {"name": "excuse", "pattern": r"\bworkaround\b|とりあえず"}
+                ],
+                "message": "no excuse comments",
+                "fix": "fix root cause",
+            })
+            self.write_fixture(
+                root,
+                {
+                    "LocalTranscriber/Services/Good.swift": (
+                        "struct Good {\n"
+                        "    let workaroundCount = 1\n"
+                        "    let label = \"とりあえず\"\n"
+                        "}\n"
+                    ),
+                    "LocalTranscriber/Services/Bad.swift": (
+                        "struct Bad {\n"
+                        "    // Workaround for flaky state\n"
+                        "    /* とりあえず無視 */\n"
+                        "    let ok = true\n"
+                        "}\n"
+                    ),
+                },
+                config=config,
+            )
+            status, stdout, _stderr = self.run_checker(root)
+            self.assertEqual(status, 1)
+            self.assertIn("Bad.swift:2: TEST-EXCUSE: excuse", stdout)
+            self.assertIn("Bad.swift:3: TEST-EXCUSE: excuse", stdout)
+            self.assertNotIn("Good.swift", stdout)
 
 
 if __name__ == "__main__":

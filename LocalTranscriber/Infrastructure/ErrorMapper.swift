@@ -89,8 +89,8 @@ enum ErrorMapper {
             }
             switch urlError.code {
             case .notConnectedToInternet, .networkConnectionLost,
-                 .timedOut, .cannotFindHost, .cannotConnectToHost,
-                 .dnsLookupFailed, .resourceUnavailable:
+                .timedOut, .cannotFindHost, .cannotConnectToHost,
+                .dnsLookupFailed, .resourceUnavailable:
                 return NSLocalizedString(
                     "モデルのダウンロードに失敗しました。ネットワーク接続を確認してください。",
                     comment: "Model download network failure"

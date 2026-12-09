@@ -146,8 +146,9 @@ struct TranscriptionProgressDisplay: Equatable {
                 detail = detail.isEmpty ? resume : "\(detail) · \(resume)"
             }
             if let completed = update.completedUnitCount,
-               let total = update.totalUnitCount,
-               total > 0 {
+                let total = update.totalUnitCount,
+                total > 0
+            {
                 byteCountFormatterLock.lock()
                 defer { byteCountFormatterLock.unlock() }
                 let completedText = byteCountFormatter.string(fromByteCount: completed)
@@ -181,10 +182,11 @@ struct TranscriptionProgressDisplay: Equatable {
             // 実際の処理は WhisperKit が音声ファイルを読み込み、モデルの前処理（MelSpectrogram 等）を
             // 行う段階。画面上ではその内容が分かる文言にする。
             if let modelName = update.modelDisplayName, !modelName.isEmpty {
-                return "\(modelName) · " + NSLocalizedString(
-                    "音声を読み込んでいます（モデルの前処理）",
-                    comment: "Converting audio progress guidance"
-                )
+                return "\(modelName) · "
+                    + NSLocalizedString(
+                        "音声を読み込んでいます（モデルの前処理）",
+                        comment: "Converting audio progress guidance"
+                    )
             }
             return NSLocalizedString(
                 "音声を読み込んでいます（モデルの前処理）",

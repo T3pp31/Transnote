@@ -14,10 +14,11 @@ struct SharedDependencies {
     let sleepClock: any SleepClock
 
     static func makeDefault() -> SharedDependencies {
-        SharedDependencies(
+        let config = AppConfig.shared
+        return SharedDependencies(
             fileAccess: SecurityScopedFileAccess(),
-            settings: AppSettings(),
-            updateCheckService: UpdateCheckService(),
+            settings: AppSettings(config: config),
+            updateCheckService: UpdateCheckService(config: config, session: .shared),
             systemActions: AppKitSystemActions(),
             historyStore: HistoryStore(),
             appStorage: AppDirectoriesStorageManager(),
@@ -26,19 +27,20 @@ struct SharedDependencies {
     }
 
     func copyDiagnostics() {
-        systemActions.copyText(AppDiagnostics.summary)
+        systemActions.copyText(AppDiagnostics.summary(models: settings.models))
     }
 
     func makeAudioImportService() -> any AudioImporting {
-        AudioImportService()
+        AudioImportService(maxImportFileSizeBytes: AppConfig.shared.maxImportFileSizeBytes)
     }
 
     func makeMainWindowViewModel() -> MainWindowViewModel {
+        let config = AppConfig.shared
         let modelAvailability = ModelAvailabilityService()
         return MainWindowViewModel(
             transcriber: WhisperKitTranscriber(),
-            audioFileService: AudioFileService(),
-            audioImportService: AudioImportService(),
+            audioFileService: AudioFileService(supportedExtensions: config.supportedExtensions),
+            audioImportService: AudioImportService(maxImportFileSizeBytes: config.maxImportFileSizeBytes),
             exportService: ExportService(),
             fileAccess: fileAccess,
             savePanelPresenter: NSSavePanelPresenter(),

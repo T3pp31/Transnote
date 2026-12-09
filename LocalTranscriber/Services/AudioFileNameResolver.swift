@@ -7,25 +7,28 @@ enum AudioFileNameResolver {
         preferredFileName: String? = nil,
         suggestedName: String? = nil,
         typeIdentifiers: [String] = [],
-        supportedExtensions: [String] = AppConfig.shared.supportedExtensions
+        supportedExtensions: [String] = AppConfig.defaultSupportedExtensions
     ) -> String {
         let supported = Set(supportedExtensions.map { $0.lowercased() })
 
         if let preferredFileName,
-           let sanitized = sanitizeFileName(preferredFileName),
-           isUsableFileName(sanitized, supportedExtensions: supported) {
+            let sanitized = sanitizeFileName(preferredFileName),
+            isUsableFileName(sanitized, supportedExtensions: supported)
+        {
             return sanitized
         }
 
         if let suggestedName,
-           let sanitized = sanitizeFileName(suggestedName),
-           isUsableFileName(sanitized, supportedExtensions: supported) {
+            let sanitized = sanitizeFileName(suggestedName),
+            isUsableFileName(sanitized, supportedExtensions: supported)
+        {
             return sanitized
         }
 
         let component = sourceURL.lastPathComponent
         if let sanitized = sanitizeFileName(component),
-           isUsableFileName(sanitized, supportedExtensions: supported) {
+            isUsableFileName(sanitized, supportedExtensions: supported)
+        {
             return sanitized
         }
 
@@ -49,7 +52,8 @@ enum AudioFileNameResolver {
         if fileName.contains("/") || fileName.contains("\\") {
             let components = fileName.split { $0 == "/" || $0 == "\\" }
             guard !components.isEmpty,
-                  !components.contains(where: { $0 == ".." || $0 == "." }) else {
+                !components.contains(where: { $0 == ".." || $0 == "." })
+            else {
                 return nil
             }
             let last = String(components.last!)
@@ -88,13 +92,15 @@ enum AudioFileNameResolver {
     ) -> String? {
         for identifier in typeIdentifiers {
             if let mapped = knownTypeExtensions[identifier]?.lowercased(),
-               supportedExtensions.contains(mapped) {
+                supportedExtensions.contains(mapped)
+            {
                 return mapped
             }
 
             guard let type = UTType(identifier),
-                  let ext = type.preferredFilenameExtension?.lowercased(),
-                  supportedExtensions.contains(ext) else {
+                let ext = type.preferredFilenameExtension?.lowercased(),
+                supportedExtensions.contains(ext)
+            else {
                 continue
             }
             return ext
@@ -116,9 +122,10 @@ enum AudioFileNameResolver {
         supportedExtensions: Set<String>
     ) -> String? {
         guard let values = try? url.resourceValues(forKeys: [.contentTypeKey]),
-              let contentType = values.contentType,
-              let ext = contentType.preferredFilenameExtension?.lowercased(),
-              supportedExtensions.contains(ext) else {
+            let contentType = values.contentType,
+            let ext = contentType.preferredFilenameExtension?.lowercased(),
+            supportedExtensions.contains(ext)
+        else {
             return nil
         }
         return ext
@@ -137,10 +144,11 @@ enum AudioFileNameResolver {
             return nil
         }
 
-        guard data.count >= 8, String(data: data[4 ..< 8], encoding: .ascii) == "ftyp" else {
+        guard data.count >= 8, String(data: data[4..<8], encoding: .ascii) == "ftyp" else {
             if data.count >= 12,
-               String(data: data[0 ..< 4], encoding: .ascii) == "RIFF",
-               String(data: data[8 ..< 12], encoding: .ascii) == "WAVE" {
+                String(data: data[0..<4], encoding: .ascii) == "RIFF",
+                String(data: data[8..<12], encoding: .ascii) == "WAVE"
+            {
                 return supportedExtensions.contains("wav") ? "wav" : nil
             }
             if data.prefix(3) == Data("ID3".utf8) || (data.count >= 2 && data[0] == 0xFF && (data[1] & 0xE0) == 0xE0) {
@@ -156,7 +164,7 @@ enum AudioFileNameResolver {
             return supportedExtensions.contains("m4a") ? "m4a" : nil
         }
 
-        let brand = String(data: data[8 ..< 12], encoding: .ascii) ?? ""
+        let brand = String(data: data[8..<12], encoding: .ascii) ?? ""
         if brand.hasPrefix("M4A") || brand == "mp42" || brand == "isom" || brand == "M4B " {
             return supportedExtensions.contains("m4a") ? "m4a" : nil
         }

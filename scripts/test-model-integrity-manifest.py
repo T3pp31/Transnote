@@ -27,18 +27,11 @@ def parse_manifest():
         raise AssertionError("40 hex chars の pinned revision が見つかりません")
 
     manifest = {}
-    current_model = None
-    for line in block.splitlines():
-        model_match = re.match(r'        "([^"]+)": \[', line)
-        if model_match:
-            current_model = model_match.group(1)
-            manifest[current_model] = {}
-            continue
-        if line == "        ],":
-            current_model = None
-            continue
-        file_match = re.match(r'            "([^"]+)": "([0-9a-f]{64})",', line)
-        if file_match and current_model:
+    for model_match in re.finditer(r'^\s+"([^"]+)": \[\n(.*?)\n\s+\],$', block, re.MULTILINE | re.DOTALL):
+        current_model = model_match.group(1)
+        body = model_match.group(2)
+        manifest[current_model] = {}
+        for file_match in re.finditer(r'"([^"]+)":\s*"([0-9a-f]{64})",', body):
             path, sha256 = file_match.groups()
             if path in manifest[current_model]:
                 raise AssertionError(f"duplicate manifest path: {current_model}/{path}")

@@ -11,8 +11,8 @@ struct UpdateCheckService: UpdateChecking {
     private static let cachedReleaseResponseKey = "updateCachedReleaseResponse"
 
     init(
-        config: AppConfig = .shared,
-        session: URLSession = .shared,
+        config: AppConfig = AppConfig(),
+        session: URLSession = URLSession(configuration: .default),
         currentVersionProvider: @escaping @Sendable () -> String = { AppVersion.current() },
         checkInterval: TimeInterval = 6 * 60 * 60,
         defaults: UserDefaults = .standard
@@ -34,7 +34,8 @@ struct UpdateCheckService: UpdateChecking {
 
         // 前回確認から間隔内ならスキップ（起動ごとの API 呼び出しを防ぐ）
         if let lastCheck = defaults.object(forKey: "lastUpdateCheckDate") as? Date,
-           Date().timeIntervalSince(lastCheck) < checkInterval {
+            Date().timeIntervalSince(lastCheck) < checkInterval
+        {
             return nil
         }
 
@@ -111,9 +112,10 @@ struct UpdateCheckService: UpdateChecking {
 
     private func cachedValidatedRelease() -> GitHubRelease? {
         guard let data = defaults.data(forKey: Self.cachedReleaseResponseKey),
-              data.count <= Self.maxResponseSize,
-              let release = try? JSONDecoder().decode(GitHubRelease.self, from: data),
-              isValidRepository(release) else {
+            data.count <= Self.maxResponseSize,
+            let release = try? JSONDecoder().decode(GitHubRelease.self, from: data),
+            isValidRepository(release)
+        else {
             return nil
         }
         return release
@@ -166,7 +168,8 @@ struct UpdateCheckService: UpdateChecking {
     /// `repository.full_name` がある場合は期待値と一致すること。欠落・一致いずれでも `html_url` は必ず検証する。
     private func isValidRepository(_ release: GitHubRelease) -> Bool {
         if let fullName = release.repository?.fullName,
-           fullName != config.expectedGitHubRepository {
+            fullName != config.expectedGitHubRepository
+        {
             return false
         }
         return UpdateRepositoryValidator.matchesReleaseHTMLURL(

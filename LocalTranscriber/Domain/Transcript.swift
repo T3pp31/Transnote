@@ -45,7 +45,8 @@ struct Transcript: Codable, Identifiable, Sendable {
 
     // 既存 JSON（schemaVersion なし）も読み込めるよう decodeIfPresent を使う。
     private enum CodingKeys: String, CodingKey {
-        case id, sourceFileName, language, createdAt, fullText, segments, modelID, sourceFileFingerprint, updatedAt, schemaVersion
+        case id, sourceFileName, language, createdAt, fullText, segments, modelID, sourceFileFingerprint, updatedAt,
+            schemaVersion
     }
 
     init(from decoder: Decoder) throws {
@@ -59,7 +60,8 @@ struct Transcript: Codable, Identifiable, Sendable {
         modelID = try container.decodeIfPresent(String.self, forKey: .modelID)
         sourceFileFingerprint = try container.decodeIfPresent(String.self, forKey: .sourceFileFingerprint)
         updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt)
-        let rawSchemaVersion = try container.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? Self.currentSchemaVersion
+        let rawSchemaVersion =
+            try container.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? Self.currentSchemaVersion
         guard rawSchemaVersion >= 1, rawSchemaVersion <= Self.currentSchemaVersion else {
             throw DecodingError.dataCorrupted(
                 .init(
@@ -81,7 +83,8 @@ struct Transcript: Codable, Identifiable, Sendable {
             return
         }
 
-        let normalized = newText
+        let normalized =
+            newText
             .replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
         if normalized.isEmpty {
@@ -118,7 +121,8 @@ struct Transcript: Codable, Identifiable, Sendable {
         }
         var suffix = 0
         while suffix < (oldCount - prefix) && suffix < (newCount - prefix)
-            && oldTexts[oldCount - 1 - suffix] == lines[newCount - 1 - suffix] {
+            && oldTexts[oldCount - 1 - suffix] == lines[newCount - 1 - suffix]
+        {
             suffix += 1
         }
 
@@ -168,7 +172,8 @@ struct Transcript: Codable, Identifiable, Sendable {
         let totalCount = text.count
         let textWeights = segments.map { Double($0.text.count) }
         let useTextWeights = textWeights.contains { $0 > 0 }
-        let weights: [Double] = useTextWeights
+        let weights: [Double] =
+            useTextWeights
             ? textWeights.map { max($0, 1.0) }
             : segments.map { max($0.endTime - $0.startTime, 0.001) }
         let totalWeight = weights.reduce(0, +)

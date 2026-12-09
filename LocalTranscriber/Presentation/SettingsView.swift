@@ -68,6 +68,7 @@ struct SettingsView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("設定を閉じる")
+                .accessibilityIdentifier(AccessibilityID.settingsCloseButton)
             }
             Text("各項目を選択した時点で自動保存されます。")
                 .font(.caption)
@@ -80,12 +81,13 @@ struct SettingsView: View {
 
             HStack {
                 Button("診断情報をコピー", action: onCopyDiagnostics)
-                .buttonStyle(.bordered)
+                    .buttonStyle(.bordered)
                 Spacer()
                 Button("閉じる") {
                     dismiss()
                 }
                 .keyboardShortcut(.cancelAction)
+                .accessibilityIdentifier(AccessibilityID.settingsFooterCloseButton)
             }
         }
         .padding(24)
@@ -198,7 +200,8 @@ struct SettingsView: View {
                     }
 
                     if let selectedModel = settings.selectedModel,
-                       !isModelDownloaded(selectedModel) {
+                        !isModelDownloaded(selectedModel)
+                    {
                         Button {
                             onDownloadSelectedModel()
                         } label: {
@@ -221,7 +224,8 @@ struct SettingsView: View {
                     }
 
                     if let selected = settings.selectedModel,
-                       isModelDownloaded(selected) {
+                        isModelDownloaded(selected)
+                    {
                         Button {
                             isConfirmingModelDelete = true
                         } label: {
@@ -299,23 +303,23 @@ struct SettingsView: View {
                 settings.persist()
             }
 
-                VStack(alignment: .leading, spacing: DesignTokens.Spacing.compactSpacing) {
-                    Text("既定のエクスポート形式")
-                        .font(.headline)
-                    Picker("形式", selection: $settings.defaultExportFormat) {
-                        ForEach(ExportFormat.allCases) { format in
-                            Text(format.displayName).tag(format)
-                        }
+            VStack(alignment: .leading, spacing: DesignTokens.Spacing.compactSpacing) {
+                Text("既定のエクスポート形式")
+                    .font(.headline)
+                Picker("形式", selection: $settings.defaultExportFormat) {
+                    ForEach(ExportFormat.allCases) { format in
+                        Text(format.displayName).tag(format)
                     }
-                    .pickerStyle(.menu)
-                    .frame(width: 200)
-                    .onChange(of: settings.defaultExportFormat) { _ in
-                        settings.persist()
-                    }
-                    Text("エクスポートメニューの初期表示に使用します。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                 }
+                .pickerStyle(.menu)
+                .frame(width: 200)
+                .onChange(of: settings.defaultExportFormat) { _ in
+                    settings.persist()
+                }
+                Text("エクスポートメニューの初期表示に使用します。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
 
             Toggle(
                 isOn: $settings.vadEnabled

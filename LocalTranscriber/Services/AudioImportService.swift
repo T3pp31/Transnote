@@ -23,7 +23,7 @@ struct AudioImportService: Sendable {
     init(
         importsRoot: URL = AppDirectories.importsDirectory,
         fileManager: FileManager = .default,
-        maxImportFileSizeBytes: Int64 = AppConfig.shared.maxImportFileSizeBytes,
+        maxImportFileSizeBytes: Int64 = AppConfig.defaultMaxImportFileSizeBytes,
         copyBufferSize: Int = AudioImportService.defaultCopyBufferSize,
         makeOutputStream: @escaping OutputStreamFactory = { OutputStream(url: $0, append: false) }
     ) {
@@ -71,7 +71,8 @@ struct AudioImportService: Sendable {
 
         // 部分ファイルが Imports/ に残らないよう、一時ファイルへコピーしてから atomic rename する。
         // 一時ファイルは同一ディレクトリ（同一ボリューム）に置くことで moveItem を atomic にする。
-        let temporaryURL = importsRoot.appendingPathComponent(".\(destinationURL.lastPathComponent).tmp-\(UUID().uuidString)")
+        let temporaryURL = importsRoot.appendingPathComponent(
+            ".\(destinationURL.lastPathComponent).tmp-\(UUID().uuidString)")
         var importSucceeded = false
         defer {
             if !importSucceeded {
@@ -104,8 +105,9 @@ struct AudioImportService: Sendable {
     private func validateImportFile(at url: URL) throws {
         let attributes = try fileManager.attributesOfItem(atPath: url.path)
         guard attributes[.type] as? FileAttributeType == .typeRegular,
-              let fileSize = attributes[.size] as? NSNumber,
-              fileSize.int64Value >= 0 else {
+            let fileSize = attributes[.size] as? NSNumber,
+            fileSize.int64Value >= 0
+        else {
             throw AppError.fileAccessDenied
         }
         if fileSize.int64Value > maxImportFileSizeBytes {
@@ -224,7 +226,7 @@ struct AudioImportService: Sendable {
     }
 
     /// Imports/ 配下の古いインポートファイルを削除する。
-    /// 
+    ///
     /// 文字起こし完了後に元音声が不要になった場合や、失敗して残った一時ファイルが
     /// 蓄積しないよう、指定日数より古いファイルだけを対象にする。
     /// 一時ファイル（\.tmp- プレフィックス）も同様に対象とする。
@@ -234,11 +236,13 @@ struct AudioImportService: Sendable {
         }
 
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .contentModificationDateKey]
-        guard let enumerator = fileManager.enumerator(
-            at: importsRoot,
-            includingPropertiesForKeys: Array(keys),
-            options: []
-        ) else {
+        guard
+            let enumerator = fileManager.enumerator(
+                at: importsRoot,
+                includingPropertiesForKeys: Array(keys),
+                options: []
+            )
+        else {
             return
         }
 

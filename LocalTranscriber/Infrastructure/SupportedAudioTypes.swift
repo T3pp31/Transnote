@@ -31,7 +31,8 @@ enum SupportedAudioTypes {
         }
 
         if let resourceValues = try? url.resourceValues(forKeys: [.contentTypeKey]),
-           let contentType = resourceValues.contentType {
+            let contentType = resourceValues.contentType
+        {
             return extensionForContentType(contentType)
         }
 

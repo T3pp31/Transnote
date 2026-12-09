@@ -2,19 +2,21 @@ import Foundation
 
 enum TranscriptTextSanitizer {
     // 固定パターンは一度だけコンパイルし、進捗更新ごとに再生成しない。
-    private static let specialTokenExpressions = [
+    private static let specialTokenExpressions: [NSRegularExpression] = [
         #"<\|[^>|]*\|>"#,
         #"<｜[^>｜]*｜>"#,
-    ].map { try! NSRegularExpression(pattern: $0) }
+    ].compactMap { try? NSRegularExpression(pattern: $0) }
 
-    private static let removalExpressions = specialTokenExpressions + [
-        #"<\|"#,
-        #"\|>"#,
-        "<｜",
-        "｜>",
-    ].map { try! NSRegularExpression(pattern: $0) }
+    private static let removalExpressions: [NSRegularExpression] =
+        specialTokenExpressions
+        + [
+            #"<\|"#,
+            #"\|>"#,
+            "<｜",
+            "｜>",
+        ].compactMap { try? NSRegularExpression(pattern: $0) }
 
-    private static let repeatedSpacesExpression = try! NSRegularExpression(pattern: " +")
+    private static let repeatedSpacesExpression = try? NSRegularExpression(pattern: " +")
 
     static func containsSpecialTokenArtifacts(_ text: String) -> Bool {
         // 完全な特殊トークンも必ずこれらの区切りを含むため、正規表現での再走査は不要。
@@ -38,7 +40,7 @@ enum TranscriptTextSanitizer {
             }
         }
 
-        if result.range(of: "  ", options: .literal) != nil {
+        if result.range(of: "  ", options: .literal) != nil, let repeatedSpacesExpression {
             result = repeatedSpacesExpression.stringByReplacingMatches(
                 in: result,
                 range: NSRange(location: 0, length: result.utf16.count),
@@ -50,7 +52,8 @@ enum TranscriptTextSanitizer {
             return result
         }
         if CharacterSet.whitespacesAndNewlines.contains(first)
-            || CharacterSet.whitespacesAndNewlines.contains(last) {
+            || CharacterSet.whitespacesAndNewlines.contains(last)
+        {
             return result.trimmingCharacters(in: .whitespacesAndNewlines)
         }
         return result

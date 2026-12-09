@@ -2,15 +2,18 @@
 """エージェント検証用の単一CLI。低トークンで検証入口を統一する。
 
 使い方:
-  scripts/agent-verify --fast       Linux で実行可能な静的検証の全量（CI lint ジョブ相当 + architecture / feature-map / xcodeproj / release-scripts / localization）
-  scripts/agent-verify --xctest     macOS XCTest（run-tests.sh。macOSでのみ動作）
-  scripts/agent-verify --format     swift-format チェック（macOSのみ）
-  scripts/agent-verify --full       fast + xctest + format
-  scripts/agent-verify --list       検証項目と対象を一覧
+  scripts/agent-verify --fast           Linux/macOS で実行可能な静的検証の全量
+  scripts/agent-verify --xctest         macOS XCTest 全件（run-tests.sh ci）
+  scripts/agent-verify --ui-test        macOS XCUITest（LocalTranscriberUITests）
+  scripts/agent-verify --feature ID     docs/feature-map.yml の feature id に紐づく XCTest のみ実行
+  scripts/agent-verify --format         swift-format チェック（macOS のみ）
+  scripts/agent-verify --full           fast + xctest + format
+  scripts/agent-verify --list           検証項目と対象を一覧
   scripts/agent-verify --explain CHECK  個別検証の目的と修正指針
 """
 
 import argparse
+import importlib.util
 import platform
 import shutil
 import subprocess
@@ -19,11 +22,64 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
+
+def _load_feature_map_module():
+    module_path = ROOT / "scripts/check-feature-map.py"
+    spec = importlib.util.spec_from_file_location("check_feature_map", module_path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def resolve_feature_tests(feature_id: str, root: Path = ROOT) -> list[str]:
+    module = _load_feature_map_module()
+    data = module.load_feature_map(root / "docs/feature-map.yml")
+    features = data.get("features", []) if isinstance(data, dict) else []
+    available = []
+    for entry in features:
+        if not isinstance(entry, dict):
+            continue
+        fid = entry.get("id")
+        if fid:
+            available.append(fid)
+        if fid == feature_id:
+            verify = entry.get("verify") or {}
+            automated = verify.get("automated") or []
+            if not automated:
+                raise ValueError(
+                    f"feature '{feature_id}' has no automated XCTestCase entries in docs/feature-map.yml"
+                )
+            return list(automated)
+    raise ValueError(
+        f"unknown feature id '{feature_id}'. Available: {', '.join(sorted(available))}"
+    )
+
+
+def build_feature_test_command(feature_id: str, root: Path = ROOT) -> list[str]:
+    test_classes = resolve_feature_tests(feature_id, root=root)
+    command = [
+        "xcodebuild",
+        "test",
+        "-project",
+        "LocalTranscriber.xcodeproj",
+        "-scheme",
+        "LocalTranscriber",
+        "-destination",
+        "platform=macOS",
+        "CODE_SIGNING_ALLOWED=NO",
+        "-derivedDataPath",
+        "DerivedData",
+    ]
+    for cls in test_classes:
+        command.append(f"-only-testing:LocalTranscriberTests/{cls}")
+    return command
+
+
 CHECKS = {
     "architecture": {
         "command": ["python3", "scripts/check-architecture.py"],
         "linux": True,
-        "purpose": "層境界・禁止シンボル・singleton 利用の静的検査。baseline 外の新規違反を blocking。",
+        "purpose": "層境界・禁止シンボル・singleton・言い訳コメントの静的検査。baseline 外の新規違反を blocking。",
         "fix": "違反メッセージの fix 欄に従い port 注入や adapter へ移す。既存違反の解消時は --write-baseline で baseline を更新する。",
     },
     "architecture-tests": {
@@ -50,6 +106,18 @@ CHECKS = {
         "purpose": "docs/feature-map.yml の構造と、自動検証参照が実在の XCTestCase に解決されることの検査。",
         "fix": "テストクラス名をリネームしたら feature-map.yml 側も更新する。未自動化の機能は manual に理由を書く。",
     },
+    "state-chart": {
+        "command": ["python3", "scripts/generate-state-chart.py", "--check"],
+        "linux": True,
+        "purpose": "docs/state-chart.md が Application/*Reducer.swift の定義と同期していることの検査。",
+        "fix": "Reducer の Event/Effect を変更したら python3 scripts/generate-state-chart.py を実行して差分をコミットする。",
+    },
+    "state-chart-tests": {
+        "command": ["python3", "scripts/test_state_chart.py"],
+        "linux": True,
+        "purpose": "generate-state-chart.py の生成・ドリフト検知の回帰テスト。",
+        "fix": "State Chart 生成仕様を変更したら scripts/test_state_chart.py も更新する。",
+    },
     "xcodeproj": {
         "command": ["python3", "scripts/verify-xcode-project.py"],
         "linux": True,
@@ -73,6 +141,25 @@ CHECKS = {
         "linux": True,
         "purpose": "ローカライズキーと xcstrings の整合。",
         "fix": "UI 文字列を変更したら Localizable.xcstrings を更新する。",
+    },
+    "readme-version": {
+        "command": ["python3", "scripts/verify-readme-version.py"],
+        "linux": True,
+        "purpose": "README のバージョン表記と MARKETING_VERSION の整合。",
+        "fix": "README.md のバージョンを LocalTranscriber.xcodeproj の MARKETING_VERSION に揃える。",
+    },
+    "site": {
+        "command": ["bash", "scripts/verify-site.sh"],
+        "linux": True,
+        "requires_binary": "node",
+        "purpose": "site/ の設定同期と JavaScript テスト（node app.test.js）。",
+        "fix": "scripts/generate-site-config.py の再生成または site/app.js の修正を行う。",
+    },
+    "agent-verify-tests": {
+        "command": ["python3", "scripts/test_agent_verify.py"],
+        "linux": True,
+        "purpose": "agent-verify CLI 自体の回帰テスト（feature 解決・引数整合）。",
+        "fix": "agent-verify の仕様変更時は scripts/test_agent_verify.py を同時に更新する。",
     },
     "xcodeproj-verifier-tests": {
         "command": ["python3", "scripts/test_verify_xcode_project.py"],
@@ -107,7 +194,11 @@ CHECKS = {
         "fix": "allowlist の挙動を変えたらテスト側の期待も更新する。",
     },
     "py-compile": {
-        "command": ["python3", "-c", "import py_compile, glob; [py_compile.compile(f, doraise=True) for f in sorted(glob.glob('scripts/*.py')) + ['scripts/agent-verify']]"],
+        "command": [
+            "python3",
+            "-c",
+            "import py_compile, glob; [py_compile.compile(f, doraise=True) for f in sorted(glob.glob('scripts/*.py')) + ['scripts/agent-verify']]",
+        ],
         "linux": True,
         "purpose": "scripts 配下の Python ファイルの構文検査。",
         "fix": "構文エラーを修正する。新しい Python スクリプトは scripts/ 配下に置けば自動で対象になる。",
@@ -119,10 +210,30 @@ CHECKS = {
         "fix": "指摘行の空白を修正する。",
     },
     "xctest": {
-        "command": ["bash", "scripts/run-tests.sh"],
+        "command": ["bash", "scripts/run-tests.sh", "ci"],
         "linux": False,
         "purpose": "macOS XCTest 全件。feature-map の automated 参照はこの中で実行される。",
         "fix": "macOS で実行する。Linux ではアプリをコンパイルできない。",
+    },
+    "ui-test": {
+        "command": [
+            "xcodebuild",
+            "test",
+            "-project",
+            "LocalTranscriber.xcodeproj",
+            "-scheme",
+            "LocalTranscriber",
+            "-destination",
+            "platform=macOS",
+            "CODE_SIGNING_ALLOWED=YES",
+            "CODE_SIGN_IDENTITY=-",
+            "-derivedDataPath",
+            "DerivedData",
+            "-only-testing:LocalTranscriberUITests",
+        ],
+        "linux": False,
+        "purpose": "macOS XCUITest（LocalTranscriberUITests）による実画面ランタイム検証。",
+        "fix": "macOS で実行する。失敗時は UI 状態・AccessibilityID・テスト前提を確認する。runner が Gatekeeper に拒否される場合は DerivedData/Build/Products/Debug/LocalTranscriberUITests-Runner.app を削除して再実行する。",
     },
     "format": {
         "command": ["bash", "scripts/check-swift-format.sh"],
@@ -157,15 +268,35 @@ def run_check(name: str) -> str:
     return "pass"
 
 
-def main() -> int:
+def run_feature_check(feature_id: str) -> str:
+    try:
+        command = build_feature_test_command(feature_id)
+    except ValueError as error:
+        print(f"FAIL feature({feature_id}): {error}", file=sys.stderr)
+        return "fail"
+    if platform.system() != "Darwin":
+        print(f"SKIP feature({feature_id}): macOS が必要です（対象: {', '.join(resolve_feature_tests(feature_id))}）")
+        return "skip"
+    print(f"--- feature:{feature_id}")
+    result = subprocess.run(command, cwd=ROOT)
+    if result.returncode != 0:
+        print(f"FAIL feature:{feature_id}: 該当機能の XCTestCase を確認してください。")
+        return "fail"
+    print(f"PASS feature:{feature_id}")
+    return "pass"
+
+
+def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--fast", action="store_true", help="Linux で実行可能な全検証")
-    parser.add_argument("--xctest", action="store_true", help="macOS XCTest")
+    parser.add_argument("--fast", action="store_true", help="Linux/macOS で実行可能な静的検証の全量")
+    parser.add_argument("--xctest", action="store_true", help="macOS XCTest 全件")
+    parser.add_argument("--ui-test", action="store_true", help="macOS XCUITest")
+    parser.add_argument("--feature", action="append", metavar="ID", help="feature-map.yml の feature id に紐づく XCTest のみ実行")
     parser.add_argument("--format", action="store_true", help="swift-format チェック")
     parser.add_argument("--full", action="store_true", help="fast + xctest + format")
     parser.add_argument("--list", action="store_true", help="検証項目の一覧")
     parser.add_argument("--explain", metavar="CHECK", help="検証項目の目的と修正指針")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     if args.list:
         for name, check in CHECKS.items():
@@ -189,13 +320,19 @@ def main() -> int:
         selected += FAST
     if args.xctest or args.full:
         selected.append("xctest")
+    if args.ui_test:
+        selected.append("ui-test")
     if args.format or args.full:
         selected.append("format")
-    if not selected:
+    features = args.feature or []
+    if not selected and not features:
         parser.print_help()
         return 2
 
     results = {name: run_check(name) for name in selected}
+    for feature_id in features:
+        results[f"feature:{feature_id}"] = run_feature_check(feature_id)
+
     failures = [name for name, result in results.items() if result == "fail"]
     passed = sum(1 for result in results.values() if result == "pass")
     skipped = sum(1 for result in results.values() if result == "skip")
@@ -207,7 +344,7 @@ def main() -> int:
     if skipped:
         summary += f", {skipped} skipped (未検証。環境不足のため未実行)"
     print(summary)
-    if skipped and (args.full or args.xctest or args.format):
+    if skipped and (args.full or args.xctest or args.ui_test or args.format or features):
         print("skip された検証は成功に含まれません。これらの検証には macOS が必要です。")
         return 1
     return 0

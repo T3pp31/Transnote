@@ -58,7 +58,7 @@ expect_success 0 ''
 [[ ! -s "$WORK/stderr" ]] || fail 'clean lint produced an error message'
 echo 'PASS: clean lint succeeds'
 
-ALLOWLISTED='LocalTranscriber/Domain/AppSettings.swift:1:1: error: indentation'
+ALLOWLISTED='LocalTranscriberTests/LocalizedStringTestSupport.swift:1:1: error: indentation'
 expect_success 1 "$ALLOWLISTED"
 grep -q 'Swift format violations are limited to the temporary allowlist.' "$WORK/stderr" \
   || fail 'allowlisted violations were not accepted'
@@ -93,11 +93,11 @@ echo 'PASS: tool crash without error diagnostics fails'
 expect_unparseable_failure 127 'xcrun: command not found'
 echo 'PASS: tool lookup failure fails'
 
-expect_unparseable_failure 1 'LocalTranscriber/Domain/AppSettings.swift:1:1: note: indentation'
+expect_unparseable_failure 1 'LocalTranscriberTests/LocalizedStringTestSupport.swift:1:1: note: indentation'
 echo 'PASS: nonzero exit with unrecognized diagnostic format fails'
 
 # --strict は warning のみでも非ゼロになり、診断のパスは相対・絶対が混在する。
-ALLOWLISTED_WARNING='LocalTranscriber/Domain/AppSettings.swift:1:1: warning: [Indentation] indent by 4 spaces'
+ALLOWLISTED_WARNING='LocalTranscriberTests/LocalizedStringTestSupport.swift:1:1: warning: [Indentation] indent by 4 spaces'
 expect_success 1 "$ALLOWLISTED_WARNING"
 echo 'PASS: allowlisted strict-mode warnings succeed'
 
