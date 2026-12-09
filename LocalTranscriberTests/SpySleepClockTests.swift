@@ -66,8 +66,8 @@ final class SpySleepClockTests: XCTestCase {
                 attempts.increment()
                 throw URLError(.timedOut)
             },
-            retryDelayNanoseconds: { attempt in UInt64(attempt) * 1_000_000_000 },
             verifyModelIntegrity: { _, _ in },
+            retryDelayNanoseconds: { attempt in UInt64(attempt) * 1_000_000_000 },
             sleepClock: spy
         )
 
@@ -89,15 +89,17 @@ final class SpySleepClockTests: XCTestCase {
         let viewModel = makeTestMainWindowViewModel(sleepClock: spy)
 
         viewModel.showToast("テスト")
-        let expected = try XCTUnwrap(viewModel.feedbackState.toast?.dismissAfterNanoseconds)
+        XCTAssertNotNil(viewModel.toast)
+        // action なし toast の自動消滅時間（FeedbackReducerTests が 2.5s に固定している値）
+        let expected: UInt64 = 2_500_000_000
 
         // スパイは即時復帰するため、ポーリングで dismiss の完了を待つ。
         let deadline = Date().addingTimeInterval(3)
-        while viewModel.feedbackState.toast != nil, Date() < deadline {
+        while viewModel.toast != nil, Date() < deadline {
             await Task.yield()
         }
 
         XCTAssertEqual(spy.sleepCalls, [expected], "toast の dismissAfterNanoseconds がそのまま sleepClock へ渡ること")
-        XCTAssertNil(viewModel.feedbackState.toast, "sleep 完了後に toast が消えること")
+        XCTAssertNil(viewModel.toast, "sleep 完了後に toast が消えること")
     }
 }
