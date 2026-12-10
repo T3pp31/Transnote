@@ -84,4 +84,67 @@ extension MainWindowViewModelProgressTests {
         XCTAssertEqual(systemActions.copiedTexts, ["編集後の本文"])
         XCTAssertNotNil(viewModel.toast)
     }
+
+    func testRestoreTranscriptAndClearTemporaryRecoveryStopsPlaybackAndClearsTemporaryRecovery() throws {
+        viewModel = makeIsolatedViewModel()
+        try isolatedHistoryStore.saveTemporary(Transcript(sourceFileName: "old.wav", fullText: "古い復旧データ"))
+        viewModel.playingSegmentID = UUID()
+        viewModel.isSegmentPaused = true
+
+        viewModel.restoreTranscriptAndClearTemporary(
+            Transcript(sourceFileName: "restored.wav", fullText: "復元した本文")
+        )
+
+        XCTAssertNil(viewModel.playingSegmentID)
+        XCTAssertFalse(viewModel.isSegmentPaused)
+        XCTAssertNil(isolatedHistoryStore.loadTemporary())
+        XCTAssertEqual(viewModel.transcriptText, "復元した本文")
+    }
+
+    func testRestoreTranscriptAndClearTemporaryRecoveryDoesNothingWhileBusy() throws {
+        viewModel = makeIsolatedViewModel()
+        try isolatedHistoryStore.saveTemporary(Transcript(sourceFileName: "old.wav", fullText: "古い復旧データ"))
+        XCTAssertEqual(
+            viewModel.applyWorkflowEvent(.start(kind: .transcription, id: UUID())),
+            .started
+        )
+
+        viewModel.restoreTranscriptAndClearTemporary(
+            Transcript(sourceFileName: "restored.wav", fullText: "復元した本文")
+        )
+
+        XCTAssertNil(viewModel.currentTranscript)
+        XCTAssertEqual(viewModel.transcriptText, "")
+        XCTAssertEqual(viewModel.uiState, .idle)
+        XCTAssertTrue(viewModel.isBusy)
+        XCTAssertNotNil(isolatedHistoryStore.loadTemporary())
+    }
+
+    func testRestoreTranscriptClearsSelectedFileWhenSourceFileDoesNotMatch() {
+        viewModel = makeIsolatedViewModel()
+        viewModel.selectedFile = AudioFileInfo(
+            url: audioURL,
+            fileName: "current.wav",
+            fileExtension: "wav",
+            fileSizeBytes: 64
+        )
+
+        viewModel.restoreTranscript(Transcript(sourceFileName: "other.wav", fullText: "復元した本文"))
+
+        XCTAssertNil(viewModel.selectedFile)
+    }
+
+    func testRestoreTranscriptKeepsSelectedFileWhenSourceFileMatches() {
+        viewModel = makeIsolatedViewModel()
+        viewModel.selectedFile = AudioFileInfo(
+            url: audioURL,
+            fileName: "same.wav",
+            fileExtension: "wav",
+            fileSizeBytes: 64
+        )
+
+        viewModel.restoreTranscript(Transcript(sourceFileName: "same.wav", fullText: "復元した本文"))
+
+        XCTAssertEqual(viewModel.selectedFile?.fileName, "same.wav")
+    }
 }

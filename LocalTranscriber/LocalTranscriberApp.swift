@@ -137,17 +137,14 @@ struct LocalTranscriberApp: App {
         }
 
         let historyStore = sharedDependencies.historyStore
-        let launchRecoveryTranscriptID = historyStore.loadTemporary()?.id
         terminationObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification,
             object: nil,
             queue: nil
         ) { _ in
-            // 起動時に存在した復旧データはユーザーが復元/破棄を選ぶまで残し、
-            // 今回のセッションで作られた完了済みデータだけを正常終了時に無効化する。
-            if historyStore.loadTemporary()?.id != launchRecoveryTranscriptID {
-                historyStore.clearTemporary()
-            }
+            // 復旧データは完了結果の緊急用コピーで、通常は履歴にも残る。
+            // 正常終了を未復元データの暗黙の破棄とみなし、次回起動で誤って復旧アラートを出さないようにする。
+            historyStore.clearTemporary()
         }
 
         becameActivePublisher = NotificationCenter.default

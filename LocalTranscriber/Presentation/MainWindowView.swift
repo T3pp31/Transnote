@@ -66,8 +66,7 @@ struct MainWindowView: View {
         ) {
             Button("復元") {
                 if let transcript = recoveryTranscript {
-                    viewModel.restoreTranscript(transcript)
-                    viewModel.clearTemporaryTranscript()
+                    viewModel.restoreTranscriptAndClearTemporary(transcript)
                 }
                 recoveryTranscript = nil
             }
@@ -169,7 +168,7 @@ struct MainWindowView: View {
                 makeSearchModel: makeHistorySearchViewModel,
                 needsRestoreConfirmation: !viewModel.isTranscriptTextEmpty,
                 onRestore: { transcript in
-                    viewModel.restoreTranscript(transcript)
+                    viewModel.restoreTranscriptAndClearTemporary(transcript)
                     showingHistory = false
                 }
             )
