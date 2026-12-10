@@ -53,6 +53,13 @@ final class CrashRecoveryUITests: XCTestCase {
             UITestFixtureText.firstSegment,
             "復元されたセグメント本文が一致しません"
         )
+        let recoveryURL = UITestSupport.isolatedApplicationSupportDirectory
+            .appendingPathComponent("TempTranscripts", isDirectory: true)
+            .appendingPathComponent("recovery.json")
+        XCTAssertFalse(
+            FileManager.default.fileExists(atPath: recoveryURL.path),
+            "復元後も復旧用一時ファイルが残っています"
+        )
     }
 
     func testRecoveryAlertDiscardLeavesEmptyState() {
@@ -85,6 +92,37 @@ final class CrashRecoveryUITests: XCTestCase {
         XCTAssertFalse(
             container.waitForExistence(timeout: 1),
             "破棄したのに結果が復元されています"
+        )
+    }
+
+    // 復旧アラート表示中はアプリケーションシートが ⌘Q を受け付けないため、
+    // 未解決のまま正常終了する経路は UI E2E では到達できない。
+
+    func testCleanQuitAfterCompletionDoesNotShowRecoveryAlertOnRelaunch() {
+        let app = trackLaunchAndComplete()
+        let recoveryURL = UITestSupport.isolatedApplicationSupportDirectory
+            .appendingPathComponent("TempTranscripts", isDirectory: true)
+            .appendingPathComponent("recovery.json")
+        XCTAssertTrue(
+            FileManager.default.fileExists(atPath: recoveryURL.path),
+            "正常終了前に復旧用一時ファイルが作られていません"
+        )
+
+        XCTAssertTrue(UITestSupport.quitAndWait(app), "⌘Q でアプリを正常終了できませんでした")
+        launchedApp = nil
+
+        let relaunchedApp = trackLaunch(
+            scenario: UITestScenarioName.transcriptionSuccess,
+            resetState: false
+        )
+        XCTAssertFalse(
+            FileManager.default.fileExists(atPath: recoveryURL.path),
+            "正常終了後も復旧用一時ファイルが残っています"
+        )
+        let restoreButton = relaunchedApp.buttons["action-button-1"]
+        XCTAssertFalse(
+            restoreButton.waitForExistence(timeout: 10),
+            "正常完了・正常終了後の再起動でクラッシュ復旧アラートが表示されています"
         )
     }
 }

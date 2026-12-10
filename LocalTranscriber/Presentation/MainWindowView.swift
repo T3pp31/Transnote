@@ -66,8 +66,7 @@ struct MainWindowView: View {
         ) {
             Button("復元") {
                 if let transcript = recoveryTranscript {
-                    viewModel.restoreTranscript(transcript)
-                    viewModel.clearTemporaryTranscript()
+                    viewModel.restoreTranscriptAndClearTemporary(transcript)
                 }
                 recoveryTranscript = nil
             }
@@ -165,7 +164,14 @@ struct MainWindowView: View {
             )
         }
         .sheet(isPresented: $showingHistory) {
-            HistorySheet(makeSearchModel: makeHistorySearchViewModel)
+            HistorySheet(
+                makeSearchModel: makeHistorySearchViewModel,
+                needsRestoreConfirmation: !viewModel.isTranscriptTextEmpty,
+                onRestore: { transcript in
+                    viewModel.restoreTranscriptAndClearTemporary(transcript)
+                    showingHistory = false
+                }
+            )
         }
         .overlay(alignment: .top) {
             if let toast = viewModel.toast {

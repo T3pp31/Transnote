@@ -14,6 +14,9 @@ SPEC.loader.exec_module(CHECKER)
 ACCESSIBILITY = r'''
 enum AccessibilityID {
     static let emptyState = "main.emptyState"
+    static func historyRestoreButton(index: Int) -> String {
+        "history.restoreButton.\(index)"
+    }
     static func segmentRow(index: Int) -> String {
         "transcript.segmentRow.\(index)"
     }
@@ -23,6 +26,9 @@ enum AccessibilityID {
 UI_SUPPORT = r'''
 enum UITestID {
     static let emptyState = "main.emptyState"
+    static func historyRestoreButton(index: Int) -> String {
+        "history.restoreButton.\(index)"
+    }
     static func segmentRow(index: Int) -> String {
         "transcript.segmentRow.\(index)"
     }

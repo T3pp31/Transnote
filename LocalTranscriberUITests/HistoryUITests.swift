@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 
 /// 文字起こし履歴の保存・表示・検索の UI 経路を検証する。
@@ -96,5 +97,121 @@ final class HistoryUITests: XCTestCase {
         let historyList = app.descendants(matching: .any)[UITestID.historyList]
         let fileNameText = historyList.staticTexts[UITestFixtureText.audioFileName]
         XCTAssertFalse(fileNameText.exists, "未実行なのに履歴へ項目が表示されています")
+    }
+
+    func testSelectingHistoryRestoresTranscriptAfterConfirmation() {
+        let app = trackLaunchAndComplete()
+
+        let firstRow = app.descendants(matching: .any)[UITestID.segmentRow(index: 0)]
+        XCTAssertTrue(firstRow.waitForExistence(timeout: 5))
+        let textField = firstRow.textFields.firstMatch
+        textField.tap()
+        textField.typeKey("a", modifierFlags: [.command])
+        textField.typeText("edited current text")
+        XCTAssertEqual(textField.value as? String, "edited current text")
+
+        let historyButton = app.buttons[UITestID.historyButton]
+        XCTAssertTrue(historyButton.waitForExistence(timeout: 5))
+        historyButton.tap()
+
+        let searchField = app.textFields[UITestID.historySearchField]
+        XCTAssertTrue(searchField.waitForExistence(timeout: 10))
+        let list = app.descendants(matching: .any)[UITestID.historyList]
+        XCTAssertTrue(list.waitForExistence(timeout: 10), "履歴リストが見つかりません")
+        let historyRowButton = list.buttons[UITestID.historyRestoreButton(index: 0)]
+        XCTAssertTrue(
+            historyRowButton.waitForExistence(timeout: 10),
+            "履歴項目が復元操作として表示されませんでした"
+        )
+        historyRowButton.tap()
+
+        let replaceButton = app.buttons["action-button-1"]
+        XCTAssertTrue(
+            replaceButton.waitForExistence(timeout: 5),
+            "履歴復元前の置き換え確認が表示されませんでした"
+        )
+        let cancelButton = app.buttons["action-button-2"]
+        XCTAssertTrue(cancelButton.exists, "置き換え確認のキャンセルボタンが見つかりません")
+        cancelButton.tap()
+        XCTAssertTrue(searchField.exists, "キャンセル後に履歴シートが閉じています")
+        XCTAssertEqual(
+            firstRow.textFields.firstMatch.value as? String,
+            "edited current text",
+            "キャンセル後に編集中の内容が失われています"
+        )
+
+        historyRowButton.tap()
+        XCTAssertTrue(
+            replaceButton.waitForExistence(timeout: 5),
+            "履歴項目の再選択で置き換え確認が再表示されませんでした"
+        )
+        replaceButton.tap()
+
+        XCTAssertTrue(
+            UITestSupport.waitForDisappearance(searchField),
+            "履歴復元後に履歴シートが閉じられませんでした"
+        )
+        let restoredFirstRow = app.descendants(matching: .any)[UITestID.segmentRow(index: 0)]
+        XCTAssertTrue(
+            restoredFirstRow.waitForExistence(timeout: 5),
+            "履歴復元後のセグメント表示が見つかりません"
+        )
+        XCTAssertEqual(
+            restoredFirstRow.textFields.firstMatch.value as? String,
+            UITestFixtureText.firstSegment,
+            "履歴の原文ではなく編集中の内容が残っています"
+        )
+        let copyButton = app.buttons[UITestID.copyButton]
+        XCTAssertTrue(copyButton.waitForExistence(timeout: 5), "履歴復元後のコピーボタンが見つかりません")
+        copyButton.tap()
+        XCTAssertEqual(
+            NSPasteboard.general.string(forType: .string),
+            UITestFixtureText.fullText,
+            "履歴復元後の全文がコピーへ反映されていません"
+        )
+    }
+
+    func testSelectingHistoryWithoutCurrentTranscriptRestoresWithoutConfirmation() {
+        let app = trackLaunchAndComplete()
+        XCTAssertTrue(UITestSupport.quitAndWait(app), "⌘Q でアプリを正常終了できませんでした")
+        launchedApp = nil
+
+        let relaunchedApp = trackLaunch(
+            scenario: UITestScenarioName.transcriptionSuccess,
+            resetState: false
+        )
+        let historyButton = relaunchedApp.buttons[UITestID.historyButton]
+        XCTAssertTrue(historyButton.waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            UITestSupport.waitForEnabled(historyButton),
+            "履歴ボタンが有効になりませんでした"
+        )
+        historyButton.tap()
+
+        let searchField = relaunchedApp.textFields[UITestID.historySearchField]
+        XCTAssertTrue(searchField.waitForExistence(timeout: 10))
+        let list = relaunchedApp.descendants(matching: .any)[UITestID.historyList]
+        XCTAssertTrue(list.waitForExistence(timeout: 10), "履歴リストが見つかりません")
+        let historyRowButton = list.buttons[UITestID.historyRestoreButton(index: 0)]
+        XCTAssertTrue(
+            historyRowButton.waitForExistence(timeout: 10),
+            "履歴項目が復元操作として表示されませんでした"
+        )
+        historyRowButton.tap()
+
+        XCTAssertTrue(
+            UITestSupport.waitForDisappearance(searchField),
+            "本文が空の状態では確認なしで履歴復元できませんでした"
+        )
+        let restoredFirstRow = relaunchedApp.descendants(matching: .any)[UITestID.segmentRow(index: 0)]
+        XCTAssertTrue(
+            restoredFirstRow.waitForExistence(timeout: 5),
+            "履歴復元後のセグメント表示が見つかりません"
+        )
+        XCTAssertEqual(
+            restoredFirstRow.textFields.firstMatch.value as? String,
+            UITestFixtureText.firstSegment,
+            "履歴の本文が復元されていません"
+        )
     }
 }
