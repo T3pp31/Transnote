@@ -100,18 +100,27 @@ export -f xcodebuild xcrun
         settings = settings or DEFAULTS
         self.assertEqual(len(invocations), 1)
         args = invocations[0]
-        self.assertEqual(args[:10], [
+        self.assertEqual(args[:7], [
             "test", "-project", settings["PROJECT"],
             "-scheme", settings["SCHEME"], "-destination", "platform=macOS",
-            "CODE_SIGNING_ALLOWED=NO", "-derivedDataPath", settings["DERIVED_DATA_PATH"],
         ])
-        self.assertEqual(args[10], "-resultBundlePath")
-        self.assertTrue(args[11].endswith(f"/{mode}Tests.xcresult"), args[11])
+        signing = ["CODE_SIGNING_ALLOWED=NO"] if mode == "unit" else [
+            "CODE_SIGNING_ALLOWED=YES", "CODE_SIGN_IDENTITY=-",
+        ]
+        index = 7
+        self.assertEqual(args[index:index + len(signing)], signing)
+        index += len(signing)
+        self.assertEqual(args[index:index + 2], ["-derivedDataPath", settings["DERIVED_DATA_PATH"]])
+        index += 2
+        self.assertEqual(args[index], "-resultBundlePath")
+        self.assertTrue(args[index + 1].endswith(f"/{mode}Tests.xcresult"), args[index + 1])
+        index += 2
         # 完全一致で余分な除外や only-testing の混入も検出する。
-        self.assertCountEqual(args[12:], [DOWNLOAD, LOAD, UI] if mode == "ci" else [DOWNLOAD, LOAD])
+        expected_skips = [DOWNLOAD, LOAD, UI] if mode == "unit" else [DOWNLOAD, LOAD]
+        self.assertCountEqual(args[index:], expected_skips)
 
-    def test_modes_preserve_existing_test_selection(self):
-        for mode in ("ci", "release"):
+    def test_modes_select_expected_test_targets(self):
+        for mode in ("unit", "ci", "release"):
             with self.subTest(mode=mode):
                 result, invocations = self.run_script([mode])
                 self.assertEqual(result.returncode, 0, result.stderr)
@@ -123,7 +132,7 @@ export -f xcodebuild xcrun
             "SCHEME": "Scheme with spaces",
             "DERIVED_DATA_PATH": "Build output/DerivedData",
         }
-        for mode in ("ci", "release"):
+        for mode in ("unit", "ci", "release"):
             with self.subTest(mode=mode):
                 result, invocations = self.run_script([mode], overrides=settings)
                 self.assertEqual(result.returncode, 0, result.stderr)
@@ -138,7 +147,7 @@ export -f xcodebuild xcrun
                 self.assertEqual(invocations, [])
 
     def test_xcodebuild_failure_is_propagated(self):
-        for mode in ("ci", "release"):
+        for mode in ("unit", "ci", "release"):
             with self.subTest(mode=mode):
                 result, invocations = self.run_script([mode], exit_code=65)
                 self.assertEqual(result.returncode, 65, result.stderr)

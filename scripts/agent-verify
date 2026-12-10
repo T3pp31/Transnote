@@ -57,6 +57,8 @@ def resolve_feature_tests(feature_id: str, root: Path = ROOT) -> list[str]:
 
 def build_feature_test_command(feature_id: str, root: Path = ROOT) -> list[str]:
     test_classes = resolve_feature_tests(feature_id, root=root)
+    module = _load_feature_map_module()
+    targets = module.index_test_classes(root)
     command = [
         "xcodebuild",
         "test",
@@ -66,12 +68,20 @@ def build_feature_test_command(feature_id: str, root: Path = ROOT) -> list[str]:
         "LocalTranscriber",
         "-destination",
         "platform=macOS",
-        "CODE_SIGNING_ALLOWED=NO",
         "-derivedDataPath",
         "DerivedData",
     ]
+    includes_ui_tests = False
     for cls in test_classes:
-        command.append(f"-only-testing:LocalTranscriberTests/{cls}")
+        target = targets.get(cls, "LocalTranscriberTests")
+        if target == "LocalTranscriberUITests":
+            includes_ui_tests = True
+        command.append(f"-only-testing:{target}/{cls}")
+    # XCUITest の runner は署名が必要なため、UI テストを含む場合のみ ad-hoc 署名を有効化する。
+    if includes_ui_tests:
+        command += ["CODE_SIGNING_ALLOWED=YES", "CODE_SIGN_IDENTITY=-"]
+    else:
+        command.append("CODE_SIGNING_ALLOWED=NO")
     return command
 
 
@@ -105,6 +115,18 @@ CHECKS = {
         "linux": True,
         "purpose": "docs/feature-map.yml の構造と、自動検証参照が実在の XCTestCase に解決されることの検査。",
         "fix": "テストクラス名をリネームしたら feature-map.yml 側も更新する。未自動化の機能は manual に理由を書く。",
+    },
+    "ui-test-contract": {
+        "command": ["python3", "scripts/check-ui-test-contract.py"],
+        "linux": True,
+        "purpose": "アプリ側 AccessibilityID・シナリオ名・fixture 文言と UI テスト側定義の同期検査。",
+        "fix": "UI 識別子・シナリオ名・fixture 文言を変更したら AccessibilityID/UITestHarness と UITestSupport の両方を一致させる。",
+    },
+    "ui-test-contract-tests": {
+        "command": ["python3", "scripts/test_ui_test_contract_checker.py"],
+        "linux": True,
+        "purpose": "check-ui-test-contract.py の同期検出回帰テスト。",
+        "fix": "checker の契約範囲を変更したら scripts/test_ui_test_contract_checker.py も更新する。",
     },
     "state-chart": {
         "command": ["python3", "scripts/generate-state-chart.py", "--check"],
@@ -210,7 +232,7 @@ CHECKS = {
         "fix": "指摘行の空白を修正する。",
     },
     "xctest": {
-        "command": ["bash", "scripts/run-tests.sh", "ci"],
+        "command": ["bash", "scripts/run-tests.sh", "unit"],
         "linux": False,
         "purpose": "macOS XCTest 全件。feature-map の automated 参照はこの中で実行される。",
         "fix": "macOS で実行する。Linux ではアプリをコンパイルできない。",

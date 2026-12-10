@@ -15,10 +15,20 @@ struct SharedDependencies {
 
     static func makeDefault() -> SharedDependencies {
         let config = AppConfig.shared
+        let userDefaults: UserDefaults
+        #if DEBUG
+            if UITestHarness.isEnabled {
+                userDefaults = UITestHarness.makeUserDefaults()
+            } else {
+                userDefaults = .standard
+            }
+        #else
+            userDefaults = .standard
+        #endif
         return SharedDependencies(
-            fileAccess: SecurityScopedFileAccess(),
-            settings: AppSettings(config: config),
-            updateCheckService: UpdateCheckService(config: config, session: .shared),
+            fileAccess: SecurityScopedFileAccess(defaults: userDefaults),
+            settings: AppSettings(config: config, defaults: userDefaults),
+            updateCheckService: UpdateCheckService(config: config, session: .shared, defaults: userDefaults),
             systemActions: AppKitSystemActions(),
             historyStore: HistoryStore(),
             appStorage: AppDirectoriesStorageManager(),
@@ -37,17 +47,31 @@ struct SharedDependencies {
     func makeMainWindowViewModel() -> MainWindowViewModel {
         let config = AppConfig.shared
         let modelAvailability = ModelAvailabilityService()
+        var transcriber: any Transcriber = WhisperKitTranscriber()
+        var availabilityChecker: any ModelAvailabilityChecking = modelAvailability
+        var savePanelPresenter: any SavePanelPresenting = NSSavePanelPresenter()
+        var audioPlayer: any AudioPlaying = AudioPlayerService()
+        #if DEBUG
+            if let scenario = UITestHarness.scenario {
+                transcriber = UITestHarness.makeTranscriber(scenario: scenario, sleepClock: sleepClock)
+                availabilityChecker = UITestFakeModelAvailability()
+                savePanelPresenter = UITestFakeSavePanelPresenter()
+                // XCUITest は main queue の連続イベントを idle とみなせないため、
+                // UI テストでは実音声再生を保ちつつ位置監視だけ低頻度にする。
+                audioPlayer = AudioPlayerService(timeObserverInterval: 1.0)
+            }
+        #endif
         return MainWindowViewModel(
-            transcriber: WhisperKitTranscriber(),
+            transcriber: transcriber,
             audioFileService: AudioFileService(supportedExtensions: config.supportedExtensions),
             audioImportService: AudioImportService(maxImportFileSizeBytes: config.maxImportFileSizeBytes),
             exportService: ExportService(),
             fileAccess: fileAccess,
-            savePanelPresenter: NSSavePanelPresenter(),
+            savePanelPresenter: savePanelPresenter,
             settings: settings,
-            modelAvailability: modelAvailability,
+            modelAvailability: availabilityChecker,
             modelDownloadService: ModelDownloadService(modelAvailability: modelAvailability, sleepClock: sleepClock),
-            audioPlayer: AudioPlayerService(),
+            audioPlayer: audioPlayer,
             historyStore: historyStore,
             fileExistsChecker: { FileManager.default.fileExists(atPath: $0) },
             audioDurationLoader: AVAudioDurationLoader(),
@@ -65,6 +89,9 @@ struct LocalTranscriberApp: App {
 
     @MainActor
     init() {
+        #if DEBUG
+            UITestHarness.resetStateIfNeeded()
+        #endif
         let sharedDependencies = SharedDependencies.makeDefault()
         self.sharedDependencies = sharedDependencies
         _updateChecker = StateObject(
@@ -113,10 +140,27 @@ struct LocalTranscriberApp: App {
             .eraseToAnyPublisher()
     }
 
+    private var forceReduceMotionForUITest: Bool {
+        #if DEBUG
+            return UITestHarness.isEnabled
+        #else
+            return false
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup("Transnote") {
             MainWindowView(
-                makeViewModel: { sharedDependencies.makeMainWindowViewModel() },
+                makeViewModel: {
+                    let viewModel = sharedDependencies.makeMainWindowViewModel()
+                    #if DEBUG
+                        UITestHarness.applyScenarioIfNeeded(
+                            viewModel: viewModel,
+                            historyStore: sharedDependencies.historyStore
+                        )
+                    #endif
+                    return viewModel
+                },
                 settings: sharedDependencies.settings,
                 updateChecker: updateChecker,
                 audioImportService: sharedDependencies.makeAudioImportService(),
@@ -132,7 +176,8 @@ struct LocalTranscriberApp: App {
                     )
                 },
                 appStorage: sharedDependencies.appStorage,
-                becameActivePublisher: becameActivePublisher
+                becameActivePublisher: becameActivePublisher,
+                forceReduceMotion: forceReduceMotionForUITest
             )
         }
         .defaultSize(width: 800, height: 680)

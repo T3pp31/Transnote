@@ -11,6 +11,7 @@ struct MainWindowView: View {
     private let makeHistorySearchViewModel: () -> HistorySearchViewModel
     private let appStorage: any AppStorageManaging
     private let becameActivePublisher: AnyPublisher<Void, Never>
+    private let forceReduceMotion: Bool
     @State private var showingSettings = false
     @State private var showingHistory = false
     @State private var recoveryTranscript: Transcript?
@@ -26,7 +27,8 @@ struct MainWindowView: View {
         copyDiagnostics: @escaping () -> Void,
         makeHistorySearchViewModel: @escaping () -> HistorySearchViewModel,
         appStorage: any AppStorageManaging,
-        becameActivePublisher: AnyPublisher<Void, Never>
+        becameActivePublisher: AnyPublisher<Void, Never>,
+        forceReduceMotion: Bool = false
     ) {
         _viewModel = StateObject(wrappedValue: makeViewModel())
         _settings = ObservedObject(wrappedValue: settings)
@@ -36,6 +38,7 @@ struct MainWindowView: View {
         self.makeHistorySearchViewModel = makeHistorySearchViewModel
         self.appStorage = appStorage
         self.becameActivePublisher = becameActivePublisher
+        self.forceReduceMotion = forceReduceMotion
     }
 
     var body: some View {
@@ -68,10 +71,12 @@ struct MainWindowView: View {
                 }
                 recoveryTranscript = nil
             }
+            .accessibilityIdentifier(AccessibilityID.recoveryRestoreButton)
             Button("破棄", role: .destructive) {
                 viewModel.clearTemporaryTranscript()
                 recoveryTranscript = nil
             }
+            .accessibilityIdentifier(AccessibilityID.recoveryDiscardButton)
         } message: {
             Text("前回の文字起こし途中データが見つかりました。復元しますか？")
         }
@@ -236,7 +241,8 @@ struct MainWindowView: View {
             onTranscriptTextChange: viewModel.updateTranscriptText,
             isTextEmpty: viewModel.isTranscriptTextEmpty,
             editingSegmentID: viewModel.activeSegmentDraftID,
-            editingSegmentText: viewModel.activeSegmentDraftText
+            editingSegmentText: viewModel.activeSegmentDraftText,
+            forceReduceMotion: forceReduceMotion
         )
         .frame(maxHeight: .infinity)
         .padding(.horizontal, DesignTokens.Spacing.horizontalPadding)
@@ -254,7 +260,8 @@ struct MainWindowView: View {
                 canCancel: viewModel.canCancel,
                 cancelAccessibilityLabel: viewModel.cancelActionAccessibilityLabel,
                 cancelHelp: viewModel.cancelActionHelp,
-                onCancel: viewModel.cancelCurrentOperation
+                onCancel: viewModel.cancelCurrentOperation,
+                forceReduceMotion: forceReduceMotion
             )
             .padding(.horizontal, DesignTokens.Spacing.horizontalPadding)
             .padding(.vertical, DesignTokens.Spacing.footerVerticalPadding)

@@ -1,0 +1,100 @@
+import XCTest
+
+/// 文字起こし履歴の保存・表示・検索の UI 経路を検証する。
+/// feature-map: history
+final class HistoryUITests: XCTestCase {
+
+    private var launchedApp: XCUIApplication?
+
+    override func tearDown() {
+        if let app = launchedApp {
+            UITestSupport.terminateAndWait(app)
+        }
+        launchedApp = nil
+        super.tearDown()
+    }
+
+    private func trackLaunch(
+        scenario: String? = nil,
+        resetState: Bool = true
+    ) -> XCUIApplication {
+        let app = UITestSupport.launch(scenario: scenario, resetState: resetState)
+        launchedApp = app
+        return app
+    }
+
+    private func trackLaunchAndComplete() -> XCUIApplication {
+        let app = UITestSupport.launchAndCompleteTranscription()
+        launchedApp = app
+        return app
+    }
+
+    func testCompletedTranscriptionAppearsInHistoryAndIsSearchable() {
+        let app = trackLaunchAndComplete()
+
+        // 履歴シートを開く
+        let historyButton = app.buttons[UITestID.historyButton]
+        XCTAssertTrue(historyButton.waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            UITestSupport.waitForEnabled(historyButton),
+            "履歴ボタンが有効になりませんでした"
+        )
+        historyButton.tap()
+
+        let searchField = app.textFields[UITestID.historySearchField]
+        XCTAssertTrue(
+            searchField.waitForExistence(timeout: 10),
+            "履歴シートの検索フィールドが見つかりません"
+        )
+
+        // 完了した文字起こしが履歴に表示される（fixture のファイル名で確認）
+        let list = app.descendants(matching: .any)[UITestID.historyList]
+        XCTAssertTrue(list.waitForExistence(timeout: 10), "履歴リストが見つかりません")
+        let fileNameText = list.staticTexts[UITestFixtureText.audioFileName]
+        XCTAssertTrue(
+            fileNameText.waitForExistence(timeout: 10),
+            "履歴に fixture のファイル名が表示されませんでした"
+        )
+
+        // ファイル名に一致する検索語では残り、一致しない検索語では消える
+        searchField.tap()
+        searchField.typeText("fixture")
+        XCTAssertTrue(
+            fileNameText.waitForExistence(timeout: 5),
+            "一致する検索語で履歴が消えてしまいました"
+        )
+
+        searchField.typeKey("a", modifierFlags: [.command])
+        searchField.typeText("zzzznotfound")
+        XCTAssertTrue(
+            UITestSupport.waitForDisappearance(fileNameText, timeout: 10),
+            "一致しない検索語でも履歴が残っています"
+        )
+
+        // シートを閉じるとメイン画面に戻る
+        let closeButton = app.buttons[UITestID.historyCloseButton]
+        XCTAssertTrue(closeButton.exists, "履歴シートの閉じるボタンが見つかりません")
+        closeButton.tap()
+        XCTAssertTrue(
+            UITestSupport.waitForDisappearance(searchField),
+            "履歴シートが閉じられませんでした"
+        )
+    }
+
+    func testHistoryIsEmptyBeforeFirstTranscription() {
+        let app = trackLaunch(scenario: UITestScenarioName.transcriptionSuccess)
+
+        let historyButton = app.buttons[UITestID.historyButton]
+        XCTAssertTrue(historyButton.waitForExistence(timeout: 10))
+        historyButton.tap()
+
+        let searchField = app.textFields[UITestID.historySearchField]
+        XCTAssertTrue(searchField.waitForExistence(timeout: 10))
+
+        // resetState により履歴は空。fixture のファイル名は履歴リスト内に表示されない
+        // （fixture は選択済みのためメイン画面には出るので、リスト内に限定して検査する）
+        let historyList = app.descendants(matching: .any)[UITestID.historyList]
+        let fileNameText = historyList.staticTexts[UITestFixtureText.audioFileName]
+        XCTAssertFalse(fileNameText.exists, "未実行なのに履歴へ項目が表示されています")
+    }
+}

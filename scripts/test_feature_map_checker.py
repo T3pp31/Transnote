@@ -104,6 +104,46 @@ class FeatureMapCheckerTests(unittest.TestCase):
             self.assertEqual(result.returncode, 1)
             self.assertIn("matches no XCTestCase class", result.stdout)
 
+    def test_ui_test_class_is_indexed_from_ui_tests_target(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            self.write_fixture(
+                work,
+                VALID_MAP.replace("TranscriptExportTests", "ExportUITests"),
+                {},
+            )
+            ui_tests_dir = root / "LocalTranscriberUITests"
+            ui_tests_dir.mkdir(parents=True, exist_ok=True)
+            (ui_tests_dir / "ExportUITests.swift").write_text(
+                "final class ExportUITests: XCTestCase {\n}\n", encoding="utf-8"
+            )
+            result = run_checker(work)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_index_test_classes_reports_target_per_class(self):
+        import importlib.util
+
+        module_path = Path(__file__).with_name("check-feature-map.py").resolve()
+        spec = importlib.util.spec_from_file_location("check_feature_map", module_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            unit_dir = root / "LocalTranscriberTests"
+            unit_dir.mkdir(parents=True)
+            (unit_dir / "UnitExampleTests.swift").write_text(
+                "final class UnitExampleTests: XCTestCase {\n}\n", encoding="utf-8"
+            )
+            ui_dir = root / "LocalTranscriberUITests"
+            ui_dir.mkdir(parents=True)
+            (ui_dir / "UIExampleTests.swift").write_text(
+                "final class UIExampleTests: XCTestCase {\n}\n", encoding="utf-8"
+            )
+            index = module.index_test_classes(root)
+            self.assertEqual(index.get("UnitExampleTests"), "LocalTranscriberTests")
+            self.assertEqual(index.get("UIExampleTests"), "LocalTranscriberUITests")
+
 
 if __name__ == "__main__":
     unittest.main()

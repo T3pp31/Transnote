@@ -11,13 +11,16 @@ final class SecurityScopedFileAccess: @unchecked Sendable {
     private var activeAccesses: [ActiveAccess] = []
     private let startAccessing: (URL) -> Bool
     private let stopAccessing: (URL) -> Void
+    private let defaults: UserDefaults
 
     init(
         startAccessing: @escaping (URL) -> Bool = { $0.startAccessingSecurityScopedResource() },
-        stopAccessing: @escaping (URL) -> Void = { $0.stopAccessingSecurityScopedResource() }
+        stopAccessing: @escaping (URL) -> Void = { $0.stopAccessingSecurityScopedResource() },
+        defaults: UserDefaults = .standard
     ) {
         self.startAccessing = startAccessing
         self.stopAccessing = stopAccessing
+        self.defaults = defaults
     }
 
     func beginAccess(url: URL) throws {
@@ -91,7 +94,7 @@ final class SecurityScopedFileAccess: @unchecked Sendable {
     func saveLastExportDirectoryBookmark(for url: URL) {
         do {
             let data = try createBookmark(for: url)
-            UserDefaults.standard.set(data, forKey: Self.lastExportDirectoryKey)
+            defaults.set(data, forKey: Self.lastExportDirectoryKey)
         } catch {
             AppLogger.error(
                 "Failed to save last export directory bookmark: \(error)",
@@ -103,7 +106,7 @@ final class SecurityScopedFileAccess: @unchecked Sendable {
     /// 保存済みの最後のエクスポートディレクトリを解決する。
     /// 呼び出し元は beginAccess(url:) で security-scoped access を開始してから利用する。
     func loadLastExportDirectory() -> URL? {
-        guard let data = UserDefaults.standard.data(forKey: Self.lastExportDirectoryKey) else {
+        guard let data = defaults.data(forKey: Self.lastExportDirectoryKey) else {
             return nil
         }
         do {

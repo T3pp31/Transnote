@@ -3,7 +3,11 @@ import Foundation
 
 @MainActor
 final class AudioPlayerService {
-    nonisolated init() {}
+    private let timeObserverInterval: TimeInterval
+
+    nonisolated init(timeObserverInterval: TimeInterval = 0.05) {
+        self.timeObserverInterval = timeObserverInterval
+    }
 
     private var player: AVPlayer?
     private var timeObserver: Any?
@@ -202,7 +206,7 @@ final class AudioPlayerService {
         guard let player else { return }
         removeTimeObserver()
 
-        let interval = CMTime(seconds: 0.05, preferredTimescale: 600)
+        let interval = CMTime(seconds: timeObserverInterval, preferredTimescale: 600)
         timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
             guard let self else { return }
             self.currentPlaybackTime = time.seconds

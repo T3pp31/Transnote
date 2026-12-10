@@ -12,4 +12,27 @@ enum AccessibilityID {
     static let openFileButton = "dropZone.openFileButton"
     static let settingsCloseButton = "settings.closeButton"
     static let settingsFooterCloseButton = "settings.footerCloseButton"
+
+    static let transcriptTextEditor = "transcript.textEditor"
+    static let transcriptResultText = "transcript.resultText"
+    static let displayModePicker = "transcript.displayModePicker"
+    static let copyButton = "transcript.copyButton"
+    static let segmentPlaybackContainer = "transcript.segments"
+    static let segmentPauseResumeButton = "transcript.segmentPauseResumeButton"
+
+    static let statusBarCancelButton = "statusBar.cancelButton"
+
+    static let toast = "toast.container"
+
+    static let historySearchField = "history.searchField"
+    static let historyList = "history.list"
+    static let historyCloseButton = "history.closeButton"
+
+    static let recoveryRestoreButton = "recovery.restoreButton"
+    static let recoveryDiscardButton = "recovery.discardButton"
+
+    /// セグメント行の識別子。UUID ではなく表示順の index ベースで安定させる。
+    static func segmentRow(index: Int) -> String {
+        "transcript.segmentRow.\(index)"
+    }
 }

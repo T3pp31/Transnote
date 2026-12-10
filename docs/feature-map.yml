@@ -8,7 +8,7 @@ features:
     summary: ドロップまたはファイルパネルで音声を選択し、sandbox コピーを作成して検証する
     user_surface: メイン画面のドロップ領域・「ファイルを開く」ボタン
     verify:
-      automated: [MainWindowViewModelImportTests, AudioImportServiceTests, AudioFileServiceTests]
+      automated: [MainWindowViewModelImportTests, AudioImportServiceTests, AudioFileServiceTests, TranscriptionUITests]
       manual: null
 
   - id: model-download
@@ -24,7 +24,7 @@ features:
     summary: 文字起こしを開始し、進捗・部分テキストを表示、キャンセルできる
     user_surface: メイン画面の開始ボタン・進捗表示・キャンセル
     verify:
-      automated: [MainWindowViewModelProgressTests, WorkflowReducerTests, ReducerPropertyTests]
+      automated: [MainWindowViewModelProgressTests, WorkflowReducerTests, ReducerPropertyTests, TranscriptionUITests]
       manual: null
 
   - id: transcript-edit
@@ -32,7 +32,7 @@ features:
     summary: 全文とセグメントを編集し、同期された状態を保つ
     user_surface: 結果エリアのテキスト編集・セグメント編集
     verify:
-      automated: [MainWindowViewModelProgressTests, DocumentReducerTests, ReducerPropertyTests]
+      automated: [MainWindowViewModelProgressTests, DocumentReducerTests, ReducerPropertyTests, TranscriptEditingUITests]
       manual: null
 
   - id: transcript-playback
@@ -40,7 +40,7 @@ features:
     summary: セグメントをクリックして該当位置を再生し、再生位置を表示する
     user_surface: セグメント行・再生コントロール
     verify:
-      automated: [AudioPlayerServiceTests, PlaybackReducerTests, ReducerPropertyTests]
+      automated: [AudioPlayerServiceTests, PlaybackReducerTests, ReducerPropertyTests, PlaybackUITests]
       manual: null
 
   - id: transcript-export
@@ -48,7 +48,7 @@ features:
     summary: txt/md/json/srt/vtt で保存し、編集済み内容が反映される
     user_surface: エクスポートメニュー・保存パネル
     verify:
-      automated: [ExportServiceTests, MainWindowViewModelExportTests]
+      automated: [ExportServiceTests, MainWindowViewModelExportTests, ExportUITests]
       manual: null
 
   - id: history
@@ -56,7 +56,7 @@ features:
     summary: 文字起こし履歴を保存し、検索シートで絞り込み・復元する
     user_surface: 履歴ボタン・検索シート
     verify:
-      automated: [TranscriptModelTests, HistorySearchViewModelTests]
+      automated: [TranscriptModelTests, HistorySearchViewModelTests, HistoryUITests]
       manual: null
 
   - id: crash-recovery
@@ -64,7 +64,7 @@ features:
     summary: 異常終了時の一時データから直前の文字起こしを復元する
     user_surface: 起動時の復旧アラート
     verify:
-      automated: [MainWindowViewModelImportTests, TranscriptModelTests]
+      automated: [MainWindowViewModelImportTests, TranscriptModelTests, CrashRecoveryUITests]
       manual: null
 
   - id: update-check
@@ -88,5 +88,5 @@ features:
     summary: 文字起こし結果と診断情報をクリップボードへコピーする
     user_surface: コピーボタン・設定画面の診断コピー
     verify:
-      automated: [MainWindowViewModelProgressTests, SharedDependenciesTests]
+      automated: [MainWindowViewModelProgressTests, SharedDependenciesTests, TranscriptEditingUITests]
       manual: null

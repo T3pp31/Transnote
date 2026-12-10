@@ -8,7 +8,8 @@
   "layers": {
     "app": {
       "paths": [
-        "LocalTranscriber/LocalTranscriberApp.swift"
+        "LocalTranscriber/LocalTranscriberApp.swift",
+        "LocalTranscriber/UITestHarness.swift"
       ],
       "description": "Entry point and composition root. This is the only layer that may wire concrete implementations."
     },

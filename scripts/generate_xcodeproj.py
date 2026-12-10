@@ -10,6 +10,7 @@ MARKETING_VERSION = "0.1.5"
 
 APP_SOURCES = [
     "LocalTranscriber/LocalTranscriberApp.swift",
+    "LocalTranscriber/UITestHarness.swift",
     "LocalTranscriber/Application/WorkflowReducer.swift",
     "LocalTranscriber/Application/DocumentReducer.swift",
     "LocalTranscriber/Application/PlaybackReducer.swift",
@@ -163,6 +164,7 @@ TEST_SOURCES = [
     "LocalTranscriberTests/UpdateURLValidatorTests.swift",
     "LocalTranscriberTests/SecurityScopedFileAccessTests.swift",
     "LocalTranscriberTests/SharedDependenciesTests.swift",
+    "LocalTranscriberTests/UITestHarnessTests.swift",
     "LocalTranscriberTests/AudioFileNameResolverTests.swift",
     "LocalTranscriberTests/LocalizedStringTestSupport.swift",
     "LocalTranscriberTests/PerformanceBaselineTests.swift",
@@ -170,6 +172,13 @@ TEST_SOURCES = [
 
 UI_TEST_SOURCES = [
     "LocalTranscriberUITests/LocalTranscriberUITests.swift",
+    "LocalTranscriberUITests/UITestSupport.swift",
+    "LocalTranscriberUITests/TranscriptionUITests.swift",
+    "LocalTranscriberUITests/TranscriptEditingUITests.swift",
+    "LocalTranscriberUITests/PlaybackUITests.swift",
+    "LocalTranscriberUITests/ExportUITests.swift",
+    "LocalTranscriberUITests/HistoryUITests.swift",
+    "LocalTranscriberUITests/CrashRecoveryUITests.swift",
 ]
 
 RESOURCES = [
@@ -359,6 +368,7 @@ group(ids["presentation_group"], "Presentation", presentation_children, "Present
 
 local_children = [
     f"{file_refs['LocalTranscriber/LocalTranscriberApp.swift']} /* LocalTranscriberApp.swift */",
+    f"{file_refs['LocalTranscriber/UITestHarness.swift']} /* UITestHarness.swift */",
     f"{ids['application_group']} /* Application */",
     f"{ids['domain_group']} /* Domain */",
     f"{ids['infra_group']} /* Infrastructure */",

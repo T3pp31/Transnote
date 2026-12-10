@@ -7,6 +7,7 @@ struct StatusBarView: View {
     let cancelAccessibilityLabel: String
     let cancelHelp: String
     let onCancel: () -> Void
+    var forceReduceMotion: Bool = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -44,7 +45,7 @@ struct StatusBarView: View {
 
     private var activeProgressRow: some View {
         HStack(spacing: 10) {
-            PhaseIconView(phase: progress.phase, reduceMotion: reduceMotion)
+            PhaseIconView(phase: progress.phase, reduceMotion: reduceMotion || forceReduceMotion)
 
             progressBar
 
@@ -71,9 +72,15 @@ struct StatusBarView: View {
         case .hidden:
             EmptyView()
         case .indeterminate:
-            ProgressView()
-                .controlSize(.small)
-                .frame(width: 120)
+            if forceReduceMotion {
+                ProgressView(value: 0)
+                    .progressViewStyle(.linear)
+                    .frame(width: 120)
+            } else {
+                ProgressView()
+                    .controlSize(.small)
+                    .frame(width: 120)
+            }
         case .determinate:
             ProgressView(value: progress.fraction ?? 0)
                 .progressViewStyle(.linear)
@@ -88,6 +95,7 @@ struct StatusBarView: View {
         .keyboardShortcut(".", modifiers: [.command])
         .help(cancelHelp)
         .accessibilityLabel(cancelAccessibilityLabel)
+        .accessibilityIdentifier(AccessibilityID.statusBarCancelButton)
     }
 
     private var shouldAnnounceProgress: Bool {

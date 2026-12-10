@@ -20,6 +20,7 @@ struct TranscriptEditorView: View {
     var isTextEmpty: Bool? = nil
     var editingSegmentID: UUID? = nil
     var editingSegmentText: String? = nil
+    var forceReduceMotion: Bool = false
 
     @FocusState private var isEditorFocused: Bool
     @Environment(\.colorScheme) private var colorScheme
@@ -35,6 +36,10 @@ struct TranscriptEditorView: View {
 
     static func shouldShowDisplayModePicker(isEditable: Bool, hasPlayableSegments: Bool) -> Bool {
         isEditable && hasPlayableSegments
+    }
+
+    static func shouldUseTextEditorForSettledTranscript(isEditable: Bool, segments: [TranscriptSegment]?) -> Bool {
+        isEditable && segments?.isEmpty == true
     }
 
     private var isShowingEmptyPlaceholder: Bool {
@@ -65,15 +70,17 @@ struct TranscriptEditorView: View {
                 isEditorFocused = true
             }
         }
-        .onChange(of: isEditable) { editable in
-            if editable && !hasPlayableSegments {
-                isEditing = true
-            }
+        .onChange(of: isEditable) { _ in
+            enterTextEditingIfSettledWithoutSegments()
         }
-        .onChange(of: hasPlayableSegments) { hasSegments in
-            if isEditable && !hasSegments {
-                isEditing = true
-            }
+        .onChange(of: segments?.count) { _ in
+            enterTextEditingIfSettledWithoutSegments()
+        }
+    }
+
+    private func enterTextEditingIfSettledWithoutSegments() {
+        if Self.shouldUseTextEditorForSettledTranscript(isEditable: isEditable, segments: segments) {
+            isEditing = true
         }
     }
 
@@ -96,6 +103,7 @@ struct TranscriptEditorView: View {
                                 .strokeBorder(DesignTokens.Colors.border(colorScheme), lineWidth: 1)
                         )
                         .focused($isEditorFocused)
+                        .accessibilityIdentifier(AccessibilityID.transcriptTextEditor)
                         .onChange(of: text) { newValue in
                             onTranscriptTextChange?(newValue)
                         }
@@ -166,6 +174,7 @@ struct TranscriptEditorView: View {
                         comment: "Segment playback and edit mode picker hint"
                     )
                 )
+                .accessibilityIdentifier(AccessibilityID.displayModePicker)
             }
             if isEditing {
                 copyButton
@@ -186,6 +195,7 @@ struct TranscriptEditorView: View {
         .disabled(resolvedIsTextEmpty)
         .accessibilityLabel("文字起こしをコピー")
         .accessibilityHint("クリップボードに文字起こし結果全体をコピーします")
+        .accessibilityIdentifier(AccessibilityID.copyButton)
     }
 
     private var readOnlyTextView: some View {
@@ -199,6 +209,7 @@ struct TranscriptEditorView: View {
                     .foregroundStyle(.primary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(DesignTokens.Spacing.compactSpacing)
+                    .accessibilityIdentifier(AccessibilityID.transcriptResultText)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -228,7 +239,8 @@ struct TranscriptEditorView: View {
     private func segmentPlaybackView(segments: [TranscriptSegment]) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 4) {
-                ForEach(segments) { segment in
+                ForEach(segments.indices, id: \.self) { index in
+                    let segment = segments[index]
                     let isPlaying = playingSegmentID == segment.id
                     SegmentPlaybackRow(
                         segment: segment,
@@ -240,12 +252,15 @@ struct TranscriptEditorView: View {
                         onPause: onSegmentPause,
                         onResume: onSegmentResume,
                         onStop: onStopPlayback,
-                        onTextChange: { newText in onSegmentTextChange(segment.id, newText) }
+                        onTextChange: { newText in onSegmentTextChange(segment.id, newText) },
+                        forceReduceMotion: forceReduceMotion
                     )
+                    .accessibilityIdentifier(AccessibilityID.segmentRow(index: index))
                 }
             }
             .padding(DesignTokens.Spacing.compactSpacing)
         }
+        .accessibilityIdentifier(AccessibilityID.segmentPlaybackContainer)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(
             RoundedRectangle(cornerRadius: DesignTokens.Corner.inner, style: .continuous)

@@ -19,10 +19,12 @@ struct HistorySheet: View {
                     dismiss()
                 }
                 .keyboardShortcut(.cancelAction)
+                .accessibilityIdentifier(AccessibilityID.historyCloseButton)
             }
 
             TextField("全文・ファイル名で検索", text: $query)
                 .textFieldStyle(.roundedBorder)
+                .accessibilityIdentifier(AccessibilityID.historySearchField)
 
             if searchModel.showsEmptyState {
                 Text(HistorySheetEmptyState.message(for: query))
@@ -54,6 +56,7 @@ struct HistorySheet: View {
                             .lineLimit(3)
                     }
                 }
+                .accessibilityIdentifier(AccessibilityID.historyList)
             }
         }
         .padding(24)
