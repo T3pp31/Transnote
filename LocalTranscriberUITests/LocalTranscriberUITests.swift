@@ -31,7 +31,7 @@ final class LocalTranscriberUITests: XCTestCase {
         let app = launchApp()
 
         // 空状態ではエクスポートメニューが存在し、テキスト無しのため無効状態である
-        let exportMenu = app.menuButtons[UITestID.exportMenu]
+        let exportMenu = app.descendants(matching: .any)[UITestID.exportMenu]
         XCTAssertTrue(exportMenu.waitForExistence(timeout: 10))
         XCTAssertFalse(exportMenu.isEnabled)
     }

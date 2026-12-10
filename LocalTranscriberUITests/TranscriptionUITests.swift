@@ -51,7 +51,7 @@ final class TranscriptionUITests: XCTestCase {
         )
 
         // 完了後はエクスポートが有効になる
-        let exportMenu = app.menuButtons[UITestID.exportMenu]
+        let exportMenu = app.descendants(matching: .any)[UITestID.exportMenu]
         XCTAssertTrue(exportMenu.exists, "エクスポートメニューが見つかりません")
         XCTAssertTrue(exportMenu.isEnabled, "完了後もエクスポートメニューが無効のままです")
     }
@@ -81,7 +81,7 @@ final class TranscriptionUITests: XCTestCase {
         )
 
         // 未完了のため結果は表示されず、エクスポートは無効のまま
-        let exportMenu = app.menuButtons[UITestID.exportMenu]
+        let exportMenu = app.descendants(matching: .any)[UITestID.exportMenu]
         XCTAssertFalse(exportMenu.isEnabled, "未完了なのにエクスポートが有効になっています")
     }
 }

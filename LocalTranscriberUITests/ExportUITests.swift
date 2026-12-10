@@ -33,7 +33,7 @@ final class ExportUITests: XCTestCase {
     func testExportShowsCompletionToast() throws {
         let app = trackLaunchAndComplete()
 
-        let exportMenu = app.menuButtons[UITestID.exportMenu]
+        let exportMenu = app.descendants(matching: .any)[UITestID.exportMenu]
         XCTAssertTrue(exportMenu.waitForExistence(timeout: 5))
         XCTAssertTrue(exportMenu.isEnabled, "完了後にエクスポートメニューが無効のままです")
         exportMenu.tap()
@@ -69,7 +69,7 @@ final class ExportUITests: XCTestCase {
     func testExportMenuDisabledBeforeTranscription() {
         let app = trackLaunch(scenario: UITestScenarioName.transcriptionSuccess)
 
-        let exportMenu = app.menuButtons[UITestID.exportMenu]
+        let exportMenu = app.descendants(matching: .any)[UITestID.exportMenu]
         XCTAssertTrue(exportMenu.waitForExistence(timeout: 10))
         XCTAssertFalse(exportMenu.isEnabled, "文字起こし前にエクスポートメニューが有効になっています")
     }
