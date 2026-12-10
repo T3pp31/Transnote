@@ -85,6 +85,8 @@ struct SharedDependencies {
 struct LocalTranscriberApp: App {
     private let sharedDependencies: SharedDependencies
     private let becameActivePublisher: AnyPublisher<Void, Never>
+    /// アプリ終了まで observer を保持し、正常終了時だけ復旧データを無効化する。
+    private let terminationObserver: NSObjectProtocol
     @StateObject private var updateChecker: UpdateCheckViewModel
 
     @MainActor
@@ -132,6 +134,20 @@ struct LocalTranscriberApp: App {
         // 設定不整合（defaultModelID 等が Models に無い等）を起動時に検出してログへ出力する。
         for error in AppConfig.shared.validationErrors {
             AppLogger.error("AppConfig validation: \(error)", logger: AppLogger.general)
+        }
+
+        let historyStore = sharedDependencies.historyStore
+        let launchRecoveryTranscriptID = historyStore.loadTemporary()?.id
+        terminationObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification,
+            object: nil,
+            queue: nil
+        ) { _ in
+            // 起動時に存在した復旧データはユーザーが復元/破棄を選ぶまで残し、
+            // 今回のセッションで作られた完了済みデータだけを正常終了時に無効化する。
+            if historyStore.loadTemporary()?.id != launchRecoveryTranscriptID {
+                historyStore.clearTemporary()
+            }
         }
 
         becameActivePublisher = NotificationCenter.default

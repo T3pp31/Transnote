@@ -165,7 +165,14 @@ struct MainWindowView: View {
             )
         }
         .sheet(isPresented: $showingHistory) {
-            HistorySheet(makeSearchModel: makeHistorySearchViewModel)
+            HistorySheet(
+                makeSearchModel: makeHistorySearchViewModel,
+                needsRestoreConfirmation: !viewModel.isTranscriptTextEmpty,
+                onRestore: { transcript in
+                    viewModel.restoreTranscript(transcript)
+                    showingHistory = false
+                }
+            )
         }
         .overlay(alignment: .top) {
             if let toast = viewModel.toast {

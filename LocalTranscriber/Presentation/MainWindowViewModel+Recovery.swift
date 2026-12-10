@@ -11,8 +11,9 @@ extension MainWindowViewModel {
         historyStore.clearTemporary()
     }
 
-    /// クラッシュ復旧用の一時 Transcript を現在の状態へ復元する。
+    /// 保存済み Transcript を現在の状態へ復元する。
     func restoreTranscript(_ transcript: Transcript) {
+        stopPlayback()
         applyDocumentEvent(.restore(transcript))
         uiState = .done
         progressDisplay = .done()

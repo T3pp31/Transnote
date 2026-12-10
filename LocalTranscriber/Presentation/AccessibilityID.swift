@@ -31,6 +31,11 @@ enum AccessibilityID {
     static let recoveryRestoreButton = "recovery.restoreButton"
     static let recoveryDiscardButton = "recovery.discardButton"
 
+    /// 履歴復元ボタンの識別子。UUID ではなく表示順の index ベースで安定させる。
+    static func historyRestoreButton(index: Int) -> String {
+        "history.restoreButton.\(index)"
+    }
+
     /// セグメント行の識別子。UUID ではなく表示順の index ベースで安定させる。
     static func segmentRow(index: Int) -> String {
         "transcript.segmentRow.\(index)"

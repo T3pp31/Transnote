@@ -81,6 +81,12 @@ def check(root: Path) -> list[str]:
         if segment_row_pattern not in support_source:
             errors.append("UITestID.segmentRow の生成パターンが見つかりません")
 
+        history_restore_pattern = "history.restoreButton.\\(index)"
+        if history_restore_pattern not in accessibility_source:
+            errors.append("AccessibilityID.historyRestoreButton の生成パターンが見つかりません")
+        if history_restore_pattern not in support_source:
+            errors.append("UITestID.historyRestoreButton の生成パターンが見つかりません")
+
         app_scenarios = scenario_cases(extract_enum_block(harness_source, "Scenario"))
         ui_scenarios = static_string_values(extract_enum_block(support_source, "UITestScenarioName"))
         errors += compare_maps("UITestScenarioName", app_scenarios, ui_scenarios)

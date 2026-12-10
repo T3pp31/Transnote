@@ -26,6 +26,10 @@ enum UITestID {
     static let recoveryRestoreButton = "recovery.restoreButton"
     static let recoveryDiscardButton = "recovery.discardButton"
 
+    static func historyRestoreButton(index: Int) -> String {
+        "history.restoreButton.\(index)"
+    }
+
     static func segmentRow(index: Int) -> String {
         "transcript.segmentRow.\(index)"
     }
@@ -90,6 +94,15 @@ enum UITestSupport {
         app.terminate()
         _ = app.wait(for: .notRunning, timeout: 10)
         usleep(2_000_000)
+    }
+
+    /// ⌘Q で正常終了させる。applicationWillTerminate 経路を検証する場合に使う。
+    @discardableResult
+    static func quitAndWait(_ app: XCUIApplication) -> Bool {
+        app.typeKey("q", modifierFlags: [.command])
+        let didQuit = app.wait(for: .notRunning, timeout: 10)
+        usleep(2_000_000)
+        return didQuit
     }
 
     static func waitForEnabled(_ element: XCUIElement, timeout: TimeInterval = 15) -> Bool {

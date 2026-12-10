@@ -87,4 +87,28 @@ final class CrashRecoveryUITests: XCTestCase {
             "破棄したのに結果が復元されています"
         )
     }
+
+    func testCleanQuitAfterCompletionDoesNotShowRecoveryAlertOnRelaunch() {
+        let app = trackLaunchAndComplete()
+
+        XCTAssertTrue(UITestSupport.quitAndWait(app), "⌘Q でアプリを正常終了できませんでした")
+        launchedApp = nil
+
+        let relaunchedApp = trackLaunch(
+            scenario: UITestScenarioName.transcriptionSuccess,
+            resetState: false
+        )
+        let recoveryURL = UITestSupport.isolatedApplicationSupportDirectory
+            .appendingPathComponent("TempTranscripts", isDirectory: true)
+            .appendingPathComponent("recovery.json")
+        XCTAssertFalse(
+            FileManager.default.fileExists(atPath: recoveryURL.path),
+            "正常終了後も復旧用一時ファイルが残っています"
+        )
+        let restoreButton = relaunchedApp.buttons["action-button-1"]
+        XCTAssertFalse(
+            restoreButton.waitForExistence(timeout: 2),
+            "正常完了・正常終了後の再起動でクラッシュ復旧アラートが表示されています"
+        )
+    }
 }
