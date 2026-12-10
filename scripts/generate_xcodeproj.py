@@ -6,7 +6,7 @@ import hashlib
 import uuid
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MARKETING_VERSION = "0.1.5"
+MARKETING_VERSION = "1.1.0"
 
 APP_SOURCES = [
     "LocalTranscriber/LocalTranscriberApp.swift",
