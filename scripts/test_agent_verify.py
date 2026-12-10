@@ -15,10 +15,10 @@ LOADER.exec_module(AGENT_VERIFY)
 
 
 class AgentVerifyTests(unittest.TestCase):
-    def test_xctest_passes_ci_mode_to_run_tests(self):
+    def test_xctest_passes_unit_mode_to_run_tests(self):
         self.assertEqual(
             AGENT_VERIFY.CHECKS["xctest"]["command"],
-            ["bash", "scripts/run-tests.sh", "ci"],
+            ["bash", "scripts/run-tests.sh", "unit"],
         )
 
     def test_fast_includes_site_and_readme_version(self):

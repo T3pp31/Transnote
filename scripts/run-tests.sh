@@ -3,7 +3,7 @@
 set -euo pipefail
 
 usage() {
-  echo "Usage: bash scripts/run-tests.sh <ci|release>" >&2
+  echo "Usage: bash scripts/run-tests.sh <unit|ci|release>" >&2
 }
 
 if [[ $# -ne 1 ]]; then
@@ -11,7 +11,7 @@ if [[ $# -ne 1 ]]; then
   exit 2
 fi
 case "$1" in
-  ci|release) ;;
+  unit|ci|release) ;;
   *) usage; exit 2 ;;
 esac
 
@@ -22,12 +22,17 @@ result_bundle="${result_root}/${1}Tests.xcresult"
 mkdir -p "$result_root"
 rm -rf "$result_bundle"
 
+signing_args=(CODE_SIGNING_ALLOWED=NO)
+if [[ "$1" != unit ]]; then
+  signing_args=(CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=-)
+fi
+
 args=(
   test
   -project "${PROJECT:-LocalTranscriber.xcodeproj}"
   -scheme "${SCHEME:-LocalTranscriber}"
   -destination 'platform=macOS'
-  CODE_SIGNING_ALLOWED=NO
+  "${signing_args[@]}"
   -derivedDataPath "$derived_data_path"
   -resultBundlePath "$result_bundle"
   # 実モデルの取得・ロードは Nightly 専用の only-testing 経路で検証する。
@@ -35,8 +40,8 @@ args=(
   -skip-testing:LocalTranscriberTests/ModelAvailabilityPathTests/testWhisperKitLoadsFromDetectedModelFolder
 )
 
-# 既存の範囲を維持する: CI は UI を除外し、Release は UI も実行する。
-if [[ "$1" == ci ]]; then
+# unit は XCTest のみ。ci / release は UI E2E も同じ test 実行へ含める。
+if [[ "$1" == unit ]]; then
   args+=(-skip-testing:LocalTranscriberUITests)
 fi
 

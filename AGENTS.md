@@ -8,6 +8,7 @@
 - 変更後の基本検証: `scripts/agent-verify --fast`（アーキテクチャ・Feature Map・State Chart・多言語キー・Web サイト等の静的検証）
 - 機能単位のテスト実行: `scripts/agent-verify --feature <feature-id>`（`docs/feature-map.yml` の ID から対象 `XCTestCase` を解決して実行）
 - フル検証 / UI テスト（要 Xcode）: `scripts/agent-verify --full` / `scripts/agent-verify --ui-test`
+- PR 作成前: macOS で `scripts/agent-verify --ui-test` を全件実行し、失敗を解消してから PR を作成する。Xcode / UI Automation が使えない環境では PR を作成せず、実行可能な環境へ引き継ぐかユーザーへ明示する。
 - 各チェックの目的と修正指針: `scripts/agent-verify --explain <check>`
 
 ## 決定論的な強制の所在
@@ -16,6 +17,7 @@
 - 機能一覧とテスト対応: `docs/feature-map.yml` + `scripts/check-feature-map.py`
 - Reducer 状態遷移図・不変条件: `docs/state-chart.md`（`scripts/generate-state-chart.py --check`）+ `LocalTranscriberTests/ReducerPropertyTests.swift`
 - UI テストの構造参照: `LocalTranscriber/Presentation/AccessibilityID.swift`（表示文字列ではなく識別子を参照）
+- PR CI の XCTest / UI E2E 実行範囲: `scripts/run-tests.sh` + `scripts/test-run-tests.py`（`ci` モードは UI E2E を含む）
 - フォーマット: `.github/swift-format.json` + `scripts/check-swift-format.sh`
 - xcodeproj 同期: `scripts/generate_xcodeproj.py`
 

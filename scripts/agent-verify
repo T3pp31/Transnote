@@ -232,7 +232,7 @@ CHECKS = {
         "fix": "指摘行の空白を修正する。",
     },
     "xctest": {
-        "command": ["bash", "scripts/run-tests.sh", "ci"],
+        "command": ["bash", "scripts/run-tests.sh", "unit"],
         "linux": False,
         "purpose": "macOS XCTest 全件。feature-map の automated 参照はこの中で実行される。",
         "fix": "macOS で実行する。Linux ではアプリをコンパイルできない。",
