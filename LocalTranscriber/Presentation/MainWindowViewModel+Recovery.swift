@@ -2,8 +2,11 @@ import SwiftUI
 
 extension MainWindowViewModel {
     /// クラッシュ復旧用の一時 Transcript を取得する。
-    func temporaryTranscriptForRecovery() -> Transcript? {
-        historyStore.loadTemporary()
+    func temporaryTranscriptForRecovery() async -> Transcript? {
+        let historyStore = historyStore
+        return await offMainActor {
+            historyStore.loadTemporary()
+        }
     }
 
     /// 復旧用一時 Transcript を削除する。

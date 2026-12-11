@@ -147,7 +147,7 @@ final class StorageSizeStateTests: XCTestCase {
         var notificationCount = 0
         state.finishClear(
             succeeded: succeeded,
-            bytes: AppDirectories.directorySize(of: root),
+            bytes: try XCTUnwrap(AppDirectories.directorySize(of: root)),
             generation: clear,
             onCleared: {
                 XCTAssertTrue(Thread.isMainThread)

@@ -12,8 +12,10 @@ struct SharedDependencies {
     let historyStore: HistoryStore
     let appStorage: any AppStorageManaging
     let sleepClock: any SleepClock
+    /// 一時音声と旧 checkpoint の起動 cleanup。文字起こし開始前にだけ待つ。
+    let startupCleanupTask: Task<Void, Never>
 
-    static func makeDefault() -> SharedDependencies {
+    static func makeDefault(startupCleanupTask: Task<Void, Never>) -> SharedDependencies {
         let config = AppConfig.shared
         let userDefaults: UserDefaults
         #if DEBUG
@@ -32,7 +34,8 @@ struct SharedDependencies {
             systemActions: AppKitSystemActions(),
             historyStore: HistoryStore(),
             appStorage: AppDirectoriesStorageManager(),
-            sleepClock: ContinuousSleepClock()
+            sleepClock: ContinuousSleepClock(),
+            startupCleanupTask: startupCleanupTask
         )
     }
 
@@ -76,7 +79,10 @@ struct SharedDependencies {
             fileExistsChecker: { FileManager.default.fileExists(atPath: $0) },
             audioDurationLoader: AVAudioDurationLoader(),
             systemActions: systemActions,
-            sleepClock: sleepClock
+            sleepClock: sleepClock,
+            startupCleanup: {
+                await startupCleanupTask.value
+            }
         )
     }
 }
@@ -94,8 +100,24 @@ struct LocalTranscriberApp: App {
         #if DEBUG
             UITestHarness.resetStateIfNeeded()
         #endif
-        let sharedDependencies = SharedDependencies.makeDefault()
-        self.sharedDependencies = sharedDependencies
+        AppDirectories.ensureDirectoriesExist()
+        // 旧版が残した途中本文チェックポイントと、クラッシュ時に残った音声チャンクを起動時に除去する。
+        // 起動描画はブロックせず、文字起こしで TemporaryAudio を使う直前にだけ完了を待つ。
+        let startupCleanupTask = Task(priority: .utility) {
+            let cleanupResults = await offMainActor {
+                (
+                    legacyCheckpoint: AppDirectories.cleanupLegacyCheckpointData(),
+                    transientAudio: AppDirectories.cleanupTransientAudioData()
+                )
+            }
+            if !cleanupResults.legacyCheckpoint || !cleanupResults.transientAudio {
+                AppLogger.error(
+                    "Transient audio or legacy checkpoint cleanup failed",
+                    logger: AppLogger.fileAccess
+                )
+            }
+        }
+        let sharedDependencies = SharedDependencies.makeDefault(startupCleanupTask: startupCleanupTask)
         _updateChecker = StateObject(
             wrappedValue: UpdateCheckViewModel(
                 updateChecker: sharedDependencies.updateCheckService,
@@ -103,19 +125,7 @@ struct LocalTranscriberApp: App {
                 systemActions: sharedDependencies.systemActions
             )
         )
-
-        AppDirectories.ensureDirectoriesExist()
-        // 旧版が残した途中本文チェックポイントと、クラッシュ時に残った音声チャンクを起動時に除去する。
-        // 起動直後にユーザーが文字起こしを開始する前に完了させる必要があるため、ここだけ同期実行する。
-        // 通常は空ディレクトリの列挙だけで終わり、クラッシュ後の残存がある場合だけ削除コストが増える。
-        let legacyCheckpointCleanupSucceeded = AppDirectories.cleanupLegacyCheckpointData()
-        let transientAudioCleanupSucceeded = AppDirectories.cleanupTransientAudioData()
-        if !legacyCheckpointCleanupSucceeded || !transientAudioCleanupSucceeded {
-            AppLogger.error(
-                "Transient audio or legacy checkpoint cleanup failed",
-                logger: AppLogger.fileAccess
-            )
-        }
+        self.sharedDependencies = sharedDependencies
         // Imports/ に残った古い一時ファイルや完了済み音声を自動クリーンアップする。
         // 起動処理をブロックしないようバックグラウンドで実行する。
         Task(priority: .utility) {

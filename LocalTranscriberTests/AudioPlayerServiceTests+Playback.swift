@@ -21,6 +21,46 @@ extension AudioPlayerServiceTests {
         XCTAssertTrue(observerAttached)
     }
 
+    func testPlaybackTimeUpdateFiresDuringActualPlaybackWithSegmentEndTime() async throws {
+        var updates: [(current: TimeInterval, segmentEnd: TimeInterval)] = []
+        service.onPlaybackTimeUpdate = { current, segmentEnd in
+            updates.append((current, segmentEnd))
+        }
+        service.load(url: tempAudioURL)
+        service.playSegment(start: 0.0, end: 2.0)
+
+        let fired = await waitUntil(timeout: 2.0) {
+            updates.contains { $0.current > 0 && $0.segmentEnd == 2.0 }
+        }
+
+        XCTAssertTrue(fired, "実再生中に現在位置とセグメント終端をコールバックへ渡すこと")
+        service.stop()
+    }
+
+    func testViewModelPlaybackPositionUpdatesDuringActualPlayback() async throws {
+        let viewModel = makeTestMainWindowViewModel(
+            fileAccess: SecurityScopedFileAccess(),
+            settings: AppSettings(),
+            audioPlayer: service
+        )
+        viewModel.selectedFile = AudioFileInfo(
+            url: tempAudioURL,
+            fileName: tempAudioURL.lastPathComponent,
+            fileExtension: tempAudioURL.pathExtension,
+            fileSizeBytes: 64
+        )
+        let segment = TranscriptSegment(startTime: 0.0, endTime: 2.0, text: "test")
+
+        viewModel.playSegment(segment)
+        XCTAssertEqual(viewModel.playbackPositionText, "00:02")
+        let updated = await waitUntil(timeout: 2.0) {
+            viewModel.playbackPositionText != "00:02" && !viewModel.playbackPositionText.isEmpty
+        }
+
+        XCTAssertTrue(updated, "実再生中に playbackPositionText が初期値から更新されること")
+        viewModel.stopPlayback()
+    }
+
     func testStopClearsPlaybackState() async throws {
         var finished = false
         service.load(url: tempAudioURL)

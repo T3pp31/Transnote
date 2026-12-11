@@ -4,8 +4,9 @@ import Foundation
 /// いずれの操作も MainActor に隔離しないため、呼び出し側は await するだけで cooperative pool 上で実行される。
 struct AppDirectoriesStorageManager: AppStorageManaging {
 
-    func sizeBytes(of category: AppStorageCategory) async -> Int64 {
-        AppDirectories.directorySize(of: directory(for: category))
+    func sizeBytes(of category: AppStorageCategory) async -> Int64? {
+        guard !Task.isCancelled else { return nil }
+        return AppDirectories.directorySize(of: directory(for: category))
     }
 
     func clear(_ category: AppStorageCategory) async -> Bool {

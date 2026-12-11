@@ -41,7 +41,8 @@ final class MainWindowViewModelProgressTests: XCTestCase {
         modelsRoot: URL? = nil,
         modelAvailability: ModelAvailabilityService? = nil,
         modelDownloadService: ModelDownloadService? = nil,
-        historyStore: (any TranscriptHistoryStoring)? = nil
+        historyStore: (any TranscriptHistoryStoring)? = nil,
+        startupCleanup: @escaping @Sendable () async -> Void = {}
     ) -> MainWindowViewModel {
         let root = modelsRoot ?? isolatedRoot.appendingPathComponent("Models", isDirectory: true)
         let availability = modelAvailability ?? ModelAvailabilityService(modelsRoot: root)
@@ -55,7 +56,8 @@ final class MainWindowViewModelProgressTests: XCTestCase {
             modelDownloadService: modelDownloadService
                 ?? ModelDownloadService(
                     modelsRoot: root, modelAvailability: availability, sleepClock: ContinuousSleepClock()),
-            historyStore: historyStore ?? isolatedHistoryStore
+            historyStore: historyStore ?? isolatedHistoryStore,
+            startupCleanup: startupCleanup
         )
     }
 
@@ -109,6 +111,7 @@ final class MockProgressTranscriber: Transcriber, @unchecked Sendable {
     private var cancelledJobIDs: Set<UUID> = []
     private let lock = NSLock()
     private var emittedPartialTexts = 0
+    private var transcribeCalls = 0
 
     init(
         partialTexts: [String],
@@ -130,12 +133,19 @@ final class MockProgressTranscriber: Transcriber, @unchecked Sendable {
         return emittedPartialTexts
     }
 
+    var transcribeCallCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return transcribeCalls
+    }
+
     func transcribe(
         _ job: TranscriptionJob,
         progressHandler: (@Sendable (TranscriptionProgressUpdate) -> Void)?
     ) async throws -> Transcript {
         try await withTaskCancellationHandler {
             lock.lock()
+            transcribeCalls += 1
             if cancelledJobIDs.contains(job.id) {
                 lock.unlock()
                 throw CancellationError()

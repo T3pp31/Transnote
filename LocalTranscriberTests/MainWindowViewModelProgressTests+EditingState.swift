@@ -84,6 +84,21 @@ extension MainWindowViewModelProgressTests {
         XCTAssertNotNil(viewModel.toast)
     }
 
+    func testTemporaryTranscriptForRecoveryLoadsOffMainThread() async {
+        let transcript = Transcript(sourceFileName: "recovery.wav", fullText: "復旧本文")
+        let store = ThreadRecordingHistoryStore(transcript: transcript)
+        viewModel = makeTestMainWindowViewModel(
+            fileAccess: SecurityScopedFileAccess(),
+            settings: AppSettings(),
+            historyStore: store
+        )
+
+        let recovered = await viewModel.temporaryTranscriptForRecovery()
+
+        XCTAssertEqual(recovered?.id, transcript.id)
+        XCTAssertEqual(store.loadWasMainThread, false)
+    }
+
     func testRestoreTranscriptAndClearTemporaryRecoveryStopsPlaybackAndClearsTemporaryRecovery() throws {
         viewModel = makeIsolatedViewModel()
         try isolatedHistoryStore.saveTemporary(Transcript(sourceFileName: "old.wav", fullText: "古い復旧データ"))
@@ -146,4 +161,31 @@ extension MainWindowViewModelProgressTests {
 
         XCTAssertEqual(viewModel.selectedFile?.fileName, "same.wav")
     }
+}
+
+private final class ThreadRecordingHistoryStore: TranscriptHistoryStoring, @unchecked Sendable {
+    private let lock = NSLock()
+    private let transcript: Transcript?
+    private var recordedLoadWasMainThread: Bool?
+
+    init(transcript: Transcript?) {
+        self.transcript = transcript
+    }
+
+    var loadWasMainThread: Bool? {
+        lock.lock()
+        defer { lock.unlock() }
+        return recordedLoadWasMainThread
+    }
+
+    func saveWithTemporary(_: Transcript) throws {}
+
+    func loadTemporary() -> Transcript? {
+        lock.lock()
+        recordedLoadWasMainThread = Thread.isMainThread
+        lock.unlock()
+        return transcript
+    }
+
+    func clearTemporary() {}
 }

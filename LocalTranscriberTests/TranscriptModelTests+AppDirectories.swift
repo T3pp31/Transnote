@@ -31,7 +31,7 @@ extension TranscriptModelTests {
             at: root.appendingPathComponent("linked.bin"), withDestinationURL: first
         )
 
-        XCTAssertEqual(AppDirectories.directorySize(of: root), 20)
+        XCTAssertEqual(try XCTUnwrap(AppDirectories.directorySize(of: root)), 20)
     }
 
     func testAppDirectoriesDirectorySizeIncludesDotFilesAndHiddenDescendants() throws {
@@ -53,7 +53,7 @@ extension TranscriptModelTests {
             try Data(repeating: 1, count: size).write(to: url)
         }
 
-        XCTAssertEqual(AppDirectories.directorySize(of: root), 36)
+        XCTAssertEqual(try XCTUnwrap(AppDirectories.directorySize(of: root)), 36)
     }
 
     func testAppDirectoriesDirectorySizeIncludesHiddenAttributeFilesAndDirectories() throws {
@@ -75,7 +75,26 @@ extension TranscriptModelTests {
             XCTAssertEqual(try url.resourceValues(forKeys: [.isHiddenKey]).isHidden, true)
         }
 
-        XCTAssertEqual(AppDirectories.directorySize(of: root), 24)
+        XCTAssertEqual(try XCTUnwrap(AppDirectories.directorySize(of: root)), 24)
+    }
+
+    func testAppDirectoriesDirectorySizeStopsWhenCancellationIsRequested() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        for index in 0..<8 {
+            try Data(repeating: 1, count: 4).write(to: root.appendingPathComponent("\(index).bin"))
+        }
+        var checkCount = 0
+
+        let size = AppDirectories.directorySize(of: root) {
+            checkCount += 1
+            return checkCount > 1
+        }
+
+        XCTAssertNil(size)
+        XCTAssertEqual(checkCount, 2)
     }
 
     func testAppDirectoriesDirectorySizeReturnsZeroForEmptyAndMissingDirectories() throws {
@@ -84,8 +103,10 @@ extension TranscriptModelTests {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
 
-        XCTAssertEqual(AppDirectories.directorySize(of: root), 0)
-        XCTAssertEqual(AppDirectories.directorySize(of: root.appendingPathComponent("missing", isDirectory: true)), 0)
+        XCTAssertEqual(try XCTUnwrap(AppDirectories.directorySize(of: root)), 0)
+        XCTAssertEqual(
+            try XCTUnwrap(AppDirectories.directorySize(of: root.appendingPathComponent("missing", isDirectory: true))),
+            0)
     }
 
     func testAppDirectoriesClearDirectoryReturnsResultAndPreservesDirectory() throws {
@@ -97,7 +118,7 @@ extension TranscriptModelTests {
 
         XCTAssertTrue(AppDirectories.clearDirectory(root))
         XCTAssertTrue(FileManager.default.fileExists(atPath: root.path))
-        XCTAssertEqual(AppDirectories.directorySize(of: root), 0)
+        XCTAssertEqual(try XCTUnwrap(AppDirectories.directorySize(of: root)), 0)
         XCTAssertFalse(
             AppDirectories.clearDirectory(
                 FileManager.default.temporaryDirectory
