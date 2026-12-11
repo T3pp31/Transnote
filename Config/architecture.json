@@ -82,7 +82,18 @@
       "TranscriptEditorView",
       "TranscriptionActions",
       "TranscriptionCommands",
-      "UpdateCheckViewModel"
+      "UpdateCheckViewModel",
+      "AccessibilityID",
+      "DesignTokens",
+      "EmptyStateView",
+      "HistorySheet",
+      "InlineErrorBanner",
+      "ModelDownloadGuidanceBanner",
+      "SegmentPlaybackRow",
+      "SegmentRemainingTimeLabel",
+      "StorageRow",
+      "TranscriptionActionsValue",
+      "TranscriptionProgressDisplay"
     ],
     "applicationStateTypes": [
       "WorkflowReducer",
