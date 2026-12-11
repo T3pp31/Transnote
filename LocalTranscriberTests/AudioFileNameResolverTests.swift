@@ -122,4 +122,17 @@ final class AudioFileNameResolverTests: XCTestCase {
 
         XCTAssertEqual(resolved, "recording.wav")
     }
+
+    func testResolveRejectsUnsupportedPreferredFileNameAndFallsBackToSourceName() throws {
+        let sourceURL = tempDirectory.appendingPathComponent("source.mp3")
+        try Data([0xFF, 0xFB, 0x90, 0x00]).write(to: sourceURL)
+
+        let resolved = AudioFileNameResolver.resolve(
+            sourceURL: sourceURL,
+            preferredFileName: "recording.txt",
+            supportedExtensions: supportedExtensions
+        )
+
+        XCTAssertEqual(resolved, "source.mp3")
+    }
 }

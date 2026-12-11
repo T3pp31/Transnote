@@ -58,6 +58,25 @@ extension MainWindowViewModelImportTests {
         XCTAssertTrue(FileManager.default.fileExists(atPath: secondImported.path))
     }
 
+    func testReselectingSameImportedFileDoesNotDeleteIt() async throws {
+        let sourceURL = sourceRoot.appendingPathComponent("same.wav")
+        let content = Data("same audio".utf8)
+        XCTAssertTrue(FileManager.default.createFile(atPath: sourceURL.path, contents: content))
+
+        viewModel.selectFile(url: sourceURL)
+        await viewModel.importTask?.value
+        let importedURL = try XCTUnwrap(viewModel.selectedFile?.url)
+        XCTAssertTrue(importedURL.path.hasPrefix(importsRoot.path))
+
+        viewModel.selectFile(url: importedURL)
+        await viewModel.importTask?.value
+
+        XCTAssertEqual(viewModel.selectedFile?.url.standardizedFileURL, importedURL.standardizedFileURL)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: importedURL.path))
+        XCTAssertEqual(try Data(contentsOf: importedURL), content)
+        XCTAssertNil(viewModel.errorMessage)
+    }
+
     func testSelectFileImportsPlaceholderDropNameWithDropPreferredFileName() async throws {
         let sourceURL = sourceRoot.appendingPathComponent("file URL")
         FileManager.default.createFile(atPath: sourceURL.path, contents: Data("fake audio".utf8))

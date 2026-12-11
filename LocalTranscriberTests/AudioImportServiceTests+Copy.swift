@@ -22,11 +22,14 @@ extension AudioImportServiceTests {
     func testImportFileSkipsCopyWhenAlreadyInImportsDirectory() throws {
         try FileManager.default.createDirectory(at: importsRoot, withIntermediateDirectories: true)
         let importedURL = importsRoot.appendingPathComponent("sample.m4a")
-        FileManager.default.createFile(atPath: importedURL.path, contents: Data("test".utf8))
+        let content = Data("test".utf8)
+        FileManager.default.createFile(atPath: importedURL.path, contents: content)
 
         let result = try service.importFile(from: importedURL)
 
         XCTAssertEqual(result.standardizedFileURL, importedURL.standardizedFileURL)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: importedURL.path))
+        XCTAssertEqual(try Data(contentsOf: importedURL), content)
     }
 
     func testImportFileUsesPreferredFileNameWhenSourceNameIsPlaceholder() throws {

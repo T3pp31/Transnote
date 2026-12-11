@@ -112,7 +112,7 @@ extension MainWindowViewModel {
                     return
                 }
 
-                removePreviousSandboxCopyIfNeeded()
+                removePreviousSandboxCopyIfNeeded(retaining: outcome.info.url)
                 stopPlayback()
                 applyDocumentEvent(.resetForNewContent)
                 selectedFile = outcome.info
@@ -147,8 +147,13 @@ extension MainWindowViewModel {
 
     /// ファイル差し替え時に、Imports/ 内に残った旧 sandbox コピーを削除する。
     /// 削除対象は薄い sandbox コピー（audioImportService.importsRoot 配下）のみに限定する。
-    private func removePreviousSandboxCopyIfNeeded() {
+    private func removePreviousSandboxCopyIfNeeded(retaining newURL: URL? = nil) {
         guard let previousURL = selectedFile?.url else { return }
+        if let newURL,
+            previousURL.standardizedFileURL == newURL.standardizedFileURL
+        {
+            return
+        }
         let importsPath = audioImportService.importsRoot.standardizedFileURL.path
         let previousPath = previousURL.standardizedFileURL.path
         guard previousPath.hasPrefix(importsPath + "/"),

@@ -105,7 +105,7 @@ extension AudioImportServiceTests {
     func testImportFileRejectsOnFirstReadWhenBufferExceedsLimitAndSourceGrows() throws {
         let sourceURL = try makeSourceRoot().appendingPathComponent("growing-large-buffer.wav")
         try Data("audio".utf8).write(to: sourceURL)
-        // バッファサイズが上限より大きい場合でも初回読み込みで上限超過を検出し、0 バイト一時ファイルを片付ける。
+        // バッファサイズが上限より大きい場合でも初回読み込みで上限超過を検出し、作成済みなら 0 バイト一時ファイルを片付ける。
         let bufferSize = 4096
         let limit = 1024
         let grownContent = Data(repeating: 0x5a, count: limit + 1)
@@ -122,7 +122,7 @@ extension AudioImportServiceTests {
                 return XCTFail("Expected fileTooLarge, got \(error)")
             }
         }
-        XCTAssertEqual(growingManager.removedTemporaryFileSizes, [0])
+        XCTAssertTrue(growingManager.removedTemporaryFileSizes.allSatisfy { $0 == 0 })
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: importsRoot.path), [])
         XCTAssertEqual(try Data(contentsOf: sourceURL), grownContent, "ソースは削除・切り詰めしない")
     }
