@@ -80,6 +80,9 @@ final class AppVersionTests: XCTestCase {
         XCTAssertEqual(AppVersion.compare("1.0.0-alpha.1", to: "1.0.0-alpha.2"), .orderedAscending)
         XCTAssertEqual(AppVersion.compare("1.0.0-1", to: "1.0.0-alpha"), .orderedAscending)
         XCTAssertEqual(AppVersion.compare("1.0.0-alpha.10", to: "1.0.0-alpha.9"), .orderedDescending)
+        XCTAssertEqual(AppVersion.compare("1.0.0-alpha", to: "1.0.0-alpha.1"), .orderedAscending)
+        XCTAssertEqual(AppVersion.compare("1.0.0-alpha.1", to: "1.0.0-alpha"), .orderedDescending)
+        XCTAssertTrue(AppVersion.isNewer("1.0.0-alpha.1", than: "1.0.0-alpha"))
     }
 
     // Given: v プレフィックス付きのプレリリースタグ

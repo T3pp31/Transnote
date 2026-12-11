@@ -1,10 +1,5 @@
 {
   "version": 1,
-  "sourceRoots": [
-    "LocalTranscriber",
-    "LocalTranscriberTests",
-    "LocalTranscriberUITests"
-  ],
   "layers": {
     "app": {
       "paths": [
@@ -51,6 +46,74 @@
       "description": "Unit and UI tests. Tests may exercise concrete implementations but must not mutate process-global singleton state."
     }
   },
+  "symbolSets": {
+    "serviceImplementations": [
+      "WhisperKitTranscriber",
+      "AudioFileService",
+      "AudioImportService",
+      "ExportService",
+      "ModelAvailabilityService",
+      "ModelDownloadService",
+      "AudioPlayerService",
+      "HistoryStore",
+      "UpdateCheckService",
+      "SecurityScopedFileAccess"
+    ],
+    "platformAdapters": [
+      "AppKitSystemActions",
+      "AVAudioDurationLoader",
+      "NSSavePanelPresenter",
+      "AppDirectoriesStorageManager"
+    ],
+    "presentationTypes": [
+      "MainWindowViewModel",
+      "MainWindowView",
+      "HistorySheetEmptyState",
+      "FileDropCoordinator",
+      "FileDropView",
+      "HistorySearchViewModel",
+      "SettingsView",
+      "StorageSizeState",
+      "StatusBarView",
+      "PhaseIconView",
+      "ToastMessage",
+      "ToastView",
+      "TranscriptEditorView",
+      "TranscriptionActions",
+      "TranscriptionCommands",
+      "UpdateCheckViewModel"
+    ],
+    "applicationStateTypes": [
+      "WorkflowReducer",
+      "WorkflowState",
+      "WorkflowOperation",
+      "WorkflowOperationKind",
+      "WorkflowEvent",
+      "WorkflowEffect",
+      "DocumentReducer",
+      "DocumentState",
+      "DocumentEvent",
+      "DocumentEffect",
+      "PlaybackReducer",
+      "PlaybackState",
+      "PlaybackEvent",
+      "PlaybackEffect",
+      "FeedbackReducer",
+      "FeedbackState",
+      "FeedbackEvent",
+      "FeedbackEffect",
+      "FeedbackToastState"
+    ]
+  },
+  "exemptFileSets": {
+    "whisperKitAdapterFiles": [
+      "LocalTranscriber/Services/WhisperKitTranscriber.swift",
+      "LocalTranscriber/Services/WhisperKitTranscriber+ModelLoading.swift",
+      "LocalTranscriber/Services/WhisperKitTranscriber+Chunking.swift",
+      "LocalTranscriber/Services/WhisperKitTranscriber+Mapping.swift",
+      "LocalTranscriber/Services/ModelDownloadService.swift"
+    ]
+  },
   "rules": [
     {
       "id": "ARCH-APPLICATION-001",
@@ -81,24 +144,14 @@
         "AppDirectories",
         "ProcessInfo",
         "NSLocalizedString",
-        "AppDependencies",
-        "WhisperKitTranscriber",
-        "AudioFileService",
-        "AudioImportService",
-        "ExportService",
-        "ModelAvailabilityService",
-        "ModelDownloadService",
-        "AudioPlayerService",
-        "HistoryStore",
-        "UpdateCheckService",
-        "SecurityScopedFileAccess",
-        "AppKitSystemActions",
-        "AVAudioDurationLoader",
-        "NSSavePanelPresenter",
-        "AppDirectoriesStorageManager"
+        "AppDependencies"
       ],
       "message": "Application must not perform platform I/O or depend on concrete service implementations.",
-      "fix": "Model the decision or transition in Application and define a narrow port for side effects. Implement that port in Services or Infrastructure and inject it from the composition root."
+      "fix": "Model the decision or transition in Application and define a narrow port for side effects. Implement that port in Services or Infrastructure and inject it from the composition root.",
+      "symbolSets": [
+        "serviceImplementations",
+        "platformAdapters"
+      ]
     },
     {
       "id": "ARCH-APPLICATION-003",
@@ -106,27 +159,11 @@
         "application"
       ],
       "kind": "forbidden_symbols",
-      "symbols": [
-        "MainWindowViewModel",
-        "NSSavePanelPresenter",
-        "MainWindowView",
-        "HistorySheetEmptyState",
-        "FileDropCoordinator",
-        "FileDropView",
-        "HistorySearchViewModel",
-        "SettingsView",
-        "StorageSizeState",
-        "StatusBarView",
-        "PhaseIconView",
-        "ToastMessage",
-        "ToastView",
-        "TranscriptEditorView",
-        "TranscriptionActions",
-        "TranscriptionCommands",
-        "UpdateCheckViewModel"
-      ],
       "message": "Application must not depend on Presentation types.",
-      "fix": "Keep Application transitions independent of UI. Pass plain state or events upward and inject side-effect ports from the composition root."
+      "fix": "Keep Application transitions independent of UI. Pass plain state or events upward and inject side-effect ports from the composition root.",
+      "symbolSets": [
+        "presentationTypes"
+      ]
     },
     {
       "id": "ARCH-DOMAIN-001",
@@ -180,24 +217,12 @@
         "presentation"
       ],
       "kind": "forbidden_symbols",
-      "symbols": [
-        "WhisperKitTranscriber",
-        "AudioFileService",
-        "AudioImportService",
-        "ExportService",
-        "ModelAvailabilityService",
-        "ModelDownloadService",
-        "AudioPlayerService",
-        "HistoryStore",
-        "UpdateCheckService",
-        "SecurityScopedFileAccess",
-        "AppKitSystemActions",
-        "AVAudioDurationLoader",
-        "NSSavePanelPresenter",
-        "AppDirectoriesStorageManager"
-      ],
       "message": "Presentation depends on a concrete service implementation, so the dependency cannot be replaced or verified at the architecture boundary.",
-      "fix": "Define the required operation as an Application port, inject it from the App composition root, and keep the concrete implementation in Services or Infrastructure."
+      "fix": "Define the required operation as an Application port, inject it from the App composition root, and keep the concrete implementation in Services or Infrastructure.",
+      "symbolSets": [
+        "serviceImplementations",
+        "platformAdapters"
+      ]
     },
     {
       "id": "ARCH-PRESENTATION-003",
@@ -257,20 +282,14 @@
         "AppDiagnostics",
         "ErrorMapper",
         "AppLogger",
-        "SupportedAudioTypes",
-        "WhisperKitTranscriber",
-        "AudioFileService",
-        "AudioImportService",
-        "ExportService",
-        "ModelAvailabilityService",
-        "ModelDownloadService",
-        "AudioPlayerService",
-        "HistoryStore",
-        "UpdateCheckService",
-        "SecurityScopedFileAccess"
+        "SupportedAudioTypes"
       ],
       "message": "Domain must not depend on Infrastructure or concrete service implementations, even though the current single app target would compile it.",
-      "fix": "Move the dependency behind a Domain-owned value or an Application port. Domain types should not know which adapter or service satisfies a use case."
+      "fix": "Move the dependency behind a Domain-owned value or an Application port. Domain types should not know which adapter or service satisfies a use case.",
+      "symbolSets": [
+        "serviceImplementations",
+        "platformAdapters"
+      ]
     },
     {
       "id": "ARCH-SERVICES-002",
@@ -279,46 +298,14 @@
       ],
       "kind": "forbidden_symbols",
       "symbols": [
-        "WorkflowReducer",
-        "WorkflowState",
-        "WorkflowOperation",
-        "WorkflowOperationKind",
-        "WorkflowEvent",
-        "WorkflowEffect",
-        "DocumentReducer",
-        "DocumentState",
-        "DocumentEvent",
-        "DocumentEffect",
-        "PlaybackReducer",
-        "PlaybackState",
-        "PlaybackEvent",
-        "PlaybackEffect",
-        "FeedbackReducer",
-        "FeedbackState",
-        "FeedbackEvent",
-        "FeedbackEffect",
-        "FeedbackToastState",
-        "AppDependencies",
-        "MainWindowViewModel",
-        "NSSavePanelPresenter",
-        "MainWindowView",
-        "HistorySheetEmptyState",
-        "FileDropCoordinator",
-        "FileDropView",
-        "HistorySearchViewModel",
-        "SettingsView",
-        "StorageSizeState",
-        "StatusBarView",
-        "PhaseIconView",
-        "ToastMessage",
-        "ToastView",
-        "TranscriptEditorView",
-        "TranscriptionActions",
-        "TranscriptionCommands",
-        "UpdateCheckViewModel"
+        "AppDependencies"
       ],
       "message": "Services must not call back into Presentation types. That reverse dependency hides UI ownership inside lower layers.",
-      "fix": "Expose progress, completion, and errors as service-owned or Application-owned values. Let Presentation observe and render them."
+      "fix": "Expose progress, completion, and errors as service-owned or Application-owned values. Let Presentation observe and render them.",
+      "symbolSets": [
+        "applicationStateTypes",
+        "presentationTypes"
+      ]
     },
     {
       "id": "ARCH-INFRA-002",
@@ -326,42 +313,13 @@
         "infrastructure"
       ],
       "kind": "forbidden_symbols",
-      "symbols": [
-        "WhisperKitTranscriber",
-        "AudioFileService",
-        "AudioImportService",
-        "ExportService",
-        "ModelAvailabilityService",
-        "ModelDownloadService",
-        "AudioPlayerService",
-        "HistoryStore",
-        "UpdateCheckService",
-        "SecurityScopedFileAccess",
-        "WorkflowReducer",
-        "WorkflowState",
-        "WorkflowOperation",
-        "WorkflowOperationKind",
-        "WorkflowEvent",
-        "WorkflowEffect",
-        "DocumentReducer",
-        "DocumentState",
-        "DocumentEvent",
-        "DocumentEffect",
-        "PlaybackReducer",
-        "PlaybackState",
-        "PlaybackEvent",
-        "PlaybackEffect",
-        "FeedbackReducer",
-        "FeedbackState",
-        "FeedbackEvent",
-        "FeedbackEffect",
-        "FeedbackToastState",
-        "MainWindowViewModel",
-        "SettingsView",
-        "MainWindowView"
-      ],
       "message": "Infrastructure must remain below Services and Presentation and must not depend on upper-layer implementations.",
-      "fix": "Invert the dependency with a narrow port or move the shared primitive lower. Infrastructure should not orchestrate application services or UI."
+      "fix": "Invert the dependency with a narrow port or move the shared primitive lower. Infrastructure should not orchestrate application services or UI.",
+      "symbolSets": [
+        "serviceImplementations",
+        "applicationStateTypes",
+        "presentationTypes"
+      ]
     },
     {
       "id": "ARCH-WHISPERKIT-001",
@@ -377,15 +335,11 @@
       "imports": [
         "WhisperKit"
       ],
-      "exempt_files": [
-        "LocalTranscriber/Services/WhisperKitTranscriber.swift",
-        "LocalTranscriber/Services/WhisperKitTranscriber+ModelLoading.swift",
-        "LocalTranscriber/Services/WhisperKitTranscriber+Chunking.swift",
-        "LocalTranscriber/Services/WhisperKitTranscriber+Mapping.swift",
-        "LocalTranscriber/Services/ModelDownloadService.swift"
-      ],
       "message": "WhisperKit is confined to explicitly designated adapter files.",
-      "fix": "Route transcription or model-download integration through the designated adapter. If a new adapter is required, make that boundary explicit in Config/architecture.json instead of importing WhisperKit opportunistically."
+      "fix": "Route transcription or model-download integration through the designated adapter. If a new adapter is required, make that boundary explicit in Config/architecture.json instead of importing WhisperKit opportunistically.",
+      "exemptFileSets": [
+        "whisperKitAdapterFiles"
+      ]
     },
     {
       "id": "ARCH-WHISPERKIT-002",
@@ -404,15 +358,11 @@
         "WhisperTokenizer",
         "TranscriptionSegment"
       ],
-      "exempt_files": [
-        "LocalTranscriber/Services/WhisperKitTranscriber.swift",
-        "LocalTranscriber/Services/WhisperKitTranscriber+ModelLoading.swift",
-        "LocalTranscriber/Services/WhisperKitTranscriber+Chunking.swift",
-        "LocalTranscriber/Services/WhisperKitTranscriber+Mapping.swift",
-        "LocalTranscriber/Services/ModelDownloadService.swift"
-      ],
       "message": "WhisperKit types are referenced outside the designated adapter boundary.",
-      "fix": "Map external types to domain models inside the adapter and pass only repository-owned types across the boundary."
+      "fix": "Map external types to domain models inside the adapter and pass only repository-owned types across the boundary.",
+      "exemptFileSets": [
+        "whisperKitAdapterFiles"
+      ]
     },
     {
       "id": "ARCH-COMPOSITION-001",

@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "sourceRoots": [
+    "LocalTranscriber",
+    "LocalTranscriberTests",
+    "LocalTranscriberUITests"
+  ]
+}
