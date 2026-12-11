@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
 
-from source_roots import load_source_roots
+from source_roots import load_source_roots, reject_legacy_source_root_keys
 
 
 @dataclass(frozen=True)
@@ -203,6 +203,14 @@ def validate_named_sets(config, key):
 
 def expand_config_references(config):
     """Resolve shared symbol/file sets before validating and scanning rules."""
+    rules = config.get("rules")
+    if not isinstance(rules, list):
+        raise ValueError("architecture config has no rules list")
+    for rule in rules:
+        if not isinstance(rule, dict):
+            raise ValueError("architecture config rules must be objects")
+        if not isinstance(rule.get("id"), str) or not rule["id"]:
+            raise ValueError("architecture config rules require a non-empty string id")
     validate_named_sets(config, "symbolSets")
     validate_named_sets(config, "exemptFileSets")
     symbol_sets = config.get("symbolSets", {})
@@ -253,8 +261,7 @@ def layer_for(path, layers):
 def validate_config(config):
     if config.get("version") != 1:
         raise ValueError("Config/architecture.json must declare version 1")
-    if "sourceRoot" in config or "sourceRoots" in config:
-        raise ValueError("architecture config source roots must be defined only in Config/source-roots.json")
+    reject_legacy_source_root_keys(config, "architecture config")
     if not isinstance(config.get("layers"), dict) or not config["layers"]:
         raise ValueError("architecture config has no layers")
     if not isinstance(config.get("rules"), list):

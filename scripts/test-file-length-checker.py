@@ -122,6 +122,14 @@ class FileLengthCheckerTests(unittest.TestCase):
             self.assertEqual(result.returncode, 2)
             self.assertIn("Config/source-roots.json", result.stderr)
 
+    def test_legacy_singular_source_root_is_configuration_error(self):
+        with tempfile.TemporaryDirectory() as work:
+            config = {"version": 1, "maxLines": 10, "sourceRoot": "LocalTranscriber"}
+            self.write_fixture(work, {"LocalTranscriber/Small.swift": swift_file(5)}, config=config)
+            result = run_checker(work)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("Config/source-roots.json", result.stderr)
+
     def test_missing_shared_source_roots_fails(self):
         with tempfile.TemporaryDirectory() as work:
             self.write_fixture(work, {"LocalTranscriber/Small.swift": swift_file(5)})

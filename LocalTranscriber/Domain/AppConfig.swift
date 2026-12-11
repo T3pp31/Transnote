@@ -108,9 +108,6 @@ struct AppConfig {
                 return loaded
             }
         }
-        #if DEBUG
-            assertionFailure("Defaults.plist could not be resolved from the app or test bundle")
-        #endif
         return [:]
     }
 

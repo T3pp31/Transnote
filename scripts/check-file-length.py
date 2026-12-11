@@ -14,7 +14,7 @@ import json
 import sys
 from pathlib import Path
 
-from source_roots import load_source_roots
+from source_roots import load_source_roots, reject_legacy_source_root_keys
 
 
 def load_json(path, description):
@@ -29,8 +29,7 @@ def load_json(path, description):
 def validate_config(config):
     if not isinstance(config.get("maxLines"), int) or config["maxLines"] <= 0:
         raise ValueError("file-length config requires a positive integer 'maxLines'")
-    if "sourceRoots" in config:
-        raise ValueError("file-length config source roots must be defined only in Config/source-roots.json")
+    reject_legacy_source_root_keys(config, "file-length config")
 
 
 def count_lines(path):

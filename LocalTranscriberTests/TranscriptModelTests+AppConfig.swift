@@ -161,13 +161,28 @@ extension TranscriptModelTests {
 
         XCTAssertEqual(dictionaryConfig.supportedExtensions, memberwiseConfig.supportedExtensions)
         XCTAssertEqual(dictionaryConfig.defaultModelID, memberwiseConfig.defaultModelID)
+        XCTAssertEqual(dictionaryConfig.defaultLanguageID, memberwiseConfig.defaultLanguageID)
         XCTAssertEqual(dictionaryConfig.modelsDirectoryName, memberwiseConfig.modelsDirectoryName)
         XCTAssertEqual(dictionaryConfig.models, memberwiseConfig.models)
         XCTAssertEqual(dictionaryConfig.languages, memberwiseConfig.languages)
+        XCTAssertEqual(dictionaryConfig.updateCheckEnabled, memberwiseConfig.updateCheckEnabled)
+        XCTAssertEqual(dictionaryConfig.expectedGitHubRepository, memberwiseConfig.expectedGitHubRepository)
         XCTAssertEqual(dictionaryConfig.githubReleasesAPIURL, memberwiseConfig.githubReleasesAPIURL)
+        XCTAssertEqual(dictionaryConfig.updateDownloadFallbackURL, memberwiseConfig.updateDownloadFallbackURL)
+        XCTAssertEqual(dictionaryConfig.updateDMGAssetName, memberwiseConfig.updateDMGAssetName)
+        XCTAssertEqual(dictionaryConfig.allowedUpdateDownloadHosts, memberwiseConfig.allowedUpdateDownloadHosts)
         XCTAssertEqual(dictionaryConfig.maxImportFileSizeBytes, memberwiseConfig.maxImportFileSizeBytes)
         XCTAssertEqual(
             dictionaryConfig.historySearchDebounceNanoseconds, memberwiseConfig.historySearchDebounceNanoseconds)
+    }
+
+    func testAppConfigDictionaryInitUsesSharedDefaultsAndClampsDebounce() {
+        let config = AppConfig(dictionary: [
+            "HistorySearchDebounceNanoseconds": -1
+        ])
+
+        XCTAssertEqual(config.modelsDirectoryName, AppConfig.defaultModelsDirectoryName)
+        XCTAssertEqual(config.historySearchDebounceNanoseconds, 0)
     }
 
     @MainActor

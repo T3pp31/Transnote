@@ -82,16 +82,21 @@ class ArchitectureCheckerTests(unittest.TestCase):
         return status, stdout.getvalue(), stderr.getvalue()
 
 
-    def test_symbol_sets_are_shared_between_rules(self):
+    def test_symbol_sets_merge_with_inline_symbols_and_deduplicate(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             config = self.make_config()
-            config["symbolSets"] = {"platformCapabilities": ["FileManager"]}
+            config["symbolSets"] = {"platformCapabilities": ["FileManager", "UserDefaults"]}
             config["rules"][1]["symbols"] = ["UserDefaults"]
             config["rules"][1]["symbolSets"] = ["platformCapabilities"]
             self.write_fixture(
                 root,
-                {"LocalTranscriber/Presentation/View.swift": "let manager = FileManager.default\n"},
+                {
+                    "LocalTranscriber/Presentation/View.swift": (
+                        "let manager = FileManager.default\n"
+                        "let defaults = UserDefaults.standard\n"
+                    )
+                },
                 config=config,
             )
 
@@ -99,23 +104,59 @@ class ArchitectureCheckerTests(unittest.TestCase):
 
             self.assertEqual(status, 1)
             self.assertIn("TEST-SYMBOLS: FileManager", stdout)
+            self.assertEqual(stdout.count("TEST-SYMBOLS: UserDefaults"), 1, stdout)
 
-    def test_exempt_file_sets_are_shared_between_rules(self):
+    def test_exempt_file_sets_merge_with_inline_exempt_files(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             config = self.make_config()
-            config["exemptFileSets"] = {"approvedFiles": ["LocalTranscriber/Presentation/Allowed.swift"]}
-            config["rules"][2].pop("exempt_files")
+            config["exemptFileSets"] = {"approvedFiles": ["LocalTranscriber/Presentation/SetAllowed.swift"]}
+            config["rules"][2]["exempt_files"] = ["LocalTranscriber/Presentation/InlineAllowed.swift"]
             config["rules"][2]["exemptFileSets"] = ["approvedFiles"]
             self.write_fixture(
                 root,
-                {"LocalTranscriber/Presentation/Allowed.swift": "let exempt = AppSettings.shared\n"},
+                {
+                    "LocalTranscriber/Presentation/SetAllowed.swift": "let exempt = AppSettings.shared\n",
+                    "LocalTranscriber/Presentation/InlineAllowed.swift": "let exempt = AppSettings.shared\n",
+                },
                 config=config,
             )
 
             status, stdout, _ = self.run_checker(root)
 
             self.assertEqual(status, 0, stdout)
+
+    def test_non_object_source_roots_config_is_configuration_error(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.write_fixture(
+                root,
+                {"LocalTranscriber/Presentation/View.swift": "struct View {}\n"},
+            )
+            (root / "Config/source-roots.json").write_text("[]", encoding="utf-8")
+
+            status, _, stderr = self.run_checker(root)
+
+            self.assertEqual(status, 2)
+            self.assertIn("source-roots config must be a JSON object", stderr)
+            self.assertNotIn("Traceback", stderr)
+
+    def test_invalid_rules_shape_is_configuration_error_before_expansion(self):
+        for rules in (None, {}, ["not-a-rule"], [{"kind": "forbidden_symbols"}]):
+            with self.subTest(rules=rules), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                config = self.make_config()
+                config["rules"] = rules
+                self.write_fixture(
+                    root,
+                    {"LocalTranscriber/Presentation/View.swift": "struct View {}\n"},
+                    config=config,
+                )
+
+                status, _, stderr = self.run_checker(root)
+
+                self.assertEqual(status, 2, stderr)
+                self.assertNotIn("Traceback", stderr)
 
     def test_unknown_symbol_set_is_configuration_error(self):
         with tempfile.TemporaryDirectory() as temporary:
