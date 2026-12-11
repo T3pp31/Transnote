@@ -83,7 +83,7 @@ class ReleaseCheckoutRefTests(unittest.TestCase):
                 self.assertEqual(outputs.get("version"), "0.1.0")
 
     def test_dispatch_rejects_empty_and_unsupported_input(self):
-        for raw in ("", "0.1.0/x", "v"):
+        for raw in ("", "0.1.0/x", "v", "1..2", "1.", "1.lock"):
             with self.subTest(raw=raw):
                 code, outputs = self.run_version_step("workflow_dispatch", version_input=raw)
                 self.assertNotEqual(code, 0)

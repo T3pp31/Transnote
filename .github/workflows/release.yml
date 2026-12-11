@@ -61,6 +61,10 @@ jobs:
             echo "Release version contains unsupported characters." >&2
             exit 1
           fi
+          if ! git check-ref-format "refs/tags/v${version}"; then
+            echo "Release version does not form a valid Git tag name." >&2
+            exit 1
+          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tag=v${version}" >> "$GITHUB_OUTPUT"
 
