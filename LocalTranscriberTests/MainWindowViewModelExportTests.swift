@@ -200,8 +200,7 @@ final class MainWindowViewModelExportTests: XCTestCase {
             savePanelPresenter: StubSavePanelPresenter(url: destination),
             settings: AppSettings()
         )
-        viewModel.currentTranscript = originalTranscript
-        viewModel.baselineTranscriptText = originalTranscript.fullText
+        viewModel.restoreTranscript(originalTranscript)
         viewModel.transcriptText = editedText
 
         viewModel.exportTranscript(format: .txt)
@@ -220,8 +219,7 @@ final class MainWindowViewModelExportTests: XCTestCase {
             savePanelPresenter: StubSavePanelPresenter(url: destination),
             settings: AppSettings()
         )
-        viewModel.currentTranscript = originalTranscript
-        viewModel.baselineTranscriptText = originalTranscript.fullText
+        viewModel.restoreTranscript(originalTranscript)
         viewModel.transcriptText = editedText
         let newerText = "エクスポート中に編集した文字起こし"
 
@@ -250,8 +248,7 @@ final class MainWindowViewModelExportTests: XCTestCase {
             savePanelPresenter: StubSavePanelPresenter(url: destination),
             settings: AppSettings()
         )
-        viewModel.currentTranscript = originalTranscript
-        viewModel.baselineTranscriptText = originalTranscript.fullText
+        viewModel.restoreTranscript(originalTranscript)
         viewModel.transcriptText = editedText
         let newerText = "失敗する書き出し中に編集した文字起こし"
 
@@ -278,8 +275,7 @@ final class MainWindowViewModelExportTests: XCTestCase {
             savePanelPresenter: StubSavePanelPresenter(url: destination),
             settings: AppSettings()
         )
-        viewModel.currentTranscript = originalTranscript
-        viewModel.baselineTranscriptText = originalTranscript.fullText
+        viewModel.restoreTranscript(originalTranscript)
         viewModel.transcriptText = editedText
 
         viewModel.exportTranscript(format: .txt)
@@ -307,8 +303,7 @@ final class MainWindowViewModelExportTests: XCTestCase {
             savePanelPresenter: StubSavePanelPresenter(url: destination),
             settings: AppSettings()
         )
-        viewModel.currentTranscript = originalTranscript
-        viewModel.baselineTranscriptText = originalTranscript.fullText
+        viewModel.restoreTranscript(originalTranscript)
         viewModel.transcriptText = editedText
         let replacement = Transcript(sourceFileName: "other.wav", fullText: editedText)
 
