@@ -124,6 +124,7 @@
 		C93338C1AFC3E4A04299626F /* ModelDownloadServiceTests+Integrity.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0C85756C081A8D32F543068 /* ModelDownloadServiceTests+Integrity.swift */; };
 		EE0F5FBBB4DA75131BECF685 /* ModelDownloadServiceTests+Validation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 887CDF29E0380D3560ABA010 /* ModelDownloadServiceTests+Validation.swift */; };
 		066B62A2BDBD9CD10C570959 /* WhisperKitTranscriberTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFEB84B104E1131BF2509150 /* WhisperKitTranscriberTests.swift */; };
+		AA7341B8DB73DA9D2B082530 /* WhisperKitTranscriberTests+Chunking.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24220B1FD4607C5E19E3FBA0 /* WhisperKitTranscriberTests+Chunking.swift */; };
 		D07E3E309BA819A1B6B85D92 /* AudioImportServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97DBCECF9F50872A707193BD /* AudioImportServiceTests.swift */; };
 		3BF524D2E526A6D52FEF7B54 /* AudioImportServiceTests+Copy.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5116657199BF864062DAE93 /* AudioImportServiceTests+Copy.swift */; };
 		8F7E84012921E38543DFC23E /* AudioImportServiceTests+Failure.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9DB582F3EEA0878979F215F /* AudioImportServiceTests+Failure.swift */; };
@@ -295,6 +296,7 @@
 		B0C85756C081A8D32F543068 /* ModelDownloadServiceTests+Integrity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ModelDownloadServiceTests+Integrity.swift"; sourceTree = "<group>"; };
 		887CDF29E0380D3560ABA010 /* ModelDownloadServiceTests+Validation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ModelDownloadServiceTests+Validation.swift"; sourceTree = "<group>"; };
 		AFEB84B104E1131BF2509150 /* WhisperKitTranscriberTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhisperKitTranscriberTests.swift; sourceTree = "<group>"; };
+		24220B1FD4607C5E19E3FBA0 /* WhisperKitTranscriberTests+Chunking.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WhisperKitTranscriberTests+Chunking.swift"; sourceTree = "<group>"; };
 		97DBCECF9F50872A707193BD /* AudioImportServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioImportServiceTests.swift; sourceTree = "<group>"; };
 		C5116657199BF864062DAE93 /* AudioImportServiceTests+Copy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AudioImportServiceTests+Copy.swift"; sourceTree = "<group>"; };
 		F9DB582F3EEA0878979F215F /* AudioImportServiceTests+Failure.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AudioImportServiceTests+Failure.swift"; sourceTree = "<group>"; };
@@ -538,6 +540,7 @@
 				B0C85756C081A8D32F543068 /* ModelDownloadServiceTests+Integrity.swift */,
 				887CDF29E0380D3560ABA010 /* ModelDownloadServiceTests+Validation.swift */,
 				AFEB84B104E1131BF2509150 /* WhisperKitTranscriberTests.swift */,
+				24220B1FD4607C5E19E3FBA0 /* WhisperKitTranscriberTests+Chunking.swift */,
 				97DBCECF9F50872A707193BD /* AudioImportServiceTests.swift */,
 				C5116657199BF864062DAE93 /* AudioImportServiceTests+Copy.swift */,
 				F9DB582F3EEA0878979F215F /* AudioImportServiceTests+Failure.swift */,
@@ -864,6 +867,7 @@
 				C93338C1AFC3E4A04299626F /* ModelDownloadServiceTests+Integrity.swift in Sources */,
 				EE0F5FBBB4DA75131BECF685 /* ModelDownloadServiceTests+Validation.swift in Sources */,
 				066B62A2BDBD9CD10C570959 /* WhisperKitTranscriberTests.swift in Sources */,
+				AA7341B8DB73DA9D2B082530 /* WhisperKitTranscriberTests+Chunking.swift in Sources */,
 				D07E3E309BA819A1B6B85D92 /* AudioImportServiceTests.swift in Sources */,
 				3BF524D2E526A6D52FEF7B54 /* AudioImportServiceTests+Copy.swift in Sources */,
 				8F7E84012921E38543DFC23E /* AudioImportServiceTests+Failure.swift in Sources */,

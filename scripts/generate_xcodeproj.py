@@ -132,6 +132,7 @@ TEST_SOURCES = [
     "LocalTranscriberTests/ModelDownloadServiceTests+Integrity.swift",
     "LocalTranscriberTests/ModelDownloadServiceTests+Validation.swift",
     "LocalTranscriberTests/WhisperKitTranscriberTests.swift",
+    "LocalTranscriberTests/WhisperKitTranscriberTests+Chunking.swift",
     "LocalTranscriberTests/AudioImportServiceTests.swift",
     "LocalTranscriberTests/AudioImportServiceTests+Copy.swift",
     "LocalTranscriberTests/AudioImportServiceTests+Failure.swift",

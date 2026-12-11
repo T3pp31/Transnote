@@ -51,6 +51,29 @@ extension WhisperKitTranscriber {
         }
     }
 
+    nonisolated static func exportPreset(for asset: AVAsset) async -> String {
+        guard let tracks = try? await asset.load(.tracks) else {
+            return AVAssetExportPresetAppleM4A
+        }
+        for track in tracks where track.mediaType == .audio {
+            let formatDescriptions = (try? await track.load(.formatDescriptions)) ?? []
+            for formatDescription in formatDescriptions {
+                switch CMFormatDescriptionGetMediaSubType(formatDescription) {
+                case kAudioFormatMPEG4AAC,
+                    kAudioFormatMPEG4AAC_HE,
+                    kAudioFormatMPEG4AAC_HE_V2,
+                    kAudioFormatMPEG4AAC_LD,
+                    kAudioFormatMPEG4AAC_ELD,
+                    kAudioFormatAppleLossless:
+                    return AVAssetExportPresetPassthrough
+                default:
+                    continue
+                }
+            }
+        }
+        return AVAssetExportPresetAppleM4A
+    }
+
     nonisolated static func normalizedChunkProgress(
         chunks: [AudioChunk],
         currentChunkIndex: Int,
@@ -59,24 +82,31 @@ extension WhisperKitTranscriber {
         min(1.0, (Double(currentChunkIndex) + max(0, chunkFraction)) / Double(max(1, chunks.count)))
     }
 
+    nonisolated static func chunkStride(chunkDuration: TimeInterval) -> TimeInterval {
+        let overlap = min(1.0, max(0.0, chunkDuration / 4))
+        return max(min(0.1, chunkDuration), chunkDuration - overlap)
+    }
+
     nonisolated func splitAudioIntoChunks(
         url: URL,
         chunkDuration: TimeInterval,
         outputDirectory: URL = AppDirectories.transientAudioDirectory,
-        makeExportSession: (AVAsset) -> AVAssetExportSession? = {
-            AVAssetExportSession(asset: $0, presetName: AVAssetExportPresetPassthrough)
+        makeExportSession: (AVAsset, String) -> AVAssetExportSession? = {
+            AVAssetExportSession(asset: $0, presetName: $1)
         }
     ) async throws -> [AudioChunk] {
         try Task.checkCancellation()
-        guard chunkDuration > 0 else { return [AudioChunk(url: url, startSeconds: 0)] }
+        guard chunkDuration >= 0.1 else { return [AudioChunk(url: url, startSeconds: 0)] }
         let asset = AVURLAsset(url: url)
         guard let duration = try? await asset.load(.duration).seconds, duration > chunkDuration else {
             return [AudioChunk(url: url, startSeconds: 0)]
         }
 
-        // チャンク境界をまたぐ発話を失わないよう、隣接チャンクに1秒のオーバーラップを持たせる。
-        let overlap = min(1.0, max(0.0, chunkDuration / 4))
-        let stride = max(0.1, chunkDuration - overlap)
+        // パススルー可能な AAC/ALAC 入力は再エンコードせず、PCM 等だけ M4A へ変換する。
+        let exportPreset = await Self.exportPreset(for: asset)
+        // チャンク境界をまたぐ発話を失わないよう、隣接チャンクにオーバーラップを持たせる。
+        // stride がチャンク長を超えると未処理区間ができるため、短いチャンクでは上限を chunkDuration に揃える。
+        let stride = Self.chunkStride(chunkDuration: chunkDuration)
         // 同時実行や前回の残留ファイルとの衝突を避ける。
         let exportID = UUID().uuidString
         var outputChunks: [AudioChunk] = []
@@ -99,7 +129,7 @@ extension WhisperKitTranscriber {
             let outputURL = outputDirectory.appendingPathComponent("chunk-\(exportID)-\(index).m4a")
             createdURLs.append(outputURL)
 
-            guard let export = makeExportSession(asset) else {
+            guard let export = makeExportSession(asset, exportPreset) else {
                 throw ChunkExportFailure(outputURL: outputURL, statusText: "export session unavailable")
             }
             export.outputURL = outputURL
