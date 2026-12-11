@@ -52,9 +52,9 @@ struct MainWindowView: View {
             viewModel.refreshModelAvailability()
             viewModel.refreshSelectedFileAvailability()
             updateChecker.checkOnLaunch()
-            Task {
-                recoveryTranscript = await viewModel.temporaryTranscriptForRecovery()
-            }
+        }
+        .task {
+            recoveryTranscript = await viewModel.temporaryTranscriptForRecovery()
         }
         .onReceive(becameActivePublisher) { _ in
             viewModel.refreshSelectedFileAvailability()

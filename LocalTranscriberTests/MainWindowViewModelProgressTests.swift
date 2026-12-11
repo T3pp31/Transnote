@@ -111,6 +111,7 @@ final class MockProgressTranscriber: Transcriber, @unchecked Sendable {
     private var cancelledJobIDs: Set<UUID> = []
     private let lock = NSLock()
     private var emittedPartialTexts = 0
+    private var transcribeCalls = 0
 
     init(
         partialTexts: [String],
@@ -132,12 +133,19 @@ final class MockProgressTranscriber: Transcriber, @unchecked Sendable {
         return emittedPartialTexts
     }
 
+    var transcribeCallCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return transcribeCalls
+    }
+
     func transcribe(
         _ job: TranscriptionJob,
         progressHandler: (@Sendable (TranscriptionProgressUpdate) -> Void)?
     ) async throws -> Transcript {
         try await withTaskCancellationHandler {
             lock.lock()
+            transcribeCalls += 1
             if cancelledJobIDs.contains(job.id) {
                 lock.unlock()
                 throw CancellationError()

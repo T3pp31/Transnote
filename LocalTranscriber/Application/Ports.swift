@@ -58,7 +58,7 @@ enum AppStorageCategory: Sendable, CaseIterable {
 }
 
 protocol AppStorageManaging: Sendable {
-    func sizeBytes(of category: AppStorageCategory) async -> Int64
+    func sizeBytes(of category: AppStorageCategory) async -> Int64?
     func clear(_ category: AppStorageCategory) async -> Bool
 }
 

@@ -187,7 +187,7 @@ final class MainWindowViewModel: ObservableObject {
         audioDurationLoader: any AudioDurationLoading,
         systemActions: any SystemActionPerforming,
         sleepClock: any SleepClock,
-        startupCleanup: @escaping @Sendable () async -> Void = {}
+        startupCleanup: @escaping @Sendable () async -> Void
     ) {
         self.transcriber = transcriber
         self.audioFileService = audioFileService

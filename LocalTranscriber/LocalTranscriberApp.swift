@@ -13,9 +13,9 @@ struct SharedDependencies {
     let appStorage: any AppStorageManaging
     let sleepClock: any SleepClock
     /// 一時音声と旧 checkpoint の起動 cleanup。文字起こし開始前にだけ待つ。
-    var startupCleanupTask: Task<Void, Never>?
+    let startupCleanupTask: Task<Void, Never>
 
-    static func makeDefault() -> SharedDependencies {
+    static func makeDefault(startupCleanupTask: Task<Void, Never>) -> SharedDependencies {
         let config = AppConfig.shared
         let userDefaults: UserDefaults
         #if DEBUG
@@ -35,7 +35,7 @@ struct SharedDependencies {
             historyStore: HistoryStore(),
             appStorage: AppDirectoriesStorageManager(),
             sleepClock: ContinuousSleepClock(),
-            startupCleanupTask: nil
+            startupCleanupTask: startupCleanupTask
         )
     }
 
@@ -49,7 +49,6 @@ struct SharedDependencies {
 
     func makeMainWindowViewModel() -> MainWindowViewModel {
         let config = AppConfig.shared
-        let startupCleanupTask = startupCleanupTask
         let modelAvailability = ModelAvailabilityService()
         var transcriber: any Transcriber = WhisperKitTranscriber()
         var availabilityChecker: any ModelAvailabilityChecking = modelAvailability
@@ -82,7 +81,7 @@ struct SharedDependencies {
             systemActions: systemActions,
             sleepClock: sleepClock,
             startupCleanup: {
-                await startupCleanupTask?.value
+                await startupCleanupTask.value
             }
         )
     }
@@ -101,19 +100,10 @@ struct LocalTranscriberApp: App {
         #if DEBUG
             UITestHarness.resetStateIfNeeded()
         #endif
-        var sharedDependencies = SharedDependencies.makeDefault()
-        _updateChecker = StateObject(
-            wrappedValue: UpdateCheckViewModel(
-                updateChecker: sharedDependencies.updateCheckService,
-                settings: sharedDependencies.settings,
-                systemActions: sharedDependencies.systemActions
-            )
-        )
-
         AppDirectories.ensureDirectoriesExist()
         // 旧版が残した途中本文チェックポイントと、クラッシュ時に残った音声チャンクを起動時に除去する。
         // 起動描画はブロックせず、文字起こしで TemporaryAudio を使う直前にだけ完了を待つ。
-        sharedDependencies.startupCleanupTask = Task(priority: .utility) {
+        let startupCleanupTask = Task(priority: .utility) {
             let cleanupResults = await offMainActor {
                 (
                     legacyCheckpoint: AppDirectories.cleanupLegacyCheckpointData(),
@@ -127,6 +117,14 @@ struct LocalTranscriberApp: App {
                 )
             }
         }
+        let sharedDependencies = SharedDependencies.makeDefault(startupCleanupTask: startupCleanupTask)
+        _updateChecker = StateObject(
+            wrappedValue: UpdateCheckViewModel(
+                updateChecker: sharedDependencies.updateCheckService,
+                settings: sharedDependencies.settings,
+                systemActions: sharedDependencies.systemActions
+            )
+        )
         self.sharedDependencies = sharedDependencies
         // Imports/ に残った古い一時ファイルや完了済み音声を自動クリーンアップする。
         // 起動処理をブロックしないようバックグラウンドで実行する。

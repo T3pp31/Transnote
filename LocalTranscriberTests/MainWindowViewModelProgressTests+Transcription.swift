@@ -101,13 +101,40 @@ extension MainWindowViewModelProgressTests {
         viewModel.startTranscription()
 
         try await waitUntil { cleanupCalls.value == 1 }
-        try await Task.sleep(nanoseconds: 50_000_000)
-        XCTAssertEqual(mock.partialTextCount, 0, "cleanup 完了前に文字起こしを開始しない")
+        XCTAssertEqual(mock.transcribeCallCount, 0, "cleanup 完了前に文字起こしを開始しない")
 
         cleanupGate.open()
         try await waitUntil { mock.partialTextCount == 1 }
         try await waitUntil { self.viewModel.uiState == .done }
         XCTAssertEqual(viewModel.transcriptText, "final")
+    }
+
+    func testCancellationDuringStartupCleanupDoesNotStartTranscriber() async throws {
+        let cleanupGate = ProgressGate()
+        let cleanupCalls = DownloadAttemptBox()
+        let mock = MockProgressTranscriber(
+            partialTexts: ["started"],
+            finalText: "final",
+            delayNanoseconds: 0
+        )
+        viewModel = makeIsolatedViewModel(
+            transcriber: mock,
+            startupCleanup: {
+                cleanupCalls.increment()
+                await cleanupGate.wait()
+            }
+        )
+        configureForTranscription()
+
+        viewModel.startTranscription()
+        let transcriptionTask = try XCTUnwrap(viewModel.transcriptionTask)
+        try await waitUntil { cleanupCalls.value == 1 }
+
+        viewModel.cancelTranscription()
+        cleanupGate.open()
+        await transcriptionTask.value
+
+        XCTAssertEqual(mock.transcribeCallCount, 0, "cleanup 待機中のキャンセル後に文字起こしを開始しない")
     }
 
     func testCompletedSegmentedTranscriptAppliesSanitizationOnlyOnce() async throws {

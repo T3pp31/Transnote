@@ -25,7 +25,8 @@ final class SharedDependenciesTests: XCTestCase {
             systemActions: SpySystemActions(),
             historyStore: HistoryStore(historyRoot: temporaryRoot),
             appStorage: AppDirectoriesStorageManager(),
-            sleepClock: ContinuousSleepClock()
+            sleepClock: ContinuousSleepClock(),
+            startupCleanupTask: Task {}
         )
         let firstViewModel = dependencies.makeMainWindowViewModel()
         let secondViewModel = dependencies.makeMainWindowViewModel()
@@ -48,7 +49,8 @@ final class SharedDependenciesTests: XCTestCase {
             systemActions: SpySystemActions(),
             historyStore: HistoryStore(historyRoot: temporaryRoot),
             appStorage: AppDirectoriesStorageManager(),
-            sleepClock: ContinuousSleepClock()
+            sleepClock: ContinuousSleepClock(),
+            startupCleanupTask: Task {}
         )
         let firstViewModel = dependencies.makeMainWindowViewModel()
         let secondViewModel = dependencies.makeMainWindowViewModel()
@@ -83,12 +85,35 @@ final class SharedDependenciesTests: XCTestCase {
             systemActions: systemActions,
             historyStore: HistoryStore(historyRoot: temporaryRoot),
             appStorage: AppDirectoriesStorageManager(),
-            sleepClock: ContinuousSleepClock()
+            sleepClock: ContinuousSleepClock(),
+            startupCleanupTask: Task {}
         )
 
         dependencies.copyDiagnostics()
 
         XCTAssertEqual(systemActions.copiedTexts, [AppDiagnostics.summary(models: dependencies.settings.models)])
+    }
+
+    func testWindowViewModelWaitsForInjectedStartupCleanupTask() async {
+        let cleanupCalls = DownloadAttemptBox()
+        let cleanupTask = Task {
+            _ = cleanupCalls.increment()
+        }
+        let dependencies = SharedDependencies(
+            fileAccess: SecurityScopedFileAccess(),
+            settings: AppSettings(),
+            updateCheckService: UpdateCheckService(),
+            systemActions: SpySystemActions(),
+            historyStore: HistoryStore(historyRoot: temporaryRoot),
+            appStorage: AppDirectoriesStorageManager(),
+            sleepClock: ContinuousSleepClock(),
+            startupCleanupTask: cleanupTask
+        )
+
+        let viewModel = dependencies.makeMainWindowViewModel()
+        await viewModel.startupCleanup()
+
+        XCTAssertEqual(cleanupCalls.value, 1)
     }
 
     private func injectedFileAccess(in viewModel: MainWindowViewModel) -> SecurityScopedFileAccess? {
