@@ -63,7 +63,8 @@
       "AppKitSystemActions",
       "AVAudioDurationLoader",
       "NSSavePanelPresenter",
-      "AppDirectoriesStorageManager"
+      "AppDirectoriesStorageManager",
+      "ContinuousSleepClock"
     ],
     "presentationTypes": [
       "MainWindowViewModel",
