@@ -276,6 +276,15 @@ extension MainWindowViewModelImportTests {
         XCTAssertTrue(vm.isBusy)
         XCTAssertTrue(vm.canCancel)
         XCTAssertNil(vm.selectedFile)
+        XCTAssertEqual(
+            vm.cancelActionAccessibilityLabel,
+            L("取り込みをキャンセル", comment: "Cancel file import accessibility label")
+        )
+        XCTAssertEqual(vm.cancelMenuTitle, vm.cancelActionAccessibilityLabel)
+        XCTAssertEqual(
+            vm.cancelActionHelp,
+            L("取り込みをキャンセル（⌘.）", comment: "Cancel file import shortcut help")
+        )
 
         // 取り込み中にキャンセルすると直ちに busy 解除され、一時ファイルも残らないこと。
         let task = try XCTUnwrap(vm.importTask)
