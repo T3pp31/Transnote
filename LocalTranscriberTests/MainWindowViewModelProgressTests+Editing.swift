@@ -6,13 +6,15 @@ extension MainWindowViewModelProgressTests {
     func testUpdateSegmentTextRebuildsFullText() {
         viewModel = makeIsolatedViewModel()
         let segmentIDs = [UUID(), UUID()]
-        viewModel.currentTranscript = Transcript(
-            sourceFileName: "test.wav",
-            fullText: "old first\nold second",
-            segments: [
-                TranscriptSegment(id: segmentIDs[0], startTime: 0, endTime: 1, text: "old first"),
-                TranscriptSegment(id: segmentIDs[1], startTime: 1, endTime: 2, text: "old second"),
-            ]
+        viewModel.restoreTranscript(
+            Transcript(
+                sourceFileName: "test.wav",
+                fullText: "old first\nold second",
+                segments: [
+                    TranscriptSegment(id: segmentIDs[0], startTime: 0, endTime: 1, text: "old first"),
+                    TranscriptSegment(id: segmentIDs[1], startTime: 1, endTime: 2, text: "old second"),
+                ]
+            )
         )
 
         viewModel.updateSegmentText(id: segmentIDs[1], text: "new second")
@@ -171,7 +173,7 @@ extension MainWindowViewModelProgressTests {
         XCTAssertEqual(viewModel.currentTranscript?.segments.map(\.text), ["こんにちは", "日本"])
     }
 
-    func testSegmentEditLocationIsInvalidatedWhenTranscriptIsReplaced() {
+    func testSegmentEditLocationIsInvalidatedWhenTranscriptIsReplaced() throws {
         viewModel = makeIsolatedViewModel()
         let first = TranscriptSegment(startTime: 0, endTime: 1, text: "先頭")
         var second = TranscriptSegment(startTime: 1, endTime: 2, text: "末尾")
@@ -186,8 +188,10 @@ extension MainWindowViewModelProgressTests {
         viewModel.updateSegmentText(id: second.id, text: "復元後の編集")
         XCTAssertEqual(viewModel.transcriptText, "復元後の編集\n先頭")
 
-        // 公開プロパティ経由の更新でも古い位置を使わない。
-        viewModel.currentTranscript?.segments[0].text = "外部更新で長くなったテキスト"
+        // 外部で更新された Transcript の復元でも古い位置を使わない。
+        var external = try XCTUnwrap(viewModel.currentTranscript)
+        external.applySegmentTextEdit(at: 0, newText: "外部更新で長くなったテキスト", preservingLocation: nil)
+        viewModel.restoreTranscript(external)
         viewModel.updateSegmentText(id: second.id, text: "再編集")
         XCTAssertEqual(viewModel.transcriptText, "再編集\n先頭")
         XCTAssertEqual(viewModel.currentTranscript?.fullText, viewModel.transcriptText)
@@ -408,7 +412,7 @@ extension MainWindowViewModelProgressTests {
         XCTAssertEqual(viewModel.currentTranscript?.segments.last?.text, "入力99")
     }
 
-    func testSegmentEditPublishesChangeAndPreservesTranscriptTextAcrossReplacement() {
+    func testSegmentEditPublishesChangeForContinuousUpdates() {
         viewModel = makeIsolatedViewModel()
         let first = TranscriptSegment(startTime: 0, endTime: 1, text: "先頭")
         let second = TranscriptSegment(startTime: 1, endTime: 2, text: "末尾")
@@ -430,9 +434,6 @@ extension MainWindowViewModelProgressTests {
         viewModel.updateSegmentText(id: UUID(), text: "無視")
         XCTAssertEqual(notifications, 2)
 
-        // currentTranscript を別インスタンスへ差し替えても transcriptText が空落ちしないこと。
-        viewModel.currentTranscript = Transcript(sourceFileName: "other.wav", fullText: "別本文")
-        XCTAssertEqual(viewModel.transcriptText, "先頭\n更新12")
     }
 
     func testSegmentEditDraftFlushesAcrossSegmentSwitchesAndPreservesHeldSnapshots() {

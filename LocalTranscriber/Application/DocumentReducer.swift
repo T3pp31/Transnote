@@ -60,7 +60,6 @@ struct DocumentState: Sendable {
 
 enum DocumentEvent: Sendable {
     case setTranscriptText(String)
-    case setTranscript(Transcript?)
     case setBaselineTranscriptText(String)
     case setEditingTranscript(Bool)
     case restore(Transcript)
@@ -190,9 +189,6 @@ enum DocumentReducer {
         switch event {
         case .setTranscriptText(let text):
             return setTranscriptText(&state, text: text)
-        case .setTranscript(let transcript):
-            setTranscript(&state, transcript: transcript)
-            return .changed
         case .setBaselineTranscriptText(let text):
             guard state.baselineTranscriptText != text else { return .unchanged }
             state.baselineTranscriptText = text

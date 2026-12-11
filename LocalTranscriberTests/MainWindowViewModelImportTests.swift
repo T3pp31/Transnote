@@ -31,11 +31,12 @@ final class MainWindowViewModelImportTests: XCTestCase {
     }
 
     func seedExistingTranscriptResult() {
-        viewModel.currentTranscript = Transcript(
-            sourceFileName: "old.wav",
-            fullText: "existing text"
+        viewModel.restoreTranscript(
+            Transcript(
+                sourceFileName: "old.wav",
+                fullText: "existing text"
+            )
         )
-        viewModel.transcriptText = "existing text"
     }
 
     // MARK: - transcription restart confirmation regression (#703)

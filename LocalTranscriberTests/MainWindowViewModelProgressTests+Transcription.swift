@@ -187,10 +187,11 @@ extension MainWindowViewModelProgressTests {
         )
         viewModel = makeIsolatedViewModel(transcriber: mock)
         configureForTranscription()
-        viewModel.transcriptText = "previous result"
-        viewModel.currentTranscript = Transcript(
-            sourceFileName: "old.wav",
-            fullText: "previous result"
+        viewModel.restoreTranscript(
+            Transcript(
+                sourceFileName: "old.wav",
+                fullText: "previous result"
+            )
         )
 
         // When
@@ -299,7 +300,7 @@ extension MainWindowViewModelProgressTests {
             fullText: "完了済み",
             segments: [TranscriptSegment(startTime: 0, endTime: 1, text: "完了済み")]
         )
-        viewModel.currentTranscript = transcript
+        viewModel.applyDocumentEvent(.completeTranscription(transcript, presentedText: "完了済み"))
 
         viewModel.cancelTranscription()
 

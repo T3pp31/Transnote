@@ -123,6 +123,37 @@ extension TranscriptModelTests {
         XCTAssertThrowsError(try decoder.decode(Transcript.self, from: data))
     }
 
+    func testApplyFullTextEditNormalizesCRLineEndingsAcrossFullTextAndSegments() {
+        var transcript = Transcript(
+            sourceFileName: "crlf.wav",
+            fullText: "alpha\r\nbravo",
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 1, text: "alpha"),
+                TranscriptSegment(startTime: 1, endTime: 2, text: "bravo"),
+            ]
+        )
+
+        transcript.applyFullTextEdit("first\r\nsecond\rthird")
+
+        XCTAssertEqual(transcript.fullText, "first\nsecond\nthird")
+        XCTAssertFalse(transcript.fullText.contains("\r"))
+        XCTAssertTrue(transcript.segments.allSatisfy { !$0.text.contains("\r") })
+        XCTAssertEqual(transcript.segments.map(\.text).joined(separator: "\n"), transcript.fullText)
+
+        var singleSegment = Transcript(
+            sourceFileName: "single.wav",
+            fullText: "old",
+            segments: [TranscriptSegment(startTime: 0, endTime: 1, text: "old")]
+        )
+        singleSegment.applyFullTextEdit("one\r\ntwo")
+        XCTAssertEqual(singleSegment.fullText, "one\ntwo")
+        XCTAssertEqual(singleSegment.segments.map(\.text), ["one\ntwo"])
+
+        var withoutSegments = Transcript(sourceFileName: "plain.wav", fullText: "old", segments: [])
+        withoutSegments.applyFullTextEdit("one\rtwo")
+        XCTAssertEqual(withoutSegments.fullText, "one\ntwo")
+    }
+
     func testApplyFullTextEditSingleLineDistributesAcrossSegmentsWithoutCharacterArray() {
         var ascii = Transcript(
             sourceFileName: "en.wav",

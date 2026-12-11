@@ -23,7 +23,7 @@ stateDiagram-v2
 
 ## 2. DocumentReducer（文字起こし本文・セグメント同期）
 
-- Event: `setTranscriptText`, `setTranscript`, `setBaselineTranscriptText`, `setEditingTranscript`, `restore`, `resetForNewContent`, `prepareTranscription`, `completeTranscription`, `updateFullText`, `updateSegmentText`, `commitExport`
+- Event: `setTranscriptText`, `setBaselineTranscriptText`, `setEditingTranscript`, `restore`, `resetForNewContent`, `prepareTranscription`, `completeTranscription`, `updateFullText`, `updateSegmentText`, `commitExport`
 - Effect: `changed`, `unchanged`
 
 ```mermaid

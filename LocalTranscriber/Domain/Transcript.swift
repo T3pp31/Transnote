@@ -166,17 +166,17 @@ struct Transcript: Codable, Identifiable, Sendable {
     /// Full Text の編集内容を `fullText` と `segments` の両方に同期する。
     /// タイムスタンプとセグメント ID を保持したまま、TXT と SRT/VTT/Markdown の食い違いを防ぐ。
     mutating func applyFullTextEdit(_ newText: String) {
-        fullText = newText
-        guard !segments.isEmpty else { return }
-        if segments.count == 1 {
-            segments[0].text = newText
-            return
-        }
-
         let normalized =
             newText
             .replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
+        fullText = normalized
+        guard !segments.isEmpty else { return }
+        if segments.count == 1 {
+            segments[0].text = normalized
+            return
+        }
+
         if normalized.isEmpty {
             for index in segments.indices {
                 segments[index].text = ""
