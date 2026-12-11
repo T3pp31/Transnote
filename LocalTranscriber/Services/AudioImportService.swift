@@ -190,8 +190,9 @@ struct AudioImportService: Sendable {
     }
 
     private func isAlreadyImported(_ url: URL) -> Bool {
-        let sourcePath = url.standardizedFileURL.path
-        let importsPath = importsRoot.standardizedFileURL.path
+        let sourceURL = url.resolvingSymlinksInPath()
+        let sourcePath = sourceURL.standardizedFileURL.path
+        let importsPath = importsRoot.resolvingSymlinksInPath().standardizedFileURL.path
         guard sourcePath.hasPrefix(importsPath + "/") else {
             return false
         }

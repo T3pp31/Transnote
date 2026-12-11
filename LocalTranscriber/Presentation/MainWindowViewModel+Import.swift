@@ -147,15 +147,13 @@ extension MainWindowViewModel {
 
     /// ファイル差し替え時に、Imports/ 内に残った旧 sandbox コピーを削除する。
     /// 削除対象は薄い sandbox コピー（audioImportService.importsRoot 配下）のみに限定する。
-    private func removePreviousSandboxCopyIfNeeded(retaining newURL: URL? = nil) {
+    private func removePreviousSandboxCopyIfNeeded(retaining newURL: URL) {
         guard let previousURL = selectedFile?.url else { return }
-        if let newURL,
-            previousURL.standardizedFileURL == newURL.standardizedFileURL
-        {
+        if isSameFile(previousURL, newURL) {
             return
         }
-        let importsPath = audioImportService.importsRoot.standardizedFileURL.path
-        let previousPath = previousURL.standardizedFileURL.path
+        let importsPath = audioImportService.importsRoot.resolvingSymlinksInPath().standardizedFileURL.path
+        let previousPath = previousURL.resolvingSymlinksInPath().standardizedFileURL.path
         guard previousPath.hasPrefix(importsPath + "/"),
             fileExistsChecker(previousPath)
         else {
@@ -173,6 +171,18 @@ extension MainWindowViewModel {
                 logger: AppLogger.fileAccess
             )
         }
+    }
+
+    private func isSameFile(_ lhs: URL, _ rhs: URL) -> Bool {
+        let resolvedLHS = lhs.resolvingSymlinksInPath()
+        let resolvedRHS = rhs.resolvingSymlinksInPath()
+        guard
+            let lhsID = try? resolvedLHS.resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier,
+            let rhsID = try? resolvedRHS.resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier
+        else {
+            return resolvedLHS.standardizedFileURL == resolvedRHS.standardizedFileURL
+        }
+        return lhsID.isEqual(rhsID)
     }
 
     private nonisolated static func preferredImportFileName(

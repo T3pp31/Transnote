@@ -122,7 +122,11 @@ extension AudioImportServiceTests {
                 return XCTFail("Expected fileTooLarge, got \(error)")
             }
         }
-        XCTAssertTrue(growingManager.removedTemporaryFileSizes.allSatisfy { $0 == 0 })
+        XCTAssertTrue(
+            growingManager.removedTemporaryFileSizes.isEmpty
+                || growingManager.removedTemporaryFileSizes == [0],
+            "一時ファイルを生成した場合は 0 バイトのうちに削除すること"
+        )
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: importsRoot.path), [])
         XCTAssertEqual(try Data(contentsOf: sourceURL), grownContent, "ソースは削除・切り詰めしない")
     }
