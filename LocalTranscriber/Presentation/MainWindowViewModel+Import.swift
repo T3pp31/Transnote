@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension MainWindowViewModel {
-    func selectFile(url: URL, preferredFileName: String? = nil) {
+    func selectFile(url: URL, preferredFileName: String? = nil, cleanupOnCancelURL: URL? = nil) {
         // 文字起こし・モデルダウンロード中のファイル差し替えは禁止する。
         guard !isBusy else {
             AppLogger.info("File selection ignored while busy", logger: AppLogger.fileAccess)
@@ -11,7 +11,7 @@ extension MainWindowViewModel {
         clearErrors()
 
         if hasExistingResult || hasUnsavedChanges {
-            pendingFileImport = (url, preferredFileName)
+            pendingFileImport = (url, preferredFileName, cleanupOnCancelURL)
             confirmFileImport = true
             return
         }
@@ -22,7 +22,7 @@ extension MainWindowViewModel {
     func applyPendingFileImport() {
         let shouldStartTranscription = isPendingTranscriptionRestart
         let pending = pendingFileImport
-        cancelPendingFileImport()
+        clearPendingFileImport()
         if let pending {
             // インポート失敗・キャンセル時に旧ファイルへ再文字起こししないよう、
             // 非同期インポートの成功後にのみ文字起こしを開始する。
@@ -39,6 +39,15 @@ extension MainWindowViewModel {
     }
 
     func cancelPendingFileImport() {
+        let pending = pendingFileImport
+        clearPendingFileImport()
+        guard let pending, let cleanupURL = pending.cleanupOnCancelURL,
+            isSameFile(cleanupURL, pending.url), isSandboxImportCopy(cleanupURL)
+        else { return }
+        try? audioImportService.removeFileIfExists(cleanupURL)
+    }
+
+    private func clearPendingFileImport() {
         confirmFileImport = false
         pendingFileImport = nil
         isPendingTranscriptionRestart = false
@@ -143,6 +152,12 @@ extension MainWindowViewModel {
                 }
             }
         }
+    }
+
+    private func isSandboxImportCopy(_ url: URL) -> Bool {
+        let importsPath = audioImportService.importsRoot.resolvingSymlinksInPath().standardizedFileURL.path
+        let path = url.resolvingSymlinksInPath().standardizedFileURL.path
+        return path.hasPrefix(importsPath + "/")
     }
 
     /// ファイル差し替え時に、Imports/ 内に残った旧 sandbox コピーを削除する。

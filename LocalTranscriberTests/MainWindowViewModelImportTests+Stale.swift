@@ -38,7 +38,7 @@ extension MainWindowViewModelImportTests {
         let staleGeneration = coordinator.beginDrop()
         XCTAssertTrue(coordinator.isImportingDrop)
 
-        coordinator.selectFileFromPanel(url: panelURL) { url, _ in
+        coordinator.selectFileFromPanel(url: panelURL) { url, _, _ in
             selectedURLs.append(url)
         }
         XCTAssertEqual(selectedURLs, [panelURL])
@@ -80,7 +80,7 @@ extension MainWindowViewModelImportTests {
         let newerDropURL = importsRoot.appendingPathComponent("newer.wav")
 
         let firstGeneration = coordinator.beginDrop()
-        coordinator.selectFileFromPanel(url: panelURL) { url, _ in
+        coordinator.selectFileFromPanel(url: panelURL) { url, _, _ in
             selectedURLs.append(url)
         }
         let secondGeneration = coordinator.beginDrop()

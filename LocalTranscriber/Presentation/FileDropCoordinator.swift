@@ -22,9 +22,9 @@ final class FileDropCoordinator: ObservableObject {
         dropErrorMessage = nil
     }
 
-    func selectFileFromPanel(url: URL, onFileSelected: (URL, String?) -> Void) {
+    func selectFileFromPanel(url: URL, onFileSelected: (URL, String?, URL?) -> Void) {
         invalidateInFlightDrop()
-        onFileSelected(url, nil)
+        onFileSelected(url, nil, nil)
     }
 
     func completeDrop(

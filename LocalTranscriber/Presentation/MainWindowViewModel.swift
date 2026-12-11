@@ -328,7 +328,7 @@ final class MainWindowViewModel: ObservableObject {
     }
 
     @Published var confirmFileImport = false
-    @Published var pendingFileImport: (url: URL, preferredFileName: String?)?
+    @Published var pendingFileImport: (url: URL, preferredFileName: String?, cleanupOnCancelURL: URL?)?
     var isPendingTranscriptionRestart = false
 
     var hasExistingResult: Bool {

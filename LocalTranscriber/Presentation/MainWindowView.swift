@@ -210,7 +210,13 @@ struct MainWindowView: View {
             FileDropView(
                 supportedExtensions: settings.supportedExtensions,
                 selectedFile: viewModel.selectedFile,
-                onFileSelected: viewModel.selectFile(url:preferredFileName:),
+                onFileSelected: { url, preferredFileName, cleanupOnCancelURL in
+                    viewModel.selectFile(
+                        url: url,
+                        preferredFileName: preferredFileName,
+                        cleanupOnCancelURL: cleanupOnCancelURL
+                    )
+                },
                 audioImportService: audioImportService,
                 isBusy: viewModel.isBusy,
                 externalSelectionGeneration: externalSelectionGeneration
