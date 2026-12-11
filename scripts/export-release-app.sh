@@ -117,23 +117,8 @@ if [[ "$TEAM_SPECIFIED" -eq 1 ]]; then
   fi
 fi
 
-if [[ -x /usr/libexec/PlistBuddy ]]; then
-  APP_NAME="$(/usr/libexec/PlistBuddy -c 'Print :AppName' "$DISTRIBUTION_PLIST")"
-else
-  APP_NAME="$(python3 -c '
-import plistlib, sys
-with open(sys.argv[1], "rb") as stream:
-    print(plistlib.load(stream)["AppName"])
-' "$DISTRIBUTION_PLIST")"
-fi
-if [[ -z "$APP_NAME" ]]; then
-  echo "AppName must not be empty: $DISTRIBUTION_PLIST" >&2
-  exit 1
-fi
-if [[ ! "$APP_NAME" =~ ^[0-9A-Za-z._-]+$ ]]; then
-  echo "AppName must contain only alphanumerics, '.', '_' or '-': $DISTRIBUTION_PLIST" >&2
-  exit 1
-fi
+source "${ROOT_DIR}/scripts/distribution-config.sh"
+APP_NAME="$(read_app_name "$DISTRIBUTION_PLIST")"
 
 APP_PATH="${OUTPUT_DIR}/${APP_NAME}.app"
 
@@ -144,6 +129,33 @@ path_is_within() {
     [[ "$child" == /* ]]
   else
     [[ "$child" == "$parent"/* ]]
+  fi
+}
+
+# 出力先は lexical path ではなく symlink 解決後の親ディレクトリ基準で扱う。
+# 既存の出力 app が symlink の場合、実体が --output 内にあることだけを確認し、
+# copy 経路では rm -rf が symlink 自体を外せるよう lexical path を保持する。
+resolve_output_app_path() {
+  if [[ "$VERIFY_ONLY" -eq 0 ]]; then
+    mkdir -p "$OUTPUT_DIR"
+  fi
+  if [[ ! -d "$OUTPUT_DIR" ]]; then
+    return 0
+  fi
+
+  resolved_output_dir="$(cd "$OUTPUT_DIR" && pwd -P)"
+  resolved_output_path="${resolved_output_dir}/$(basename "$APP_PATH")"
+  APP_PATH="$resolved_output_path"
+
+  if [[ -L "$APP_PATH" && -d "$APP_PATH" ]]; then
+    resolved_existing_app_path="$(cd "$APP_PATH" && pwd -P)"
+    if ! path_is_within "$resolved_existing_app_path" "$resolved_output_dir"; then
+      echo "Export path must stay inside --output: $APP_PATH" >&2
+      exit 1
+    fi
+    if [[ "$VERIFY_ONLY" -eq 1 ]]; then
+      APP_PATH="$resolved_existing_app_path"
+    fi
   fi
 }
 
@@ -280,6 +292,8 @@ validate_signing_team() {
   return 1
 }
 
+resolve_output_app_path
+
 if [[ "$VERIFY_ONLY" -eq 1 ]]; then
   verify_app
   exit 0
@@ -306,25 +320,15 @@ if [[ -n "$TEAM_ID" ]]; then
   validate_signing_team
 fi
 
-mkdir -p "$OUTPUT_DIR"
-resolved_output_dir="$(cd "$OUTPUT_DIR" && pwd -P)"
-resolved_app_dir="$(cd "$(dirname "$APP_PATH")" && pwd -P)"
-resolved_output_path="${resolved_app_dir}/$(basename "$APP_PATH")"
-if [[ "$resolved_app_dir" != "$resolved_output_dir" ]]; then
-  echo "Export path must stay inside --output: $APP_PATH" >&2
-  exit 1
-fi
-# symlink を解決した出力パスを使い、検証後に rm -rf / ditto へ渡す。
-APP_PATH="$resolved_output_path"
 resolved_archive_path="$(cd "$ARCHIVE_PATH" && pwd -P)"
 resolved_source_path="$(cd "$SOURCE_APP" && pwd -P)"
 if ! path_is_within "$resolved_source_path" "$resolved_archive_path"; then
   echo "Source app must stay inside the archive: $SOURCE_APP" >&2
   exit 1
 fi
-if [[ "$resolved_output_path" == "$resolved_source_path" ||
-      "$resolved_source_path" == "$resolved_output_path"/* ||
-      "$resolved_output_path" == "$resolved_source_path"/* ]]; then
+if [[ "$resolved_output_path" == "$resolved_source_path" ]] ||
+  path_is_within "$resolved_source_path" "$resolved_output_path" ||
+  path_is_within "$resolved_output_path" "$resolved_source_path"; then
   echo "--output overlaps the source app inside the archive: $OUTPUT_DIR" >&2
   exit 1
 fi

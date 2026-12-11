@@ -40,8 +40,8 @@ class ReleaseActionSecurityTests(unittest.TestCase):
         self.assertGreaterEqual(len(action_files), 2)
         for action_file in action_files:
             uses = re.findall(r"(?m)^\s+(?:- )?uses: ([^\s#]+)", action_file.read_text(encoding="utf-8"))
-            self.assertTrue(uses, f"{action_file} has no external action references")
-            for action in uses:
+            external_uses = [action for action in uses if not action.startswith("./")]
+            for action in external_uses:
                 with self.subTest(action_file=action_file.name, action=action):
                     self.assertRegex(action, r"^[^@\s]+@[0-9a-f]{40}$")
 

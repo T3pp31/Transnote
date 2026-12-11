@@ -193,6 +193,20 @@ grep -q 'Source app must stay inside the archive' "$WORK/stderr" || fail 'missin
 [[ ! -e "$WORK/symlink-output/Transnote.app" ]] || fail 'symlinked source was exported'
 echo 'PASS: symlinked source outside the archive is rejected'
 
+# An output app symlinked outside --output must be rejected before rm/ditto.
+OUTPUT_LINK_ROOT="$WORK/output-link-root"
+OUTPUT_ESCAPE_APP="$WORK/output-escape/Transnote.app"
+mkdir -p "$OUTPUT_LINK_ROOT" "$OUTPUT_ESCAPE_APP"
+printf 'outside output bundle
+' > "$OUTPUT_ESCAPE_APP/marker"
+ln -s "$OUTPUT_ESCAPE_APP" "$OUTPUT_LINK_ROOT/Transnote.app"
+expect_failure --output "$OUTPUT_LINK_ROOT"
+grep -q -- 'Export path must stay inside --output' "$WORK/stderr" || fail 'missing output symlink error'
+[[ ! -s "$MOCK_EVENT_LOG" ]] || fail 'output symlink ran a macOS tool'
+[[ "$(cat "$OUTPUT_ESCAPE_APP/marker")" == 'outside output bundle' ]] || fail 'outside output app was modified'
+[[ -L "$OUTPUT_LINK_ROOT/Transnote.app" ]] || fail 'output symlink was removed'
+echo 'PASS: output app symlink outside the output directory is rejected'
+
 # Providing both flags must never replace the requested certificate with Team ID.
 expect_success --sign "$IDENTITY" --team "$TEAM"
 [[ "$(cat "$MOCK_SIGN_LOG")" == "$IDENTITY" ]] || fail 'certificate name was overwritten'
