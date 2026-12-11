@@ -237,6 +237,46 @@ extension MainWindowViewModelProgressTests {
         XCTAssertNil(viewModel.currentTranscript)
     }
 
+    func testCancelAfterCompletionPreservesCompletedTranscript() {
+        viewModel = makeIsolatedViewModel()
+        let operationID = UUID()
+        XCTAssertEqual(
+            viewModel.applyWorkflowEvent(.start(kind: .transcription, id: operationID)),
+            .started
+        )
+        viewModel.currentTranscriptionID = operationID
+        let transcript = Transcript(
+            sourceFileName: "done.wav",
+            fullText: "完了済み",
+            segments: [TranscriptSegment(startTime: 0, endTime: 1, text: "完了済み")]
+        )
+        viewModel.currentTranscript = transcript
+
+        viewModel.cancelTranscription()
+
+        XCTAssertEqual(viewModel.currentTranscript?.id, transcript.id)
+        XCTAssertEqual(viewModel.currentTranscript?.fullText, "完了済み")
+        XCTAssertEqual(viewModel.uiState, .done)
+        XCTAssertEqual(viewModel.progressDisplay, .done())
+        XCTAssertFalse(viewModel.isBusy)
+    }
+
+    func testStaleTranscriptionCancelDoesNotClearReplacementOperation() {
+        viewModel = makeIsolatedViewModel()
+        let staleID = UUID()
+        let replacementID = UUID()
+        XCTAssertEqual(
+            viewModel.applyWorkflowEvent(.start(kind: .transcription, id: replacementID)),
+            .started
+        )
+        viewModel.currentTranscriptionID = staleID
+
+        viewModel.cancelTranscription()
+
+        XCTAssertTrue(viewModel.isBusy)
+        XCTAssertEqual(viewModel.workflowState.activeOperation?.id, replacementID)
+    }
+
     func testTranscriptHistorySaveFailureShowsErrorInsteadOfCompletion() async throws {
         let blockedFileURL = isolatedRoot.appendingPathComponent("blocked-history-parent")
         XCTAssertTrue(FileManager.default.createFile(atPath: blockedFileURL.path, contents: Data()))
@@ -260,6 +300,7 @@ extension MainWindowViewModelProgressTests {
             comment: "Transcript history save failure"
         )
         XCTAssertEqual(viewModel.uiState, .error(expectedMessage))
+        XCTAssertEqual(viewModel.progressDisplay, .idle())
         XCTAssertEqual(viewModel.inlineErrorTitle, L("履歴保存エラー", comment: "History save error title"))
         XCTAssertEqual(viewModel.inlineErrorMessage, expectedMessage)
         XCTAssertFalse(viewModel.canRetryError)
@@ -267,5 +308,12 @@ extension MainWindowViewModelProgressTests {
         XCTAssertNotNil(viewModel.currentTranscript)
         XCTAssertTrue(viewModel.canExport)
         XCTAssertNil(viewModel.transcriptionTask)
+
+        viewModel.dismissInlineError()
+        XCTAssertNil(viewModel.inlineErrorMessage)
+        XCTAssertEqual(viewModel.uiState, .done)
+        XCTAssertEqual(viewModel.progressDisplay, .done())
+        XCTAssertEqual(viewModel.transcriptText, "final")
+        XCTAssertNotNil(viewModel.currentTranscript)
     }
 }

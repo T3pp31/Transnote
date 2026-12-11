@@ -135,6 +135,7 @@ extension MainWindowViewModel {
         else {
             return
         }
+        currentModelDownloadID = downloadID
 
         clearErrors()
         uiState = .preparing
@@ -175,6 +176,9 @@ extension MainWindowViewModel {
                 }
             }
 
+            if currentModelDownloadID == downloadID {
+                currentModelDownloadID = nil
+            }
             if applyWorkflowEvent(.finish(kind: .modelDownload, id: downloadID)) == .finished {
                 modelDownloadTask = nil
             }
@@ -183,11 +187,12 @@ extension MainWindowViewModel {
 
     /// モデルダウンロードのみをキャンセルする（文字起こしは対象外）。
     func cancelModelDownload() {
-        let activeOperation = workflowState.activeOperation
+        let operationID = currentModelDownloadID
         modelDownloadTask?.cancel()
         modelDownloadTask = nil
-        guard let activeOperation,
-            applyWorkflowEvent(.cancel(kind: .modelDownload, id: activeOperation.id)) == .cancelled
+        currentModelDownloadID = nil
+        guard let operationID,
+            applyWorkflowEvent(.cancel(kind: .modelDownload, id: operationID)) == .cancelled
         else { return }
         let hasResult = hasTranscript
         uiState = hasResult ? .done : .idle

@@ -78,6 +78,7 @@ extension MainWindowViewModel {
             presentBusyError()
             return
         }
+        currentTranscriptionID = transcriptionOperationID
 
         settings.persist()
         clearErrors()
@@ -119,14 +120,12 @@ extension MainWindowViewModel {
                 // エンコードと書き込みは MainActor 外で行うが、完了表示より前に
                 // 保存完了を待つ（完了直後の終了で履歴・復旧データが失われないように）。
                 let store = historyStore
-                let historySaveFailed = await offMainActor { () -> Bool in
+                let historySaveResult = await offMainActor { () -> Result<Void, Error> in
                     do {
                         try store.saveWithTemporary(transcript)
-                        return false
+                        return .success(())
                     } catch {
-                        AppLogger.error(
-                            "Failed to save transcript: \(error.localizedDescription)", logger: AppLogger.transcription)
-                        return true
+                        return .failure(error)
                     }
                 }
                 guard isActiveWorkflowOperation(.transcription, id: job.id) else { return }
@@ -136,21 +135,8 @@ extension MainWindowViewModel {
                 // 未編集の完了直後を dirty と誤判定しないよう、表示する本文を基準にする。
                 applyDocumentEvent(.completeTranscription(transcript, presentedText: presentedText))
                 audioPlayer.load(url: file.url)
-                if historySaveFailed {
-                    let message = NSLocalizedString(
-                        "文字起こし結果を履歴に保存できませんでした。結果は画面上で確認できますが、アプリを終了する前にコピーまたはエクスポートしてください。",
-                        comment: "Transcript history save failure"
-                    )
-                    uiState = .error(message)
-                    progressDisplay = .idle()
-                    presentInlineError(
-                        title: NSLocalizedString("履歴保存エラー", comment: "History save error title"),
-                        message: message,
-                        canRetry: false,
-                        action: nil,
-                        preserveUIState: true
-                    )
-                    AccessibilityNotification.Announcement(message).post()
+                if case .failure(let saveError) = historySaveResult {
+                    presentHistorySaveError(saveError)
                 } else {
                     uiState = .done
                     progressDisplay = .done()
@@ -166,6 +152,9 @@ extension MainWindowViewModel {
                 }
             }
 
+            if currentTranscriptionID == job.id {
+                currentTranscriptionID = nil
+            }
             if applyWorkflowEvent(.finish(kind: .transcription, id: job.id)) == .finished {
                 transcriptionTask = nil
                 isPendingTranscriptionRestart = false
@@ -175,18 +164,41 @@ extension MainWindowViewModel {
 
     /// 文字起こしのみをキャンセルする（モデルDLは対象外）。
     func cancelTranscription() {
-        let activeOperation = workflowState.activeOperation
+        let operationID = currentTranscriptionID
         transcriptionTask?.cancel()
         transcriptionTask = nil
-        guard let activeOperation,
-            applyWorkflowEvent(.cancel(kind: .transcription, id: activeOperation.id)) == .cancelled
+        currentTranscriptionID = nil
+        guard let operationID,
+            applyWorkflowEvent(.cancel(kind: .transcription, id: operationID)) == .cancelled
         else { return }
-        Task { await transcriber.cancel(jobID: activeOperation.id) }
+        Task { await transcriber.cancel(jobID: operationID) }
 
-        applyDocumentEvent(.prepareTranscription)
-        uiState = .idle
-        progressDisplay = .idle()
+        let hasCompletedTranscript = currentTranscript != nil
+        if !hasCompletedTranscript {
+            applyDocumentEvent(.prepareTranscription)
+        }
+        uiState = hasCompletedTranscript ? .done : .idle
+        progressDisplay = hasCompletedTranscript ? .done() : .idle()
         lastAnnouncedPhase = nil
+    }
+
+    private func presentHistorySaveError(_ error: Error) {
+        AppLogger.error(
+            "Failed to save transcript: \(error.localizedDescription)", logger: AppLogger.transcription)
+        let message = NSLocalizedString(
+            "文字起こし結果を履歴に保存できませんでした。結果は画面上で確認できますが、アプリを終了する前にコピーまたはエクスポートしてください。",
+            comment: "Transcript history save failure"
+        )
+        uiState = .error(message)
+        progressDisplay = .idle()
+        presentInlineError(
+            title: NSLocalizedString("履歴保存エラー", comment: "History save error title"),
+            message: message,
+            canRetry: false,
+            action: nil,
+            preserveUIState: true
+        )
+        AccessibilityNotification.Announcement(message).post()
     }
 
     private func applyProgressUpdate(_ update: TranscriptionProgressUpdate) {

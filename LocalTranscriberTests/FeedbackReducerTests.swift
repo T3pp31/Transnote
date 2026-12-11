@@ -83,6 +83,20 @@ final class FeedbackReducerTests: XCTestCase {
         XCTAssertEqual(state.toast?.id, toastID)
     }
 
+    func testDismissCriticalDoesNotClearInlineErrorMessage() {
+        var state = FeedbackState()
+        _ = FeedbackReducer.reduce(
+            &state,
+            event: .presentInline(title: "inline", message: "inline message", canRetry: true)
+        )
+
+        _ = FeedbackReducer.reduce(&state, event: .dismissCritical)
+
+        XCTAssertEqual(state.errorMessage, "inline message")
+        XCTAssertEqual(state.inlineErrorMessage, "inline message")
+        XCTAssertNil(state.criticalErrorMessage)
+    }
+
     func testToastDurationDependsOnAction() {
         var state = FeedbackState()
         let plainID = UUID()
