@@ -40,7 +40,8 @@ final class MainWindowViewModelProgressTests: XCTestCase {
         transcriber: any Transcriber = WhisperKitTranscriber(),
         modelsRoot: URL? = nil,
         modelAvailability: ModelAvailabilityService? = nil,
-        modelDownloadService: ModelDownloadService? = nil
+        modelDownloadService: ModelDownloadService? = nil,
+        historyStore: (any TranscriptHistoryStoring)? = nil
     ) -> MainWindowViewModel {
         let root = modelsRoot ?? isolatedRoot.appendingPathComponent("Models", isDirectory: true)
         let availability = modelAvailability ?? ModelAvailabilityService(modelsRoot: root)
@@ -54,7 +55,7 @@ final class MainWindowViewModelProgressTests: XCTestCase {
             modelDownloadService: modelDownloadService
                 ?? ModelDownloadService(
                     modelsRoot: root, modelAvailability: availability, sleepClock: ContinuousSleepClock()),
-            historyStore: isolatedHistoryStore
+            historyStore: historyStore ?? isolatedHistoryStore
         )
     }
 
@@ -208,6 +209,29 @@ final class MockProgressTranscriber: Transcriber, @unchecked Sendable {
         lock.unlock()
         task?.cancel()
     }
+}
+
+struct PartialThenFailingTranscriber: Transcriber {
+    let partialText: String
+    let failureGate: ProgressGate
+
+    func transcribe(
+        _ job: TranscriptionJob,
+        progressHandler: (@Sendable (TranscriptionProgressUpdate) -> Void)?
+    ) async throws -> Transcript {
+        progressHandler?(
+            .make(
+                phase: .transcribing,
+                fraction: 0.5,
+                modelDisplayName: job.modelDisplayName,
+                partialText: partialText
+            )
+        )
+        await failureGate.wait()
+        throw AppError.transcriptionFailed("Test transcription failure")
+    }
+
+    func cancel(jobID: UUID) async {}
 }
 
 final class ProgressGate: @unchecked Sendable {

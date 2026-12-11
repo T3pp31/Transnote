@@ -183,9 +183,12 @@ extension MainWindowViewModel {
 
     /// モデルダウンロードのみをキャンセルする（文字起こしは対象外）。
     func cancelModelDownload() {
+        let activeOperation = workflowState.activeOperation
         modelDownloadTask?.cancel()
         modelDownloadTask = nil
-        guard applyWorkflowEvent(.cancel(kind: .modelDownload)) == .cancelled else { return }
+        guard let activeOperation,
+            applyWorkflowEvent(.cancel(kind: .modelDownload, id: activeOperation.id)) == .cancelled
+        else { return }
         let hasResult = hasTranscript
         uiState = hasResult ? .done : .idle
         progressDisplay = hasResult ? .done() : .idle()

@@ -401,6 +401,16 @@
         }
       }
     },
+    "履歴保存エラー": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History Save Error"
+          }
+        }
+      }
+    },
     "モデル未ダウンロード": {
       "localizations": {
         "en": {
@@ -547,6 +557,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Failed to download the model. Check your network connection."
+          }
+        }
+      }
+    },
+    "文字起こし結果を履歴に保存できませんでした。結果は画面上で確認できますが、アプリを終了する前にコピーまたはエクスポートしてください。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The transcription result could not be saved to history. You can still view it on this screen, but copy or export it before quitting the app."
           }
         }
       }

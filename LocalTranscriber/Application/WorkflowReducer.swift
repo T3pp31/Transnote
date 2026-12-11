@@ -24,7 +24,7 @@ struct WorkflowState: Equatable, Sendable {
 enum WorkflowEvent: Equatable, Sendable {
     case start(kind: WorkflowOperationKind, id: UUID)
     case finish(kind: WorkflowOperationKind, id: UUID)
-    case cancel(kind: WorkflowOperationKind)
+    case cancel(kind: WorkflowOperationKind, id: UUID)
 }
 
 enum WorkflowEffect: Equatable, Sendable {
@@ -55,11 +55,11 @@ enum WorkflowReducer {
             state.activeOperation = nil
             return .finished
 
-        case .cancel(let kind):
+        case .cancel(let kind, let id):
             guard let activeOperation = state.activeOperation else {
                 return .ignored
             }
-            guard activeOperation.kind == kind else {
+            guard activeOperation.kind == kind, activeOperation.id == id else {
                 return .ignored
             }
             state.activeOperation = nil

@@ -17,7 +17,7 @@ stateDiagram-v2
     Active --> Active : start(kind, id) / rejectedBusy(active)
     Active --> Idle : finish(matching kind, id) / finished
     Active --> Active : finish(mismatched) / ignored
-    Active --> Idle : cancel(matching kind) / cancelled
+    Active --> Idle : cancel(matching kind, id) / cancelled
     Idle --> Idle : finish or cancel / ignored
 ```
 

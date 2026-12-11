@@ -119,12 +119,14 @@ extension MainWindowViewModel {
                 // エンコードと書き込みは MainActor 外で行うが、完了表示より前に
                 // 保存完了を待つ（完了直後の終了で履歴・復旧データが失われないように）。
                 let store = historyStore
-                await offMainActor {
+                let historySaveFailed = await offMainActor { () -> Bool in
                     do {
                         try store.saveWithTemporary(transcript)
+                        return false
                     } catch {
                         AppLogger.error(
                             "Failed to save transcript: \(error.localizedDescription)", logger: AppLogger.transcription)
+                        return true
                     }
                 }
                 guard isActiveWorkflowOperation(.transcription, id: job.id) else { return }
@@ -134,13 +136,32 @@ extension MainWindowViewModel {
                 // 未編集の完了直後を dirty と誤判定しないよう、表示する本文を基準にする。
                 applyDocumentEvent(.completeTranscription(transcript, presentedText: presentedText))
                 audioPlayer.load(url: file.url)
-                uiState = .done
-                progressDisplay = .done()
+                if historySaveFailed {
+                    let message = NSLocalizedString(
+                        "文字起こし結果を履歴に保存できませんでした。結果は画面上で確認できますが、アプリを終了する前にコピーまたはエクスポートしてください。",
+                        comment: "Transcript history save failure"
+                    )
+                    uiState = .error(message)
+                    progressDisplay = .idle()
+                    presentInlineError(
+                        title: NSLocalizedString("履歴保存エラー", comment: "History save error title"),
+                        message: message,
+                        canRetry: false,
+                        action: nil,
+                        preserveUIState: true
+                    )
+                    AccessibilityNotification.Announcement(message).post()
+                } else {
+                    uiState = .done
+                    progressDisplay = .done()
+                    announcePhaseIfNeeded(.finished)
+                }
                 refreshModelAvailability()
-                announcePhaseIfNeeded(.finished)
                 AppLogger.info("Transcription completed for \(file.fileName)", logger: AppLogger.transcription)
             } catch {
                 if isActiveWorkflowOperation(.transcription, id: job.id), !Task.isCancelled {
+                    applyDocumentEvent(.prepareTranscription)
+                    progressDisplay = .idle()
                     handleError(error, context: .transcription)
                 }
             }
@@ -157,11 +178,12 @@ extension MainWindowViewModel {
         let activeOperation = workflowState.activeOperation
         transcriptionTask?.cancel()
         transcriptionTask = nil
-        guard applyWorkflowEvent(.cancel(kind: .transcription)) == .cancelled else { return }
-        if let activeOperation {
-            Task { await transcriber.cancel(jobID: activeOperation.id) }
-        }
+        guard let activeOperation,
+            applyWorkflowEvent(.cancel(kind: .transcription, id: activeOperation.id)) == .cancelled
+        else { return }
+        Task { await transcriber.cancel(jobID: activeOperation.id) }
 
+        applyDocumentEvent(.prepareTranscription)
         uiState = .idle
         progressDisplay = .idle()
         lastAnnouncedPhase = nil

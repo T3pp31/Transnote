@@ -46,9 +46,12 @@ extension MainWindowViewModel {
 
     /// 進行中のファイル取り込みをキャンセルし、直前の選択状態・結果を保持する。
     func cancelFileImport() {
+        let activeOperation = workflowState.activeOperation
         importTask?.cancel()
         importTask = nil
-        guard applyWorkflowEvent(.cancel(kind: .importing)) == .cancelled else { return }
+        guard let activeOperation,
+            applyWorkflowEvent(.cancel(kind: .importing, id: activeOperation.id)) == .cancelled
+        else { return }
         uiState = hasTranscript ? .done : .idle
         progressDisplay = hasTranscript ? .done() : .idle()
     }

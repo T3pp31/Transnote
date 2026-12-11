@@ -192,14 +192,21 @@ extension MainWindowViewModelProgressTests {
     }
 
     func testTranscriptionFailureStillResetsUIStateToIdle() async throws {
-        viewModel = makeIsolatedViewModel(transcriber: FailingProgressTranscriber())
+        let failureGate = ProgressGate()
+        viewModel = makeIsolatedViewModel(
+            transcriber: PartialThenFailingTranscriber(partialText: "途中", failureGate: failureGate)
+        )
         configureForTranscription()
 
         viewModel.startTranscription()
         XCTAssertEqual(viewModel.uiState, .preparing)
+        try await waitUntil { self.viewModel.transcriptText == "途中" }
+        failureGate.open()
         try await waitUntil { self.viewModel.inlineErrorMessage != nil && !self.viewModel.isBusy }
 
         XCTAssertEqual(viewModel.uiState, .idle)
+        XCTAssertEqual(viewModel.transcriptText, "")
+        XCTAssertNil(viewModel.progressDisplay.presentablePartialText)
         XCTAssertEqual(viewModel.inlineErrorTitle, L("文字起こしエラー", comment: "Transcription error title"))
         XCTAssertTrue(viewModel.canRetryError)
         XCTAssertFalse(viewModel.canCancel)
@@ -224,7 +231,41 @@ extension MainWindowViewModelProgressTests {
 
         viewModel.cancelActiveOperation()
         XCTAssertEqual(viewModel.uiState, .idle)
+        XCTAssertEqual(viewModel.transcriptText, "")
+        XCTAssertNil(viewModel.progressDisplay.presentablePartialText)
         XCTAssertFalse(viewModel.isBusy)
         XCTAssertNil(viewModel.currentTranscript)
+    }
+
+    func testTranscriptHistorySaveFailureShowsErrorInsteadOfCompletion() async throws {
+        let blockedFileURL = isolatedRoot.appendingPathComponent("blocked-history-parent")
+        XCTAssertTrue(FileManager.default.createFile(atPath: blockedFileURL.path, contents: Data()))
+        let failingStore = HistoryStore(
+            historyRoot: blockedFileURL.appendingPathComponent("History", isDirectory: true),
+            temporaryRoot: isolatedRoot.appendingPathComponent("TempTranscripts", isDirectory: true)
+        )
+        let mock = MockProgressTranscriber(
+            partialTexts: [],
+            finalText: "final",
+            delayNanoseconds: 0
+        )
+        viewModel = makeIsolatedViewModel(transcriber: mock, historyStore: failingStore)
+        configureForTranscription()
+
+        viewModel.startTranscription()
+        try await waitUntil { self.viewModel.inlineErrorMessage != nil && !self.viewModel.isBusy }
+
+        let expectedMessage = L(
+            "文字起こし結果を履歴に保存できませんでした。結果は画面上で確認できますが、アプリを終了する前にコピーまたはエクスポートしてください。",
+            comment: "Transcript history save failure"
+        )
+        XCTAssertEqual(viewModel.uiState, .error(expectedMessage))
+        XCTAssertEqual(viewModel.inlineErrorTitle, L("履歴保存エラー", comment: "History save error title"))
+        XCTAssertEqual(viewModel.inlineErrorMessage, expectedMessage)
+        XCTAssertFalse(viewModel.canRetryError)
+        XCTAssertEqual(viewModel.transcriptText, "final")
+        XCTAssertNotNil(viewModel.currentTranscript)
+        XCTAssertTrue(viewModel.canExport)
+        XCTAssertNil(viewModel.transcriptionTask)
     }
 }
