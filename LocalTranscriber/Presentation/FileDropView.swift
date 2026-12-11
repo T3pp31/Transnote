@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 struct FileDropView: View {
     let supportedExtensions: [String]
     let selectedFile: AudioFileInfo?
-    let onFileSelected: (URL, String?) -> Void
+    let onFileSelected: (URL, String?, URL?) -> Void
     let audioImportService: any AudioImporting
     var isBusy: Bool = false
     var externalSelectionGeneration: Int = 0
@@ -303,7 +303,7 @@ struct FileDropView: View {
                 : nil
             finishDrop(generation: generation, orphanImportedURL: createdCopy) {
                 coordinator.dropErrorMessage = nil
-                onFileSelected(importedURL, nil)
+                onFileSelected(importedURL, nil, createdCopy)
             }
         } catch {
             AppLogger.error("Drop import failed: \(error.localizedDescription)", logger: AppLogger.fileAccess)

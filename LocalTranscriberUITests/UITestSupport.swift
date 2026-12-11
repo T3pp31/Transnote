@@ -64,6 +64,12 @@ enum UITestSupport {
         }
         app.launchArguments = arguments
         app.launch()
+        app.activate()
+        // macOS 側でアプリだけ前面化し WindowGroup の初期ウィンドウが作られないことがある。
+        // SwiftUI のメニュー項目には accessibilityIdentifier を付けられないため、ここだけタイトルで開く。
+        if !app.windows.firstMatch.waitForExistence(timeout: 2) {
+            app.menuItems["新規Transnoteウインドウ"].click()
+        }
         return app
     }
 

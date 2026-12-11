@@ -47,6 +47,38 @@ extension MainWindowViewModelImportTests {
         XCTAssertEqual(viewModel.transcriptText, "existing text")
     }
 
+    func testCancelPendingFileImportRemovesDropCreatedCopy() throws {
+        seedExistingTranscriptResult()
+        let droppedCopy = importsRoot.appendingPathComponent("dropped.wav")
+        try Data("audio".utf8).write(to: droppedCopy)
+        let previousFile = viewModel.selectedFile
+
+        viewModel.selectFile(url: droppedCopy, cleanupOnCancelURL: droppedCopy)
+        viewModel.cancelPendingFileImport()
+
+        XCTAssertFalse(viewModel.confirmFileImport)
+        XCTAssertNil(viewModel.pendingFileImport)
+        XCTAssertEqual(viewModel.selectedFile, previousFile)
+        XCTAssertFalse(
+            FileManager.default.fileExists(atPath: droppedCopy.path),
+            "確認をキャンセルしたドロップコピーは削除すること"
+        )
+    }
+
+    func testCancelPendingFileImportKeepsPreexistingImportsFileWithoutCopyOwnership() throws {
+        seedExistingTranscriptResult()
+        let existingImport = importsRoot.appendingPathComponent("existing.wav")
+        try Data("audio".utf8).write(to: existingImport)
+
+        viewModel.selectFile(url: existingImport)
+        viewModel.cancelPendingFileImport()
+
+        XCTAssertTrue(
+            FileManager.default.fileExists(atPath: existingImport.path),
+            "ドロップで新規作成されたコピーではない既存 Imports ファイルは削除しないこと"
+        )
+    }
+
     func testApplyPendingFileImportDoesNotRestartTranscriptionWhenImportFails() async throws {
         let gate = AsyncGate()
         defer { gate.open() }

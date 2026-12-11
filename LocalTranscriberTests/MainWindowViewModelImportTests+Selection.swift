@@ -58,6 +58,68 @@ extension MainWindowViewModelImportTests {
         XCTAssertTrue(FileManager.default.fileExists(atPath: secondImported.path))
     }
 
+    func testReselectingSameImportedFileDoesNotDeleteIt() async throws {
+        let sourceURL = sourceRoot.appendingPathComponent("same.wav")
+        let content = Data("same audio".utf8)
+        XCTAssertTrue(FileManager.default.createFile(atPath: sourceURL.path, contents: content))
+
+        viewModel.selectFile(url: sourceURL)
+        await viewModel.importTask?.value
+        let importedURL = try XCTUnwrap(viewModel.selectedFile?.url)
+        XCTAssertTrue(importedURL.path.hasPrefix(importsRoot.path))
+
+        viewModel.selectFile(url: importedURL)
+        await viewModel.importTask?.value
+
+        XCTAssertEqual(viewModel.selectedFile?.url.standardizedFileURL, importedURL.standardizedFileURL)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: importedURL.path))
+        XCTAssertEqual(try Data(contentsOf: importedURL), content)
+        XCTAssertNil(viewModel.errorMessage)
+    }
+
+    func testReselectingCaseOnlyRenamedImportedFileDoesNotDeleteIt() async throws {
+        let sourceURL = sourceRoot.appendingPathComponent("same.wav")
+        let content = Data("same audio".utf8)
+        XCTAssertTrue(FileManager.default.createFile(atPath: sourceURL.path, contents: content))
+
+        viewModel.selectFile(url: sourceURL)
+        await viewModel.importTask?.value
+        let importedURL = try XCTUnwrap(viewModel.selectedFile?.url)
+        let renamedURL = importedURL.deletingLastPathComponent().appendingPathComponent("Same.wav")
+        try FileManager.default.moveItem(at: importedURL, to: renamedURL)
+
+        viewModel.selectFile(url: renamedURL)
+        await viewModel.importTask?.value
+
+        XCTAssertEqual(viewModel.selectedFile?.url.standardizedFileURL, renamedURL.standardizedFileURL)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: renamedURL.path))
+        XCTAssertEqual(try Data(contentsOf: renamedURL), content)
+        XCTAssertNil(viewModel.errorMessage)
+    }
+
+    func testReselectingImportedFileThroughSymlinkedParentDoesNotDeleteTarget() async throws {
+        let sourceURL = sourceRoot.appendingPathComponent("same.wav")
+        let content = Data("same audio".utf8)
+        XCTAssertTrue(FileManager.default.createFile(atPath: sourceURL.path, contents: content))
+
+        viewModel.selectFile(url: sourceURL)
+        await viewModel.importTask?.value
+        let importedURL = try XCTUnwrap(viewModel.selectedFile?.url)
+        let linkedImportsRoot = sourceRoot.appendingPathComponent("imports-link", isDirectory: true)
+        try FileManager.default.createSymbolicLink(at: linkedImportsRoot, withDestinationURL: importsRoot)
+        let aliasedURL = linkedImportsRoot.appendingPathComponent(importedURL.lastPathComponent)
+
+        viewModel.selectFile(url: aliasedURL)
+        await viewModel.importTask?.value
+
+        XCTAssertEqual(viewModel.selectedFile?.url.standardizedFileURL, aliasedURL.standardizedFileURL)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: importedURL.path))
+        XCTAssertEqual(try Data(contentsOf: aliasedURL), content)
+        XCTAssertEqual(
+            try FileManager.default.contentsOfDirectory(atPath: importsRoot.path), [importedURL.lastPathComponent])
+        XCTAssertNil(viewModel.errorMessage)
+    }
+
     func testSelectFileImportsPlaceholderDropNameWithDropPreferredFileName() async throws {
         let sourceURL = sourceRoot.appendingPathComponent("file URL")
         FileManager.default.createFile(atPath: sourceURL.path, contents: Data("fake audio".utf8))
@@ -214,6 +276,15 @@ extension MainWindowViewModelImportTests {
         XCTAssertTrue(vm.isBusy)
         XCTAssertTrue(vm.canCancel)
         XCTAssertNil(vm.selectedFile)
+        XCTAssertEqual(
+            vm.cancelActionAccessibilityLabel,
+            L("取り込みをキャンセル", comment: "Cancel file import accessibility label")
+        )
+        XCTAssertEqual(vm.cancelMenuTitle, vm.cancelActionAccessibilityLabel)
+        XCTAssertEqual(
+            vm.cancelActionHelp,
+            L("取り込みをキャンセル（⌘.）", comment: "Cancel file import shortcut help")
+        )
 
         // 取り込み中にキャンセルすると直ちに busy 解除され、一時ファイルも残らないこと。
         let task = try XCTUnwrap(vm.importTask)

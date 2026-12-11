@@ -267,6 +267,9 @@ final class MainWindowViewModel: ObservableObject {
     }
 
     var cancelActionAccessibilityLabel: String {
+        if isImportingFile {
+            return NSLocalizedString("取り込みをキャンセル", comment: "Cancel file import accessibility label")
+        }
         if isDownloadingModel {
             return NSLocalizedString("ダウンロードをキャンセル", comment: "Cancel model download accessibility label")
         }
@@ -274,6 +277,9 @@ final class MainWindowViewModel: ObservableObject {
     }
 
     var cancelActionHelp: String {
+        if isImportingFile {
+            return NSLocalizedString("取り込みをキャンセル（⌘.）", comment: "Cancel file import shortcut help")
+        }
         if isDownloadingModel {
             return NSLocalizedString("ダウンロードをキャンセル（⌘.）", comment: "Cancel model download shortcut help")
         }
@@ -328,7 +334,7 @@ final class MainWindowViewModel: ObservableObject {
     }
 
     @Published var confirmFileImport = false
-    @Published var pendingFileImport: (url: URL, preferredFileName: String?)?
+    @Published var pendingFileImport: (url: URL, preferredFileName: String?, cleanupOnCancelURL: URL?)?
     var isPendingTranscriptionRestart = false
 
     var hasExistingResult: Bool {

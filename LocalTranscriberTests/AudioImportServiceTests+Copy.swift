@@ -22,11 +22,32 @@ extension AudioImportServiceTests {
     func testImportFileSkipsCopyWhenAlreadyInImportsDirectory() throws {
         try FileManager.default.createDirectory(at: importsRoot, withIntermediateDirectories: true)
         let importedURL = importsRoot.appendingPathComponent("sample.m4a")
-        FileManager.default.createFile(atPath: importedURL.path, contents: Data("test".utf8))
+        let content = Data("test".utf8)
+        FileManager.default.createFile(atPath: importedURL.path, contents: content)
 
         let result = try service.importFile(from: importedURL)
 
         XCTAssertEqual(result.standardizedFileURL, importedURL.standardizedFileURL)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: importedURL.path))
+        XCTAssertEqual(try Data(contentsOf: importedURL), content)
+    }
+
+    func testImportFileSkipsCopyWhenImportsDirectoryIsReachedThroughSymlinkedParent() throws {
+        try FileManager.default.createDirectory(at: importsRoot, withIntermediateDirectories: true)
+        let importedURL = importsRoot.appendingPathComponent("sample.m4a")
+        let content = Data("test".utf8)
+        FileManager.default.createFile(atPath: importedURL.path, contents: content)
+        let sourceRoot = try makeSourceRoot()
+        let linkedImportsRoot = sourceRoot.appendingPathComponent("imports-link", isDirectory: true)
+        try FileManager.default.createSymbolicLink(at: linkedImportsRoot, withDestinationURL: importsRoot)
+        let aliasedURL = linkedImportsRoot.appendingPathComponent(importedURL.lastPathComponent)
+
+        let result = try service.importFile(from: aliasedURL)
+
+        XCTAssertEqual(result.standardizedFileURL, aliasedURL.standardizedFileURL)
+        XCTAssertEqual(
+            try FileManager.default.contentsOfDirectory(atPath: importsRoot.path), [importedURL.lastPathComponent])
+        XCTAssertEqual(try Data(contentsOf: importedURL), content)
     }
 
     func testImportFileUsesPreferredFileNameWhenSourceNameIsPlaceholder() throws {
