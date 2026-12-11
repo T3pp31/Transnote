@@ -80,25 +80,35 @@ struct Transcript: Codable, Identifiable, Sendable {
         let utf8Length: Int
     }
 
+    /// 改行結合した正規形本文と、各セグメントの UTF-8 位置を一度に構築する。
+    static func canonicalSegmentTextAndLocations(
+        for segmentTexts: [String]
+    ) -> (text: String, locations: [SegmentTextLocation]) {
+        var text = String()
+        var locations: [SegmentTextLocation] = []
+        locations.reserveCapacity(segmentTexts.count)
+        var offset = 0
+        for (index, segmentText) in segmentTexts.enumerated() {
+            if index > 0 {
+                text.append("\n")
+                offset += 1
+            }
+            let length = segmentText.utf8.count
+            locations.append(SegmentTextLocation(startUTF8Offset: offset, utf8Length: length))
+            text.append(segmentText)
+            offset += length
+        }
+        return (text, locations)
+    }
+
     /// セグメント本文を `fullText` 内で順に探索し、編集時に本文側だけを置換できる範囲を返す。
     /// 改行結合と一致する通常形では空セグメントも確定的に配置し、対応付けられない履歴だけ nil を返す。
     func locateSegmentTextOffsets() -> [SegmentTextLocation]? {
         guard !segments.isEmpty else { return [] }
 
-        let canonicalJoinedText = segments.map(\.text).joined(separator: "\n")
-        if fullText == canonicalJoinedText {
-            var locations: [SegmentTextLocation] = []
-            locations.reserveCapacity(segments.count)
-            var offset = 0
-            for (index, segment) in segments.enumerated() {
-                let length = segment.text.utf8.count
-                locations.append(SegmentTextLocation(startUTF8Offset: offset, utf8Length: length))
-                offset += length
-                if index < segments.count - 1 {
-                    offset += 1
-                }
-            }
-            return locations
+        let canonical = Self.canonicalSegmentTextAndLocations(for: segments.map(\.text))
+        if fullText == canonical.text {
+            return canonical.locations
         }
 
         var locations: [SegmentTextLocation] = []
@@ -125,19 +135,32 @@ struct Transcript: Codable, Identifiable, Sendable {
 
     /// セグメント編集を `segments` と `fullText` の両方へ一度に適用する。
     /// `fullText` 内の対応範囲が分かるときは空白や改行を保持し、分からない履歴だけ改行結合へ正規化する。
+    /// 戻り値は `fullText` 側の範囲を保持して置換できたかどうか。
+    @discardableResult
     mutating func applySegmentTextEdit(
         at index: Int,
         newText: String,
-        preservingRange replacementRange: Range<String.Index>?
-    ) {
-        guard segments.indices.contains(index) else { return }
+        preservingLocation location: SegmentTextLocation?
+    ) -> Bool {
+        guard segments.indices.contains(index) else { return false }
         let oldText = segments[index].text
         segments[index].text = newText
-        if let replacementRange, fullText[replacementRange] == oldText {
-            fullText.replaceSubrange(replacementRange, with: newText)
-        } else {
-            fullText = segments.map(\.text).joined(separator: "\n")
+        if let location {
+            let utf8Count = fullText.utf8.count
+            let startOffset = location.startUTF8Offset
+            let length = location.utf8Length
+            if startOffset >= 0, length >= 0, startOffset <= utf8Count, length <= utf8Count - startOffset {
+                let lowerBound = fullText.utf8.index(fullText.utf8.startIndex, offsetBy: startOffset)
+                let upperBound = fullText.utf8.index(lowerBound, offsetBy: length)
+                let replacementRange = lowerBound..<upperBound
+                if fullText[replacementRange] == oldText {
+                    fullText.replaceSubrange(replacementRange, with: newText)
+                    return true
+                }
+            }
         }
+        fullText = Self.canonicalSegmentTextAndLocations(for: segments.map(\.text)).text
+        return false
     }
 
     /// Full Text の編集内容を `fullText` と `segments` の両方に同期する。
@@ -237,12 +260,16 @@ struct Transcript: Codable, Identifiable, Sendable {
     private mutating func syncSingleLineText(_ text: String) {
         let totalCount = text.count
         let useTextWeights = segments.contains { !$0.text.isEmpty }
+        var weights: [Double] = []
+        weights.reserveCapacity(segments.count)
         var totalWeight = 0.0
         for segment in segments {
-            totalWeight +=
+            let weight =
                 useTextWeights
                 ? max(Double(segment.text.count), 1.0)
                 : max(segment.endTime - segment.startTime, 0.001)
+            weights.append(weight)
+            totalWeight += weight
         }
 
         var cursorIndex = text.startIndex
@@ -255,11 +282,7 @@ struct Transcript: Codable, Identifiable, Sendable {
                 break
             }
 
-            let weight =
-                useTextWeights
-                ? max(Double(segments[index].text.count), 1.0)
-                : max(segments[index].endTime - segments[index].startTime, 0.001)
-            cumulativeWeight += weight
+            cumulativeWeight += weights[index]
             let idealOffset = min(
                 totalCount,
                 max(cursorOffset, Int((Double(totalCount) * cumulativeWeight / totalWeight).rounded()))

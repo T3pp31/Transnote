@@ -66,6 +66,7 @@ enum DocumentEvent: Sendable {
     case restore(Transcript)
     case resetForNewContent
     case prepareTranscription
+    /// `Transcript` は `presentedText` を適用済みであること。同期を二重に行わないよう、このイベントでは再適用しない。
     case completeTranscription(Transcript, presentedText: String)
     case updateFullText(String)
     case updateSegmentText(id: UUID, text: String)
@@ -85,7 +86,7 @@ private struct ActiveSegmentDraft: Sendable {
     let suffix: Substring
     let prefixHasNonWhitespace: Bool
     let suffixHasNonWhitespace: Bool
-    let replacementRange: Range<String.Index>?
+    let replacementLocation: Transcript.SegmentTextLocation?
 
     var fullText: String {
         var combined = String()
@@ -118,23 +119,11 @@ private struct SegmentBoundaryCache: Sendable {
             startOffsets = locations.map(\.startUTF8Offset)
             utf8Lengths = locations.map(\.utf8Length)
         } else {
-            var joined = String()
-            var canonicalStartOffsets: [Int] = []
-            var canonicalUTF8Lengths: [Int] = []
-            canonicalStartOffsets.reserveCapacity(segmentTexts.count)
-            canonicalUTF8Lengths.reserveCapacity(segmentTexts.count)
-            for (index, text) in segmentTexts.enumerated() {
-                if index > 0 {
-                    joined.append("\n")
-                }
-                canonicalStartOffsets.append(joined.utf8.count)
-                canonicalUTF8Lengths.append(text.utf8.count)
-                joined.append(text)
-            }
-            baseText = joined
+            let canonical = Transcript.canonicalSegmentTextAndLocations(for: segmentTexts)
+            baseText = canonical.text
             usesActualFullText = false
-            startOffsets = canonicalStartOffsets
-            utf8Lengths = canonicalUTF8Lengths
+            startOffsets = canonical.locations.map(\.startUTF8Offset)
+            utf8Lengths = canonical.locations.map(\.utf8Length)
         }
         var counts = [Int](repeating: 0, count: hasNonWhitespace.count + 1)
         for index in hasNonWhitespace.indices {
@@ -145,19 +134,19 @@ private struct SegmentBoundaryCache: Sendable {
 
     var count: Int { startOffsets.count }
 
-    func prefix(before index: Int) -> Substring {
-        baseText[..<stringIndex(atUTF8Offset: startOffsets[index])]
-    }
-
-    func suffix(after index: Int) -> Substring {
-        baseText[stringIndex(atUTF8Offset: startOffsets[index] + utf8Lengths[index])...]
-    }
-
-    func replacementRange(for index: Int) -> Range<String.Index>? {
-        guard usesActualFullText else { return nil }
+    func editingContext(
+        for index: Int
+    ) -> (prefix: Substring, suffix: Substring, replacementLocation: Transcript.SegmentTextLocation?) {
         let lowerBound = stringIndex(atUTF8Offset: startOffsets[index])
         let upperBound = stringIndex(atUTF8Offset: startOffsets[index] + utf8Lengths[index])
-        return lowerBound..<upperBound
+        let location =
+            usesActualFullText
+            ? Transcript.SegmentTextLocation(
+                startUTF8Offset: startOffsets[index],
+                utf8Length: utf8Lengths[index]
+            )
+            : nil
+        return (baseText[..<lowerBound], baseText[upperBound...], location)
     }
 
     func prefixHasNonWhitespace(before index: Int) -> Bool {
@@ -233,12 +222,10 @@ enum DocumentReducer {
             setTranscript(&state, transcript: nil)
             return .changed
         case .completeTranscription(let transcript, let presentedText):
-            var presentedTranscript = transcript
-            presentedTranscript.applyFullTextEdit(presentedText)
-            setTranscript(&state, transcript: presentedTranscript)
+            setTranscript(&state, transcript: transcript)
             state.baselineTranscriptText = presentedText
             _ = setTranscriptText(&state, text: presentedText)
-            state.isEditingTranscript = !hasPlayableSegments(in: presentedTranscript)
+            state.isEditingTranscript = !hasPlayableSegments(in: transcript)
             state.hasSegmentTextEdits = false
             return .changed
         case .updateFullText(let text):
@@ -317,15 +304,16 @@ enum DocumentReducer {
             state.isTranscriptTextSyncedToStoredTranscript = true
         }
 
+        let editingContext = cache.editingContext(for: index)
         let draft = ActiveSegmentDraft(
             id: id,
             index: index,
             text: text,
-            prefix: cache.prefix(before: index),
-            suffix: cache.suffix(after: index),
+            prefix: editingContext.prefix,
+            suffix: editingContext.suffix,
             prefixHasNonWhitespace: cache.prefixHasNonWhitespace(before: index),
             suffixHasNonWhitespace: cache.suffixHasNonWhitespace(after: index),
-            replacementRange: cache.replacementRange(for: index)
+            replacementLocation: editingContext.replacementLocation
         )
         state.activeSegmentDraft = draft
         state.hasSegmentTextEdits = true
@@ -338,18 +326,22 @@ enum DocumentReducer {
 
     private static func commitActiveSegmentDraftIfNeeded(_ state: inout DocumentState) {
         guard let draft = state.activeSegmentDraft, var storedTranscript = state.storedTranscript else { return }
-        storedTranscript.applySegmentTextEdit(
+        let preservedFullTextRange = storedTranscript.applySegmentTextEdit(
             at: draft.index,
             newText: draft.text,
-            preservingRange: draft.replacementRange
+            preservingLocation: draft.replacementLocation
         )
         state.storedTranscript = storedTranscript
-        state.segmentBoundaryCache?.replaceSegment(
-            at: draft.index,
-            utf8Length: draft.text.utf8.count,
-            hasNonWhitespace: containsNonWhitespaceScalar(draft.text),
-            fullText: storedTranscript.fullText
-        )
+        if preservedFullTextRange {
+            state.segmentBoundaryCache?.replaceSegment(
+                at: draft.index,
+                utf8Length: draft.text.utf8.count,
+                hasNonWhitespace: containsNonWhitespaceScalar(draft.text),
+                fullText: storedTranscript.fullText
+            )
+        } else {
+            state.segmentBoundaryCache = nil
+        }
         state.activeSegmentDraft = nil
     }
 
@@ -363,7 +355,4 @@ enum DocumentReducer {
         return cache
     }
 
-    private static func containsNonWhitespaceScalar(_ text: String) -> Bool {
-        text.unicodeScalars.contains { !CharacterSet.whitespacesAndNewlines.contains($0) }
-    }
 }

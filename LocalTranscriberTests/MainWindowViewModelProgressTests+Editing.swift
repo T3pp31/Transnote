@@ -68,21 +68,31 @@ extension MainWindowViewModelProgressTests {
                 Transcript(sourceFileName: "test.wav", fullText: "元の全文", segments: initialSegments))
             let index = count - 1
             viewModel.updateSegmentText(id: initialSegments[index].id, text: "最初の編集")
-            viewModel.updateTranscriptText("全文編集で長さが変わる 👨‍👩‍👧‍👦\n")
+            let editedFullText = "全文編集で長さが変わる 👨‍👩‍👧‍👦\n"
+            viewModel.updateTranscriptText(editedFullText)
             XCTAssertEqual(viewModel.currentTranscript?.fullText, viewModel.transcriptText)
 
             var syncedSegments = viewModel.currentTranscript?.segments ?? []
             XCTAssertEqual(syncedSegments.count, count)
             syncedSegments[index].text = "セグメント編集へ戻る"
             viewModel.updateSegmentText(id: syncedSegments[index].id, text: syncedSegments[index].text)
-            XCTAssertEqual(viewModel.currentTranscript?.fullText, viewModel.transcriptText)
-            XCTAssertTrue(viewModel.transcriptText.contains("セグメント編集へ戻る"))
-            XCTAssertFalse(viewModel.transcriptText.contains("\nセグメント編集へ戻る"))
+            let expectedAfterSegmentEdit =
+                count == 1
+                ? "セグメント編集へ戻る"
+                : "全文編集で長さが変わる 👨‍👩‍👧‍👦セグメント編集へ戻る\n"
+            XCTAssertEqual(viewModel.transcriptText, expectedAfterSegmentEdit)
+            XCTAssertEqual(viewModel.currentTranscript?.fullText, expectedAfterSegmentEdit)
+            XCTAssertEqual(viewModel.currentTranscript?.segments[index].text, "セグメント編集へ戻る")
             // 再初期化後の差分置換も正しい位置へ適用する。
             syncedSegments[index].text = "もう一文字"
             viewModel.updateSegmentText(id: syncedSegments[index].id, text: syncedSegments[index].text)
-            XCTAssertEqual(viewModel.currentTranscript?.fullText, viewModel.transcriptText)
-            XCTAssertTrue(viewModel.transcriptText.contains("もう一文字"))
+            let expectedAfterSecondEdit =
+                count == 1
+                ? "もう一文字"
+                : "全文編集で長さが変わる 👨‍👩‍👧‍👦もう一文字\n"
+            XCTAssertEqual(viewModel.transcriptText, expectedAfterSecondEdit)
+            XCTAssertEqual(viewModel.currentTranscript?.fullText, expectedAfterSecondEdit)
+            XCTAssertEqual(viewModel.currentTranscript?.segments[index].text, "もう一文字")
         }
     }
 
