@@ -63,6 +63,15 @@ extension TranscriptModelTests {
         XCTAssertEqual(segment.accessibilityStartTimestamp, "1時間2分3秒")
     }
 
+    func testTranscriptSegmentTimestampFormattingDoesNotTruncateLargeHours() {
+        let hours = 2_147_483_648
+        let segment = TranscriptSegment(
+            startTime: TimeInterval(hours * 3_600), endTime: TimeInterval(hours * 3_600 + 1), text: "test")
+
+        XCTAssertEqual(segment.formattedStartTime, "\(hours):00:00.000")
+        XCTAssertEqual(segment.accessibilityStartTimestamp, "\(hours)時間0分0秒")
+    }
+
     func testTranscriptSegmentTimestampFormattingClampsInvalidValues() {
         let invalidValues: [TimeInterval] = [
             .nan,

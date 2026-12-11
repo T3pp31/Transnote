@@ -16,8 +16,10 @@ final class DocumentReducerTests: XCTestCase {
         XCTAssertEqual(state.currentTranscript?.id, transcript.id)
         XCTAssertEqual(state.transcriptText, "presented")
         XCTAssertEqual(state.baselineTranscriptText, "presented")
-        XCTAssertTrue(state.isEditingTranscript)
+        XCTAssertFalse(state.isEditingTranscript)
         XCTAssertTrue(state.hasNonEmptyTranscriptText)
+        XCTAssertEqual(state.currentTranscript?.fullText, "presented")
+        XCTAssertEqual(state.currentTranscript?.segments.map(\.text), ["presented"])
     }
 
     func testCompleteTranscriptionWithNoSegmentsStartsEditing() {
@@ -126,6 +128,45 @@ final class DocumentReducerTests: XCTestCase {
         _ = DocumentReducer.reduce(&state, event: .completeTranscription(nextTranscript, presentedText: "next"))
 
         XCTAssertFalse(state.hasSegmentTextEdits)
+        XCTAssertNil(state.activeSegmentDraftID)
+        XCTAssertNil(state.activeSegmentDraftText)
+        XCTAssertEqual(state.currentTranscript?.id, nextTranscript.id)
+        XCTAssertEqual(state.currentTranscript?.fullText, "next")
+        XCTAssertEqual(state.currentTranscript?.segments.map(\.text), ["next"])
+        XCTAssertEqual(state.transcriptText, "next")
+        XCTAssertEqual(state.baselineTranscriptText, "next")
+    }
+
+    func testCompleteTranscriptionSynchronizesSegmentsToPresentedText() {
+        var state = DocumentState()
+        let transcript = makeTranscript(segmentTexts: [" unsanitized ", "tail"])
+
+        _ = DocumentReducer.reduce(
+            &state,
+            event: .completeTranscription(transcript, presentedText: "sanitized text")
+        )
+
+        XCTAssertEqual(state.currentTranscript?.fullText, "sanitized text")
+        XCTAssertEqual(state.currentTranscript?.segments.count, 2)
+        XCTAssertEqual(state.currentTranscript?.segments.map(\.text), ["sanitized", "text"])
+        XCTAssertEqual(state.transcriptText, "sanitized text")
+        XCTAssertEqual(state.baselineTranscriptText, "sanitized text")
+    }
+
+    func testSegmentEditPreservesSeparatorsInFullText() throws {
+        var state = DocumentState()
+        let transcript = makeTranscript(segmentTexts: ["Hello", "world", "today"])
+        _ = DocumentReducer.reduce(
+            &state,
+            event: .completeTranscription(transcript, presentedText: "Hello world today")
+        )
+        let secondID = try XCTUnwrap(state.currentTranscript?.segments[1].id)
+
+        _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: secondID, text: "Swift"))
+
+        XCTAssertEqual(state.transcriptText, "Hello Swift today")
+        XCTAssertEqual(state.currentTranscript?.fullText, "Hello Swift today")
+        XCTAssertEqual(state.currentTranscript?.segments.map(\.text), ["Hello", "Swift", "today"])
     }
 
     func testWhitespaceOnlyTranscriptIsNotExportableContent() {

@@ -75,12 +75,14 @@ extension MainWindowViewModelProgressTests {
             XCTAssertEqual(syncedSegments.count, count)
             syncedSegments[index].text = "セグメント編集へ戻る"
             viewModel.updateSegmentText(id: syncedSegments[index].id, text: syncedSegments[index].text)
-            XCTAssertEqual(viewModel.transcriptText, syncedSegments.map(\.text).joined(separator: "\n"))
             XCTAssertEqual(viewModel.currentTranscript?.fullText, viewModel.transcriptText)
+            XCTAssertTrue(viewModel.transcriptText.contains("セグメント編集へ戻る"))
+            XCTAssertFalse(viewModel.transcriptText.contains("\nセグメント編集へ戻る"))
             // 再初期化後の差分置換も正しい位置へ適用する。
             syncedSegments[index].text = "もう一文字"
             viewModel.updateSegmentText(id: syncedSegments[index].id, text: syncedSegments[index].text)
-            XCTAssertEqual(viewModel.transcriptText, syncedSegments.map(\.text).joined(separator: "\n"))
+            XCTAssertEqual(viewModel.currentTranscript?.fullText, viewModel.transcriptText)
+            XCTAssertTrue(viewModel.transcriptText.contains("もう一文字"))
         }
     }
 

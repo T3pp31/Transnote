@@ -292,7 +292,7 @@ struct ExportService {
         let minutes = (totalMilliseconds % 3_600_000) / 60_000
         let seconds = (totalMilliseconds % 60_000) / 1000
         let milliseconds = totalMilliseconds % 1000
-        return String(format: "%02d:%02d:%02d\(separator)%03d", hours, minutes, seconds, milliseconds)
+        return String(format: "%02ld:%02ld:%02ld\(separator)%03ld", hours, minutes, seconds, milliseconds)
     }
 }
 
