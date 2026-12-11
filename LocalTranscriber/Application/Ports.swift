@@ -58,6 +58,7 @@ enum AppStorageCategory: Sendable, CaseIterable {
 }
 
 protocol AppStorageManaging: Sendable {
+    /// キャンセルで完全な計測値を得られなかった場合は nil を返す。
     func sizeBytes(of category: AppStorageCategory) async -> Int64?
     func clear(_ category: AppStorageCategory) async -> Bool
 }
