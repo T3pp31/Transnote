@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import plistlib
 import re
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -27,15 +28,17 @@ class GatekeeperReadmeTests(unittest.TestCase):
         step = workflow.split("      - name: Read distribution config\n", 1)[1]
         step = step.split("\n      - name:", 1)[0]
         script = textwrap.dedent(step.split("        run: |\n", 1)[1])
-        validation = script.split('app_name="$(', 1)[1]
-        validation = validation.split("\n", 1)[1]
-        validation = validation.split('install_script_name="$(', 1)[0]
-        validation = "app_name=\"$TEST_APP_NAME\"\n" + validation
+        self.assertIn("source ./scripts/distribution-config.sh", script)
+        self.assertIn('app_name="$(read_app_name Config/distribution.plist)"', script)
+        validation_script = (
+            f"source {shlex.quote(str(ROOT / 'scripts/distribution-config.sh'))}\n"
+            'validate_app_name "$TEST_APP_NAME" Config/distribution.plist\n'
+        )
 
         for app_name in ("Transnote", "Transnote-1.2.3", "Transnote_v2"):
             with self.subTest(app_name=app_name), tempfile.TemporaryDirectory() as work:
                 result = subprocess.run(
-                    ["bash", "-c", validation],
+                    ["bash", "-c", validation_script],
                     cwd=work,
                     env={**os.environ, "TEST_APP_NAME": app_name},
                     capture_output=True,
@@ -46,13 +49,14 @@ class GatekeeperReadmeTests(unittest.TestCase):
         for app_name in ("Transnote;id", "$(id)", "`id`", "Transnote\n1"):
             with self.subTest(app_name=app_name), tempfile.TemporaryDirectory() as work:
                 result = subprocess.run(
-                    ["bash", "-c", validation],
+                    ["bash", "-c", validation_script],
                     cwd=work,
                     env={**os.environ, "TEST_APP_NAME": app_name},
                     capture_output=True,
                     text=True,
                 )
                 self.assertNotEqual(result.returncode, 0, "シェルメタ文字を含む AppName は拒否すること")
+
 
     def test_release_checksum_step_receives_paths_through_env(self):
         workflow = (ROOT / ".github/workflows/release.yml").read_text()
