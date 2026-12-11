@@ -28,18 +28,28 @@ class ReleaseActionSecurityTests(unittest.TestCase):
         for action, _ in self.actions:
             with self.subTest(action=action):
                 if action.startswith("./"):
-                    self.assertEqual(action, "./.github/actions/setup-xcode-spm")
+                    self.assertIn(action, {
+                        "./.github/actions/setup-xcode-spm",
+                        "./.github/actions/setup-syft",
+                    })
                 else:
                     self.assertRegex(action, r"^[^@\s]+@[0-9a-f]{40}$")
 
     def test_composite_action_references_are_pinned_to_full_commit_shas(self):
-        action_file = (ROOT / ".github/actions/setup-xcode-spm/action.yml").read_text(encoding="utf-8")
-        uses = re.findall(r"(?m)^\s+(?:- )?uses: ([^\s#]+)", action_file)
-        self.assertIn("maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90", uses)
-        self.assertIn("actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830", uses)
-        for action in uses:
-            with self.subTest(action=action):
-                self.assertRegex(action, r"^[^@\s]+@[0-9a-f]{40}$")
+        action_files = sorted((ROOT / ".github/actions").glob("*/action.yml"))
+        self.assertGreaterEqual(len(action_files), 2)
+        for action_file in action_files:
+            uses = re.findall(r"(?m)^\s+(?:- )?uses: ([^\s#]+)", action_file.read_text(encoding="utf-8"))
+            self.assertTrue(uses, f"{action_file} has no external action references")
+            for action in uses:
+                with self.subTest(action_file=action_file.name, action=action):
+                    self.assertRegex(action, r"^[^@\s]+@[0-9a-f]{40}$")
+
+        xcode_action = (ROOT / ".github/actions/setup-xcode-spm/action.yml").read_text(encoding="utf-8")
+        self.assertIn("maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90", xcode_action)
+        self.assertIn("actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830", xcode_action)
+        syft_action = (ROOT / ".github/actions/setup-syft/action.yml").read_text(encoding="utf-8")
+        self.assertIn("anchore/sbom-action/download-syft@e22c389904149dbc22b58101806040fa8d37a610", syft_action)
 
     def test_release_uses_composite_xcode_setup_without_spm_cache(self):
         release_steps = [step for action, step in self.actions if action == "./.github/actions/setup-xcode-spm"]
@@ -47,6 +57,18 @@ class ReleaseActionSecurityTests(unittest.TestCase):
         step = release_steps[0]
         self.assertIn("        id: xcode_config\n", step)
         self.assertIn("          spm-cache-enabled: 'false'\n", step)
+
+    def test_syft_setup_is_shared_by_ci_and_release(self):
+        for workflow_name in ("ci", "release"):
+            workflow = (ROOT / f".github/workflows/{workflow_name}.yml").read_text(encoding="utf-8")
+            with self.subTest(workflow=workflow_name):
+                self.assertEqual(workflow.count("uses: ./.github/actions/setup-syft"), 1)
+                self.assertNotIn("name: Read Syft version", workflow)
+                self.assertNotIn("anchore/sbom-action/download-syft", workflow)
+
+        action = (ROOT / ".github/actions/setup-syft/action.yml").read_text(encoding="utf-8")
+        self.assertIn("./scripts/generate-sbom.sh --print SyftVersion", action)
+        self.assertIn("syft-version: ${{ steps.syft_config.outputs.version }}", action)
 
     def test_checkout_explicitly_disables_persisted_credentials(self):
         checkouts = [step for action, step in self.actions

@@ -179,6 +179,20 @@ expect_failure --output "$WORK/blocked-output/nested"
   || fail 'failed directory creation modified the source app'
 echo 'PASS: output directory creation failure stops the export'
 
+# A symlinked app inside the archive must not redirect copying to an outside directory.
+SYMLINK_ARCHIVE="$WORK/symlinked.xcarchive"
+OUTSIDE_APP="$WORK/outside/Transnote.app"
+mkdir -p "$SYMLINK_ARCHIVE/Products/Applications" "$OUTSIDE_APP"
+printf 'outside bundle
+' > "$OUTSIDE_APP/marker"
+ln -s "$OUTSIDE_APP" "$SYMLINK_ARCHIVE/Products/Applications/Transnote.app"
+expect_failure --archive "$SYMLINK_ARCHIVE" --output "$WORK/symlink-output"
+grep -q 'Source app must stay inside the archive' "$WORK/stderr" || fail 'missing symlinked source error'
+[[ ! -s "$MOCK_EVENT_LOG" ]] || fail 'symlinked source ran a macOS tool'
+[[ "$(cat "$OUTSIDE_APP/marker")" == 'outside bundle' ]] || fail 'symlinked source was modified'
+[[ ! -e "$WORK/symlink-output/Transnote.app" ]] || fail 'symlinked source was exported'
+echo 'PASS: symlinked source outside the archive is rejected'
+
 # Providing both flags must never replace the requested certificate with Team ID.
 expect_success --sign "$IDENTITY" --team "$TEAM"
 [[ "$(cat "$MOCK_SIGN_LOG")" == "$IDENTITY" ]] || fail 'certificate name was overwritten'
