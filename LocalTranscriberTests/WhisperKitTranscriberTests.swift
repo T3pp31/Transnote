@@ -94,6 +94,33 @@ final class WhisperKitTranscriberTests: XCTestCase {
         }
     }
 
+    func testChunkStrideNeverExceedsChunkDuration() {
+        XCTAssertEqual(WhisperKitTranscriber.chunkStride(chunkDuration: 0.05), 0.05, accuracy: 0.000001)
+        XCTAssertEqual(WhisperKitTranscriber.chunkStride(chunkDuration: 0.4), 0.3, accuracy: 0.000001)
+        for chunkDuration in [0.01, 0.05, 0.1, 0.4, 1.0, 10.0] {
+            XCTAssertLessThanOrEqual(
+                WhisperKitTranscriber.chunkStride(chunkDuration: chunkDuration), chunkDuration
+            )
+        }
+    }
+
+    func testSplitPCMWaveReencodesChunksToM4A() async throws {
+        let source = try makeAudioFile(name: "long.wav")
+        let chunks = try await transcriber.splitAudioIntoChunks(
+            url: source,
+            chunkDuration: 0.4,
+            outputDirectory: temporaryRoot.appendingPathComponent("wav-chunks", isDirectory: true)
+        )
+
+        XCTAssertGreaterThan(chunks.count, 1)
+        XCTAssertTrue(chunks.allSatisfy { $0.url.pathExtension == "m4a" })
+        for chunk in chunks {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: chunk.url.path))
+            let duration = try await AVURLAsset(url: chunk.url).load(.duration).seconds
+            XCTAssertGreaterThan(duration, 0)
+        }
+    }
+
     func testOverlappingChunkProgressDoesNotFinishBeforeLastChunk() async throws {
         let source = try makeAudioFile(name: "progress.m4a")
         let duration = try await AVURLAsset(url: source).load(.duration).seconds

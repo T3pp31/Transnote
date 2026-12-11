@@ -59,12 +59,17 @@ extension WhisperKitTranscriber {
         min(1.0, (Double(currentChunkIndex) + max(0, chunkFraction)) / Double(max(1, chunks.count)))
     }
 
+    nonisolated static func chunkStride(chunkDuration: TimeInterval) -> TimeInterval {
+        let overlap = min(1.0, max(0.0, chunkDuration / 4))
+        return max(min(0.1, chunkDuration), chunkDuration - overlap)
+    }
+
     nonisolated func splitAudioIntoChunks(
         url: URL,
         chunkDuration: TimeInterval,
         outputDirectory: URL = AppDirectories.transientAudioDirectory,
         makeExportSession: (AVAsset) -> AVAssetExportSession? = {
-            AVAssetExportSession(asset: $0, presetName: AVAssetExportPresetPassthrough)
+            AVAssetExportSession(asset: $0, presetName: AVAssetExportPresetAppleM4A)
         }
     ) async throws -> [AudioChunk] {
         try Task.checkCancellation()
@@ -74,9 +79,9 @@ extension WhisperKitTranscriber {
             return [AudioChunk(url: url, startSeconds: 0)]
         }
 
-        // チャンク境界をまたぐ発話を失わないよう、隣接チャンクに1秒のオーバーラップを持たせる。
-        let overlap = min(1.0, max(0.0, chunkDuration / 4))
-        let stride = max(0.1, chunkDuration - overlap)
+        // チャンク境界をまたぐ発話を失わないよう、隣接チャンクにオーバーラップを持たせる。
+        // stride がチャンク長を超えると未処理区間ができるため、短いチャンクでは上限を chunkDuration に揃える。
+        let stride = Self.chunkStride(chunkDuration: chunkDuration)
         // 同時実行や前回の残留ファイルとの衝突を避ける。
         let exportID = UUID().uuidString
         var outputChunks: [AudioChunk] = []

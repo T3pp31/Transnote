@@ -38,30 +38,40 @@ extension MainWindowViewModel {
         }
         transcript.updatedAt = Date()
 
-        do {
-            try exportService.write(transcript: transcript, format: format, to: url)
-            // 書き出し成功後にのみ保存済み状態を確定し、失敗時は未保存変更を保持する。
-            applyDocumentEvent(.commitExport(transcript))
-            fileAccess.saveLastExportDirectoryBookmark(for: url.deletingLastPathComponent())
-            let systemActions = self.systemActions
-            showToast(
-                String(
-                    format: NSLocalizedString("保存しました: %@", comment: "Export completed toast"),
-                    url.lastPathComponent
-                ),
-                action: (
-                    label: NSLocalizedString("Finder で表示", comment: "Reveal in Finder toast action"),
-                    handler: { [weak self] in
-                        Task { @MainActor in
-                            systemActions.revealFile(at: url)
-                            self?.dismissToast()
+        let exportService = self.exportService
+        let fileAccess = self.fileAccess
+        let systemActions = self.systemActions
+        let textAtExport = transcriptText
+        Task {
+            do {
+                try await offMainActor {
+                    try exportService.write(transcript: transcript, format: format, to: url)
+                }
+                // 書き出し成功後にのみ保存済み状態を確定し、失敗時は未保存変更を保持する。
+                // 非同期書き出し中にさらに編集された場合は、その編集を古いスナップショットで上書きしない。
+                if transcriptText == textAtExport {
+                    applyDocumentEvent(.commitExport(transcript))
+                }
+                fileAccess.saveLastExportDirectoryBookmark(for: url.deletingLastPathComponent())
+                showToast(
+                    String(
+                        format: NSLocalizedString("保存しました: %@", comment: "Export completed toast"),
+                        url.lastPathComponent
+                    ),
+                    action: (
+                        label: NSLocalizedString("Finder で表示", comment: "Reveal in Finder toast action"),
+                        handler: { [weak self] in
+                            Task { @MainActor in
+                                systemActions.revealFile(at: url)
+                                self?.dismissToast()
+                            }
                         }
-                    }
+                    )
                 )
-            )
-            AppLogger.info("Exported \(format.displayName) to \(url.lastPathComponent)", logger: AppLogger.export)
-        } catch {
-            handleError(error, context: .export(format))
+                AppLogger.info("Exported \(format.displayName) to \(url.lastPathComponent)", logger: AppLogger.export)
+            } catch {
+                handleError(error, context: .export(format))
+            }
         }
     }
 

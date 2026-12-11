@@ -44,7 +44,7 @@ final class MainWindowViewModelExportTests: XCTestCase {
         XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: tempRoot.path).isEmpty)
     }
 
-    func testFailedWritePreservesUnsavedChangesAndRetryCommitsLatestEdits() throws {
+    func testFailedWritePreservesUnsavedChangesAndRetryCommitsLatestEdits() async throws {
         // 存在しない親ディレクトリで、権限や空き容量に依存せず実際の write を失敗させる。
         let destination = tempRoot.appendingPathComponent("missing/result.txt")
         let viewModel = makeViewModel(exportURL: destination)
@@ -52,6 +52,7 @@ final class MainWindowViewModelExportTests: XCTestCase {
 
         viewModel.exportTranscript(format: .txt)
 
+        await waitUntil { viewModel.inlineErrorMessage != nil }
         assertUnsavedStateUnchanged(viewModel)
         XCTAssertNotNil(viewModel.inlineErrorMessage)
         XCTAssertTrue(viewModel.canRetryError)
@@ -66,16 +67,19 @@ final class MainWindowViewModelExportTests: XCTestCase {
         viewModel.transcriptText = latestText
         viewModel.retryLastAction()
 
+        await waitUntil { viewModel.toast != nil }
         XCTAssertEqual(try String(contentsOf: destination, encoding: .utf8), latestText)
         XCTAssertEqual(viewModel.currentTranscript?.fullText, latestText)
         XCTAssertNotEqual(viewModel.currentTranscript?.updatedAt, originalTranscript.updatedAt)
         XCTAssertEqual(viewModel.baselineTranscriptText, latestText)
         XCTAssertFalse(viewModel.hasUnsavedChanges)
         XCTAssertNil(viewModel.errorMessage)
+        XCTAssertNil(viewModel.inlineErrorMessage)
+        XCTAssertFalse(viewModel.canRetryError)
         XCTAssertNotNil(viewModel.toast)
     }
 
-    func testSuccessfulExportCommitsTheWrittenTranscript() throws {
+    func testSuccessfulExportCommitsTheWrittenTranscript() async throws {
         let destination = tempRoot.appendingPathComponent("result.json")
         let firstSegment = TranscriptSegment(startTime: 0, endTime: 1.5, text: "元の前半")
         let secondSegment = TranscriptSegment(startTime: 1.5, endTime: 3.0, text: "元の後半")
@@ -96,6 +100,7 @@ final class MainWindowViewModelExportTests: XCTestCase {
 
         viewModel.exportTranscript(format: .json)
 
+        await waitUntil { viewModel.toast != nil }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let exported = try decoder.decode(Transcript.self, from: Data(contentsOf: destination))
@@ -125,7 +130,7 @@ final class MainWindowViewModelExportTests: XCTestCase {
         XCTAssertNotNil(viewModel.toast)
     }
 
-    func testFullTextEditIsReflectedInBothTXTAndSRTExports() throws {
+    func testFullTextEditIsReflectedInBothTXTAndSRTExports() async throws {
         let srtDestination = tempRoot.appendingPathComponent("result.srt")
         let txtDestination = tempRoot.appendingPathComponent("result.txt")
         let firstSegment = TranscriptSegment(startTime: 0, endTime: 1.5, text: "元の前半")
@@ -146,6 +151,7 @@ final class MainWindowViewModelExportTests: XCTestCase {
         srtViewModel.updateTranscriptText("編集後の前半\n編集後の後半")
         srtViewModel.exportTranscript(format: .srt)
 
+        await waitUntil { srtViewModel.toast != nil }
         XCTAssertEqual(srtPresenter.receivedAllowedFileExtensions, ["srt"])
         XCTAssertTrue(srtPresenter.receivedDefaultFileName?.hasSuffix(".srt") == true)
         let srtContent = try String(contentsOf: srtDestination, encoding: .utf8)
@@ -175,6 +181,7 @@ final class MainWindowViewModelExportTests: XCTestCase {
         txtViewModel.updateTranscriptText("編集後の前半\n編集後の後半")
         txtViewModel.exportTranscript(format: .txt)
 
+        await waitUntil { txtViewModel.toast != nil }
         XCTAssertEqual(try String(contentsOf: txtDestination, encoding: .utf8), "編集後の前半\n編集後の後半")
         let txtCommitted = try XCTUnwrap(txtViewModel.currentTranscript)
         XCTAssertEqual(txtCommitted.segments.count, 2)
@@ -182,6 +189,73 @@ final class MainWindowViewModelExportTests: XCTestCase {
         XCTAssertEqual(txtCommitted.segments.map(\.text), ["編集後の前半", "編集後の後半"])
         XCTAssertEqual(txtCommitted.segments.map(\.startTime), [0, 1.5])
         XCTAssertEqual(txtCommitted.segments.map(\.endTime), [1.5, 3.0])
+    }
+
+    func testExportWriteRunsOffMainThread() async throws {
+        let destination = tempRoot.appendingPathComponent("result.txt")
+        let exportService = ThreadRecordingExportService()
+        let viewModel = makeTestMainWindowViewModel(
+            exportService: exportService,
+            fileAccess: SecurityScopedFileAccess(),
+            savePanelPresenter: StubSavePanelPresenter(url: destination),
+            settings: AppSettings()
+        )
+        viewModel.currentTranscript = originalTranscript
+        viewModel.baselineTranscriptText = originalTranscript.fullText
+        viewModel.transcriptText = editedText
+
+        viewModel.exportTranscript(format: .txt)
+
+        await waitUntil { exportService.didWrite }
+        XCTAssertEqual(exportService.wasMainThread, false)
+        await waitUntil { viewModel.toast != nil }
+    }
+
+    func testExportCompletionDoesNotOverwriteNewerEdits() async throws {
+        let destination = tempRoot.appendingPathComponent("result.txt")
+        let exportService = BlockingExportService()
+        let viewModel = makeTestMainWindowViewModel(
+            exportService: exportService,
+            fileAccess: SecurityScopedFileAccess(),
+            savePanelPresenter: StubSavePanelPresenter(url: destination),
+            settings: AppSettings()
+        )
+        viewModel.currentTranscript = originalTranscript
+        viewModel.baselineTranscriptText = originalTranscript.fullText
+        viewModel.transcriptText = editedText
+        let newerText = "エクスポート中に編集した文字起こし"
+
+        viewModel.exportTranscript(format: .txt)
+        await waitUntil { exportService.didStart }
+        viewModel.updateTranscriptText(newerText)
+        exportService.finish()
+        await waitUntil { viewModel.toast != nil }
+
+        XCTAssertEqual(viewModel.transcriptText, newerText)
+        XCTAssertEqual(viewModel.currentTranscript?.fullText, newerText)
+        XCTAssertEqual(viewModel.baselineTranscriptText, originalTranscript.fullText)
+        XCTAssertTrue(viewModel.hasUnsavedChanges)
+    }
+
+    func testSavePanelContentTypesKeepUnknownTextExtension() {
+        let types = NSSavePanelPresenter.allowedContentTypes(forExtensions: ["srt"])
+
+        XCTAssertEqual(types.count, 1)
+        XCTAssertNotEqual(types.first, .plainText)
+        XCTAssertEqual(types.first?.preferredFilenameExtension, "srt")
+        XCTAssertTrue(types.first?.conforms(to: .text) == true)
+    }
+
+    private func waitUntil(
+        timeout: TimeInterval = 2,
+        condition: @escaping () -> Bool
+    ) async {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if condition() { return }
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTFail("Timed out waiting for export state")
     }
 
     private func makeViewModel(exportURL: URL?) -> MainWindowViewModel {
@@ -206,6 +280,55 @@ final class MainWindowViewModelExportTests: XCTestCase {
         XCTAssertEqual(viewModel.baselineTranscriptText, originalTranscript.fullText, file: file, line: line)
         XCTAssertEqual(viewModel.transcriptText, editedText, file: file, line: line)
         XCTAssertTrue(viewModel.hasUnsavedChanges, file: file, line: line)
+    }
+}
+
+private final class BlockingExportService: TranscriptExporting, @unchecked Sendable {
+    private let lock = NSLock()
+    private let finishSemaphore = DispatchSemaphore(value: 0)
+    private var recordedDidStart = false
+
+    var didStart: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return recordedDidStart
+    }
+
+    func write(transcript: Transcript, format: ExportFormat, to url: URL) throws {
+        lock.lock()
+        recordedDidStart = true
+        lock.unlock()
+        finishSemaphore.wait()
+    }
+
+    func finish() {
+        finishSemaphore.signal()
+    }
+}
+
+private final class ThreadRecordingExportService: TranscriptExporting, @unchecked Sendable {
+    private let lock = NSLock()
+    private var recordedDidWrite = false
+    private var recordedWasMainThread: Bool?
+
+    var didWrite: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return recordedDidWrite
+    }
+
+    var wasMainThread: Bool? {
+        lock.lock()
+        defer { lock.unlock() }
+        return recordedWasMainThread
+    }
+
+    func write(transcript: Transcript, format: ExportFormat, to url: URL) throws {
+        let isMainThread = Thread.isMainThread
+        lock.lock()
+        recordedDidWrite = true
+        recordedWasMainThread = isMainThread
+        lock.unlock()
     }
 }
 
