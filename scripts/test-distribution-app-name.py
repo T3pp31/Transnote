@@ -90,7 +90,7 @@ class DistributionAppNameTests(unittest.TestCase):
         self.root = Path(work.name).resolve()
         for directory in ("scripts", "Config"):
             (self.root / directory).mkdir()
-        for name in ("export-release-app.sh", "generate-sbom.sh", "create-dmg.sh",
+        for name in ("export-release-app.sh", "distribution-config.sh", "generate-sbom.sh", "create-dmg.sh",
                      "install-transnote.command", "release-security-notice.sh"):
             shutil.copyfile(ROOT / "scripts" / name, self.root / "scripts" / name)
         for name in ("distribution.plist", "sbom.plist", "github-config.json"):

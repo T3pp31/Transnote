@@ -104,16 +104,8 @@ jobs:
       - name: Read distribution config
         run: |
           set -euo pipefail
-          app_name="$(/usr/libexec/PlistBuddy -c 'Print :AppName' Config/distribution.plist)"
-          if [[ -z "$app_name" || "$app_name" == *$'\n'* || "$app_name" == *$'\r'* ]]; then
-            echo "AppName must be a non-empty single-line value." >&2
-            exit 1
-          fi
-          # AppName は DMG 名・Release 本文へ展開されるため、シェルメタ文字を拒否する。
-          if ! [[ "$app_name" =~ ^[0-9A-Za-z._-]+$ ]]; then
-            echo "AppName must contain only alphanumerics, '.', '_' or '-'." >&2
-            exit 1
-          fi
+          source ./scripts/distribution-config.sh
+          app_name="$(read_app_name Config/distribution.plist)"
           install_script_name="$(/usr/libexec/PlistBuddy -c 'Print :InstallScriptName' Config/distribution.plist)"
           if [[ -z "$install_script_name" || "$install_script_name" == *$'\n'* || "$install_script_name" == *$'\r'* ]]; then
             echo "InstallScriptName must be a non-empty single-line value." >&2
