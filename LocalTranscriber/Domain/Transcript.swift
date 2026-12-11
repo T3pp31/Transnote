@@ -73,20 +73,110 @@ struct Transcript: Codable, Identifiable, Sendable {
         schemaVersion = rawSchemaVersion
     }
 
+    /// `fullText` 内で各セグメント本文が占有する UTF-8 範囲。
+    /// 空セグメントは直前の確定位置に幅 0 で配置する。
+    struct SegmentTextLocation: Sendable {
+        let startUTF8Offset: Int
+        let utf8Length: Int
+    }
+
+    /// 改行結合した正規形本文と、各セグメントの UTF-8 位置を一度に構築する。
+    static func canonicalSegmentTextAndLocations(
+        for segmentTexts: [String]
+    ) -> (text: String, locations: [SegmentTextLocation]) {
+        var text = String()
+        var locations: [SegmentTextLocation] = []
+        locations.reserveCapacity(segmentTexts.count)
+        var offset = 0
+        for (index, segmentText) in segmentTexts.enumerated() {
+            if index > 0 {
+                text.append("\n")
+                offset += 1
+            }
+            let length = segmentText.utf8.count
+            locations.append(SegmentTextLocation(startUTF8Offset: offset, utf8Length: length))
+            text.append(segmentText)
+            offset += length
+        }
+        return (text, locations)
+    }
+
+    /// セグメント本文を `fullText` 内で順に探索し、編集時に本文側だけを置換できる範囲を返す。
+    /// 改行結合と一致する通常形では空セグメントも確定的に配置し、対応付けられない履歴だけ nil を返す。
+    func locateSegmentTextOffsets() -> [SegmentTextLocation]? {
+        guard !segments.isEmpty else { return [] }
+
+        let canonical = Self.canonicalSegmentTextAndLocations(for: segments.map(\.text))
+        if fullText == canonical.text {
+            return canonical.locations
+        }
+
+        var locations: [SegmentTextLocation] = []
+        locations.reserveCapacity(segments.count)
+        var searchStart = fullText.startIndex
+        var currentUTF8Offset = 0
+        for segment in segments {
+            let length = segment.text.utf8.count
+            if segment.text.isEmpty {
+                locations.append(SegmentTextLocation(startUTF8Offset: currentUTF8Offset, utf8Length: 0))
+                continue
+            }
+            guard let range = fullText.range(of: segment.text, range: searchStart..<fullText.endIndex) else {
+                return nil
+            }
+            let gap = fullText.utf8.distance(from: searchStart, to: range.lowerBound)
+            let startOffset = currentUTF8Offset + gap
+            locations.append(SegmentTextLocation(startUTF8Offset: startOffset, utf8Length: length))
+            currentUTF8Offset = startOffset + length
+            searchStart = range.upperBound
+        }
+        return locations
+    }
+
+    /// セグメント編集を `segments` と `fullText` の両方へ一度に適用する。
+    /// `fullText` 内の対応範囲が分かるときは空白や改行を保持し、分からない履歴だけ改行結合へ正規化する。
+    /// 戻り値は `fullText` 側の範囲を保持して置換できたかどうか。
+    @discardableResult
+    mutating func applySegmentTextEdit(
+        at index: Int,
+        newText: String,
+        preservingLocation location: SegmentTextLocation?
+    ) -> Bool {
+        guard segments.indices.contains(index) else { return false }
+        let oldText = segments[index].text
+        segments[index].text = newText
+        if let location {
+            let utf8Count = fullText.utf8.count
+            let startOffset = location.startUTF8Offset
+            let length = location.utf8Length
+            if startOffset >= 0, length >= 0, startOffset <= utf8Count, length <= utf8Count - startOffset {
+                let lowerBound = fullText.utf8.index(fullText.utf8.startIndex, offsetBy: startOffset)
+                let upperBound = fullText.utf8.index(lowerBound, offsetBy: length)
+                let replacementRange = lowerBound..<upperBound
+                if fullText[replacementRange] == oldText {
+                    fullText.replaceSubrange(replacementRange, with: newText)
+                    return true
+                }
+            }
+        }
+        fullText = Self.canonicalSegmentTextAndLocations(for: segments.map(\.text)).text
+        return false
+    }
+
     /// Full Text の編集内容を `fullText` と `segments` の両方に同期する。
     /// タイムスタンプとセグメント ID を保持したまま、TXT と SRT/VTT/Markdown の食い違いを防ぐ。
     mutating func applyFullTextEdit(_ newText: String) {
-        fullText = newText
-        guard !segments.isEmpty else { return }
-        if segments.count == 1 {
-            segments[0].text = newText
-            return
-        }
-
         let normalized =
             newText
             .replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
+        fullText = normalized
+        guard !segments.isEmpty else { return }
+        if segments.count == 1 {
+            segments[0].text = normalized
+            return
+        }
+
         if normalized.isEmpty {
             for index in segments.indices {
                 segments[index].text = ""
@@ -103,12 +193,11 @@ struct Transcript: Codable, Identifiable, Sendable {
     }
 
     private mutating func syncMultilineText(_ lines: [String]) {
-        let oldTexts = segments.map(\.text)
-        let oldCount = oldTexts.count
+        let oldCount = segments.count
         let newCount = lines.count
 
         if newCount == oldCount {
-            for index in 0..<oldCount {
+            for index in 0..<oldCount where segments[index].text != lines[index] {
                 segments[index].text = lines[index]
             }
             return
@@ -116,12 +205,12 @@ struct Transcript: Codable, Identifiable, Sendable {
 
         // 変更されていない前後行をアンカーし、編集された中央区間のみを更新する。
         var prefix = 0
-        while prefix < oldCount && prefix < newCount && oldTexts[prefix] == lines[prefix] {
+        while prefix < oldCount && prefix < newCount && segments[prefix].text == lines[prefix] {
             prefix += 1
         }
         var suffix = 0
         while suffix < (oldCount - prefix) && suffix < (newCount - prefix)
-            && oldTexts[oldCount - 1 - suffix] == lines[newCount - 1 - suffix]
+            && segments[oldCount - 1 - suffix].text == lines[newCount - 1 - suffix]
         {
             suffix += 1
         }
@@ -170,13 +259,18 @@ struct Transcript: Codable, Identifiable, Sendable {
 
     private mutating func syncSingleLineText(_ text: String) {
         let totalCount = text.count
-        let textWeights = segments.map { Double($0.text.count) }
-        let useTextWeights = textWeights.contains { $0 > 0 }
-        let weights: [Double] =
-            useTextWeights
-            ? textWeights.map { max($0, 1.0) }
-            : segments.map { max($0.endTime - $0.startTime, 0.001) }
-        let totalWeight = weights.reduce(0, +)
+        let useTextWeights = segments.contains { !$0.text.isEmpty }
+        var weights: [Double] = []
+        weights.reserveCapacity(segments.count)
+        var totalWeight = 0.0
+        for segment in segments {
+            let weight =
+                useTextWeights
+                ? max(Double(segment.text.count), 1.0)
+                : max(segment.endTime - segment.startTime, 0.001)
+            weights.append(weight)
+            totalWeight += weight
+        }
 
         var cursorIndex = text.startIndex
         var cursorOffset = 0

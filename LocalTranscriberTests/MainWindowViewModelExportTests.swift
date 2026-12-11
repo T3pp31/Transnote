@@ -91,8 +91,7 @@ final class MainWindowViewModelExportTests: XCTestCase {
             savePanelPresenter: StubSavePanelPresenter(url: destination),
             settings: AppSettings()
         )
-        viewModel.currentTranscript = segmentedTranscript
-        viewModel.baselineTranscriptText = segmentedTranscript.fullText
+        viewModel.restoreTranscript(segmentedTranscript)
         viewModel.transcriptText = editedMultiLineText
 
         viewModel.exportTranscript(format: .json)
@@ -191,8 +190,7 @@ final class MainWindowViewModelExportTests: XCTestCase {
             savePanelPresenter: StubSavePanelPresenter(url: exportURL),
             settings: AppSettings()
         )
-        viewModel.currentTranscript = originalTranscript
-        viewModel.baselineTranscriptText = originalTranscript.fullText
+        viewModel.restoreTranscript(originalTranscript)
         viewModel.transcriptText = editedText
         return viewModel
     }

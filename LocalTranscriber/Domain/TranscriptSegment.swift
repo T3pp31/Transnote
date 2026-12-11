@@ -39,7 +39,7 @@ struct TranscriptSegment: Codable, Identifiable, Sendable {
         let minutes = (totalMilliseconds % 3_600_000) / 60_000
         let seconds = (totalMilliseconds % 60_000) / 1000
         let milliseconds = totalMilliseconds % 1000
-        return String(format: "%02d:%02d:%02d\(separator)%03d", hours, minutes, seconds, milliseconds)
+        return String(format: "%02ld:%02ld:%02ld\(separator)%03ld", hours, minutes, seconds, milliseconds)
     }
 
     private static func formatAccessibilityTimestamp(_ time: TimeInterval) -> String {
@@ -50,11 +50,11 @@ struct TranscriptSegment: Codable, Identifiable, Sendable {
         let seconds = totalSeconds % 60
 
         if hours > 0 {
-            return String(format: "%d時間%d分%d秒", hours, minutes, seconds)
+            return String(format: "%ld時間%ld分%ld秒", hours, minutes, seconds)
         }
         if minutes > 0 {
-            return String(format: "%d分%d秒", minutes, seconds)
+            return String(format: "%ld分%ld秒", minutes, seconds)
         }
-        return String(format: "%d秒", seconds)
+        return String(format: "%ld秒", seconds)
     }
 }

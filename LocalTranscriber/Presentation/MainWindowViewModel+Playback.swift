@@ -44,7 +44,7 @@ extension MainWindowViewModel {
     private static func remainingTimeText(current: TimeInterval, duration: TimeInterval) -> String {
         let remaining = max(0, duration - current)
         let totalSeconds = Int(remaining.rounded())
-        return String(format: "%02d:%02d", totalSeconds / 60, totalSeconds % 60)
+        return String(format: "%02ld:%02ld", totalSeconds / 60, totalSeconds % 60)
     }
 
     func pausePlayback() {

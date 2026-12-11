@@ -63,6 +63,15 @@ extension TranscriptModelTests {
         XCTAssertEqual(segment.accessibilityStartTimestamp, "1時間2分3秒")
     }
 
+    func testTranscriptSegmentTimestampFormattingDoesNotTruncateLargeHours() {
+        let hours = 2_147_483_648
+        let segment = TranscriptSegment(
+            startTime: TimeInterval(hours * 3_600), endTime: TimeInterval(hours * 3_600 + 1), text: "test")
+
+        XCTAssertEqual(segment.formattedStartTime, "\(hours):00:00.000")
+        XCTAssertEqual(segment.accessibilityStartTimestamp, "\(hours)時間0分0秒")
+    }
+
     func testTranscriptSegmentTimestampFormattingClampsInvalidValues() {
         let invalidValues: [TimeInterval] = [
             .nan,
@@ -112,6 +121,37 @@ extension TranscriptModelTests {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         XCTAssertThrowsError(try decoder.decode(Transcript.self, from: data))
+    }
+
+    func testApplyFullTextEditNormalizesCRLineEndingsAcrossFullTextAndSegments() {
+        var transcript = Transcript(
+            sourceFileName: "crlf.wav",
+            fullText: "alpha\r\nbravo",
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 1, text: "alpha"),
+                TranscriptSegment(startTime: 1, endTime: 2, text: "bravo"),
+            ]
+        )
+
+        transcript.applyFullTextEdit("first\r\nsecond\rthird")
+
+        XCTAssertEqual(transcript.fullText, "first\nsecond\nthird")
+        XCTAssertFalse(transcript.fullText.contains("\r"))
+        XCTAssertTrue(transcript.segments.allSatisfy { !$0.text.contains("\r") })
+        XCTAssertEqual(transcript.segments.map(\.text).joined(separator: "\n"), transcript.fullText)
+
+        var singleSegment = Transcript(
+            sourceFileName: "single.wav",
+            fullText: "old",
+            segments: [TranscriptSegment(startTime: 0, endTime: 1, text: "old")]
+        )
+        singleSegment.applyFullTextEdit("one\r\ntwo")
+        XCTAssertEqual(singleSegment.fullText, "one\ntwo")
+        XCTAssertEqual(singleSegment.segments.map(\.text), ["one\ntwo"])
+
+        var withoutSegments = Transcript(sourceFileName: "plain.wav", fullText: "old", segments: [])
+        withoutSegments.applyFullTextEdit("one\rtwo")
+        XCTAssertEqual(withoutSegments.fullText, "one\ntwo")
     }
 
     func testApplyFullTextEditSingleLineDistributesAcrossSegmentsWithoutCharacterArray() {

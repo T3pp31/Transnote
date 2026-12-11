@@ -7,14 +7,13 @@ extension MainWindowViewModelProgressTests {
         viewModel = makeIsolatedViewModel()
         XCTAssertFalse(viewModel.canCopyTranscript)
 
-        viewModel.currentTranscript = Transcript(sourceFileName: "a.wav", fullText: "text")
-        viewModel.transcriptText = "text"
+        viewModel.restoreTranscript(Transcript(sourceFileName: "a.wav", fullText: "text"))
         XCTAssertTrue(viewModel.canCopyTranscript)
     }
 
     func testCanExportTracksTranscriptTextUpdatesIncludingWhitespaceOnly() {
         viewModel = makeIsolatedViewModel()
-        viewModel.currentTranscript = Transcript(sourceFileName: "a.wav", fullText: "text")
+        viewModel.restoreTranscript(Transcript(sourceFileName: "a.wav", fullText: ""))
         XCTAssertFalse(viewModel.canExport)
 
         viewModel.transcriptText = "text"

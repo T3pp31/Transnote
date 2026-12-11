@@ -81,6 +81,55 @@ extension MainWindowViewModelProgressTests {
         XCTAssertFalse(viewModel.hasUnsavedChanges)
     }
 
+    func testCompletedSegmentedTranscriptAppliesSanitizationOnlyOnce() async throws {
+        let rawFullText = "<|startoftranscript|>a b c d e f g h<|endoftext|>"
+        let transcript = Transcript(
+            sourceFileName: "test.wav",
+            fullText: rawFullText,
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 1, text: "a"),
+                TranscriptSegment(startTime: 1, endTime: 2, text: "a b c d e f g h"),
+            ]
+        )
+        let presentedText = TranscriptTextSanitizer.sanitize(rawFullText)
+        var expectedTranscript = transcript
+        expectedTranscript.applyFullTextEdit(presentedText)
+        viewModel = makeIsolatedViewModel(transcriber: FixedTranscriptTranscriber(transcript: transcript))
+        configureForTranscription()
+
+        viewModel.startTranscription()
+
+        try await waitUntil { self.viewModel.uiState == .done }
+        XCTAssertEqual(presentedText, "a b c d e f g h")
+        XCTAssertEqual(viewModel.transcriptText, presentedText)
+        XCTAssertEqual(viewModel.currentTranscript?.fullText, presentedText)
+        XCTAssertEqual(viewModel.currentTranscript?.segments.map(\.text), expectedTranscript.segments.map(\.text))
+        XCTAssertEqual(viewModel.currentTranscript?.segments.count, 2)
+        XCTAssertFalse(viewModel.isEditingTranscript)
+    }
+
+    func testCompletedTranscriptWithEmptySanitizedTextStartsEditing() async throws {
+        let tokenOnlyText = "<|startoftranscript|><|endoftext|>"
+        let transcript = Transcript(
+            sourceFileName: "test.wav",
+            fullText: tokenOnlyText,
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 1, text: tokenOnlyText),
+                TranscriptSegment(startTime: 1, endTime: 2, text: tokenOnlyText),
+            ]
+        )
+        viewModel = makeIsolatedViewModel(transcriber: FixedTranscriptTranscriber(transcript: transcript))
+        configureForTranscription()
+
+        viewModel.startTranscription()
+
+        try await waitUntil { self.viewModel.uiState == .done }
+        XCTAssertEqual(viewModel.transcriptText, "")
+        XCTAssertEqual(viewModel.currentTranscript?.fullText, "")
+        XCTAssertEqual(viewModel.currentTranscript?.segments.map(\.text), ["", ""])
+        XCTAssertTrue(viewModel.isEditingTranscript)
+    }
+
     func testPartialGuidanceAndTranscriptShareSanitizedResult() async throws {
         let rawTexts = [
             "<|ja|> こんにちは 🌏 <|endoftext|>",
@@ -138,10 +187,11 @@ extension MainWindowViewModelProgressTests {
         )
         viewModel = makeIsolatedViewModel(transcriber: mock)
         configureForTranscription()
-        viewModel.transcriptText = "previous result"
-        viewModel.currentTranscript = Transcript(
-            sourceFileName: "old.wav",
-            fullText: "previous result"
+        viewModel.restoreTranscript(
+            Transcript(
+                sourceFileName: "old.wav",
+                fullText: "previous result"
+            )
         )
 
         // When
@@ -250,7 +300,7 @@ extension MainWindowViewModelProgressTests {
             fullText: "完了済み",
             segments: [TranscriptSegment(startTime: 0, endTime: 1, text: "完了済み")]
         )
-        viewModel.currentTranscript = transcript
+        viewModel.applyDocumentEvent(.completeTranscription(transcript, presentedText: "完了済み"))
 
         viewModel.cancelTranscription()
 
@@ -316,4 +366,17 @@ extension MainWindowViewModelProgressTests {
         XCTAssertEqual(viewModel.transcriptText, "final")
         XCTAssertNotNil(viewModel.currentTranscript)
     }
+}
+
+private struct FixedTranscriptTranscriber: Transcriber {
+    let transcript: Transcript
+
+    func transcribe(
+        _: TranscriptionJob,
+        progressHandler _: (@Sendable (TranscriptionProgressUpdate) -> Void)?
+    ) async throws -> Transcript {
+        transcript
+    }
+
+    func cancel(jobID _: UUID) async {}
 }

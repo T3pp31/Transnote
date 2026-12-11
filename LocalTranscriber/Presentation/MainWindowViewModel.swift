@@ -34,12 +34,7 @@ final class MainWindowViewModel: ObservableObject {
     }
 
     var currentTranscript: Transcript? {
-        get {
-            documentState.currentTranscript
-        }
-        set {
-            applyDocumentEvent(.setTranscript(newValue))
-        }
+        documentState.currentTranscript
     }
 
     var baselineTranscriptText: String {

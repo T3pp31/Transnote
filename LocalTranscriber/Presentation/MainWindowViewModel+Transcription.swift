@@ -117,23 +117,25 @@ extension MainWindowViewModel {
                 )
 
                 guard isActiveWorkflowOperation(.transcription, id: job.id) else { return }
+                let presentedText =
+                    TranscriptTextSanitizer.presentableText(from: transcript.fullText)
+                    ?? TranscriptTextSanitizer.sanitize(transcript.fullText)
+                var presentedTranscript = transcript
+                presentedTranscript.applyFullTextEdit(presentedText)
                 // エンコードと書き込みは MainActor 外で行うが、完了表示より前に
                 // 保存完了を待つ（完了直後の終了で履歴・復旧データが失われないように）。
                 let store = historyStore
                 let historySaveResult = await offMainActor { () -> Result<Void, Error> in
                     do {
-                        try store.saveWithTemporary(transcript)
+                        try store.saveWithTemporary(presentedTranscript)
                         return .success(())
                     } catch {
                         return .failure(error)
                     }
                 }
                 guard isActiveWorkflowOperation(.transcription, id: job.id) else { return }
-                let presentedText =
-                    TranscriptTextSanitizer.presentableText(from: transcript.fullText)
-                    ?? TranscriptTextSanitizer.sanitize(transcript.fullText)
                 // 未編集の完了直後を dirty と誤判定しないよう、表示する本文を基準にする。
-                applyDocumentEvent(.completeTranscription(transcript, presentedText: presentedText))
+                applyDocumentEvent(.completeTranscription(presentedTranscript, presentedText: presentedText))
                 audioPlayer.load(url: file.url)
                 if case .failure(let saveError) = historySaveResult {
                     presentHistorySaveError(saveError)
