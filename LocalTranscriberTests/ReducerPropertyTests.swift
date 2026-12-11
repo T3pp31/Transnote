@@ -66,8 +66,8 @@ final class ReducerPropertyTests: XCTestCase {
                     }
 
                 default:
-                    let effect = WorkflowReducer.reduce(&state, event: .cancel(kind: kind))
-                    if previous.activeOperation?.kind == kind {
+                    let effect = WorkflowReducer.reduce(&state, event: .cancel(kind: kind, id: id))
+                    if previous.activeOperation == WorkflowOperation(kind: kind, id: id) {
                         XCTAssertEqual(effect, .cancelled)
                         XCTAssertTrue(state.isIdle)
                     } else {

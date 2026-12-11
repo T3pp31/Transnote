@@ -14,9 +14,7 @@ extension MainWindowViewModel {
     func dismissInlineError() {
         applyFeedbackEvent(.dismissInline)
         lastRecoverableAction = nil
-        if case .error = uiState {
-            uiState = .idle
-        }
+        restoreCompletedResultAfterDismissingErrorIfNeeded()
     }
 
     func dismissCriticalError() {
@@ -42,6 +40,13 @@ extension MainWindowViewModel {
     func clearErrors() {
         applyFeedbackEvent(.clearErrors)
         lastRecoverableAction = nil
+        restoreCompletedResultAfterDismissingErrorIfNeeded()
+    }
+
+    private func restoreCompletedResultAfterDismissingErrorIfNeeded() {
+        guard case .error = uiState else { return }
+        uiState = hasTranscript ? .done : .idle
+        progressDisplay = hasTranscript ? .done() : .idle()
     }
 
     func presentInlineError(

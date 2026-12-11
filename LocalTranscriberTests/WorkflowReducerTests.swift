@@ -93,7 +93,7 @@ final class WorkflowReducerTests: XCTestCase {
             .started
         )
 
-        let effect = WorkflowReducer.reduce(&state, event: .cancel(kind: .modelDownload))
+        let effect = WorkflowReducer.reduce(&state, event: .cancel(kind: .modelDownload, id: id))
 
         XCTAssertEqual(effect, .cancelled)
         XCTAssertNil(state.activeOperation)
@@ -107,7 +107,7 @@ final class WorkflowReducerTests: XCTestCase {
             .started
         )
 
-        let effect = WorkflowReducer.reduce(&state, event: .cancel(kind: .transcription))
+        let effect = WorkflowReducer.reduce(&state, event: .cancel(kind: .transcription, id: id))
 
         XCTAssertEqual(effect, .ignored)
         XCTAssertEqual(state.activeOperation, WorkflowOperation(kind: .importing, id: id))
@@ -122,7 +122,7 @@ final class WorkflowReducerTests: XCTestCase {
             .started
         )
         XCTAssertEqual(
-            WorkflowReducer.reduce(&state, event: .cancel(kind: .transcription)),
+            WorkflowReducer.reduce(&state, event: .cancel(kind: .transcription, id: staleID)),
             .cancelled
         )
         XCTAssertEqual(
@@ -136,6 +136,29 @@ final class WorkflowReducerTests: XCTestCase {
         XCTAssertEqual(state.activeOperation, WorkflowOperation(kind: .transcription, id: replacementID))
     }
 
+    func testCancelWithStaleIDDoesNotClearReplacementOperation() {
+        var state = WorkflowState()
+        let staleID = UUID()
+        let replacementID = UUID()
+        XCTAssertEqual(
+            WorkflowReducer.reduce(&state, event: .start(kind: .transcription, id: staleID)),
+            .started
+        )
+        XCTAssertEqual(
+            WorkflowReducer.reduce(&state, event: .cancel(kind: .transcription, id: staleID)),
+            .cancelled
+        )
+        XCTAssertEqual(
+            WorkflowReducer.reduce(&state, event: .start(kind: .transcription, id: replacementID)),
+            .started
+        )
+
+        let effect = WorkflowReducer.reduce(&state, event: .cancel(kind: .transcription, id: staleID))
+
+        XCTAssertEqual(effect, .ignored)
+        XCTAssertEqual(state.activeOperation, WorkflowOperation(kind: .transcription, id: replacementID))
+    }
+
     func testInactiveFinishAndCancelAreIgnored() {
         var state = WorkflowState()
 
@@ -144,7 +167,7 @@ final class WorkflowReducerTests: XCTestCase {
             .ignored
         )
         XCTAssertEqual(
-            WorkflowReducer.reduce(&state, event: .cancel(kind: .modelDownload)),
+            WorkflowReducer.reduce(&state, event: .cancel(kind: .modelDownload, id: UUID())),
             .ignored
         )
         XCTAssertNil(state.activeOperation)

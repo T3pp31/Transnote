@@ -54,8 +54,8 @@ class StateChartTests(unittest.TestCase):
             wf = root / "LocalTranscriber/Application/WorkflowReducer.swift"
             wf.write_text(
                 wf.read_text(encoding="utf-8").replace(
-                    "case cancel(kind: WorkflowOperationKind)",
-                    "case cancel(kind: WorkflowOperationKind)\n    case resetAll",
+                    "case cancel(kind: WorkflowOperationKind, id: UUID)",
+                    "case cancel(kind: WorkflowOperationKind, id: UUID)\n    case resetAll",
                 ),
                 encoding="utf-8",
             )

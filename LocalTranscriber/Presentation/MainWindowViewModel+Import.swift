@@ -55,9 +55,13 @@ extension MainWindowViewModel {
 
     /// 進行中のファイル取り込みをキャンセルし、直前の選択状態・結果を保持する。
     func cancelFileImport() {
+        let operationID = currentImportID
         importTask?.cancel()
         importTask = nil
-        guard applyWorkflowEvent(.cancel(kind: .importing)) == .cancelled else { return }
+        currentImportID = nil
+        guard let operationID,
+            applyWorkflowEvent(.cancel(kind: .importing, id: operationID)) == .cancelled
+        else { return }
         uiState = hasTranscript ? .done : .idle
         progressDisplay = hasTranscript ? .done() : .idle()
     }
@@ -72,6 +76,7 @@ extension MainWindowViewModel {
             AppLogger.info("File import ignored while another operation is active", logger: AppLogger.fileAccess)
             return
         }
+        currentImportID = importID
 
         let previousUIState = uiState
         let previousProgressDisplay = progressDisplay
@@ -127,6 +132,9 @@ extension MainWindowViewModel {
                 selectedFile = outcome.info
                 uiState = .idle
                 progressDisplay = .idle()
+                if currentImportID == importID {
+                    currentImportID = nil
+                }
                 if applyWorkflowEvent(.finish(kind: .importing, id: importID)) == .finished {
                     importTask = nil
                 }
@@ -135,6 +143,9 @@ extension MainWindowViewModel {
                     startTranscription(replacingExistingResult: true)
                 }
             } catch {
+                if currentImportID == importID {
+                    currentImportID = nil
+                }
                 guard applyWorkflowEvent(.finish(kind: .importing, id: importID)) == .finished else { return }
                 importTask = nil
 

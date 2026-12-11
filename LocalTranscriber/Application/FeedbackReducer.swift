@@ -8,13 +8,16 @@ struct FeedbackToastState: Equatable, Sendable {
 }
 
 struct FeedbackState: Equatable, Sendable {
-    fileprivate(set) var errorMessage: String?
     fileprivate(set) var inlineErrorTitle: String?
     fileprivate(set) var inlineErrorMessage: String?
     fileprivate(set) var canRetryError = false
     fileprivate(set) var criticalErrorTitle: String?
     fileprivate(set) var criticalErrorMessage: String?
     fileprivate(set) var toast: FeedbackToastState?
+
+    var errorMessage: String? {
+        inlineErrorMessage ?? criticalErrorMessage
+    }
 }
 
 enum FeedbackEvent: Equatable, Sendable {
@@ -36,7 +39,6 @@ enum FeedbackReducer {
     static func reduce(_ state: inout FeedbackState, event: FeedbackEvent) -> FeedbackEffect {
         switch event {
         case .clearErrors:
-            state.errorMessage = nil
             state.inlineErrorTitle = nil
             state.inlineErrorMessage = nil
             state.canRetryError = false
@@ -45,7 +47,6 @@ enum FeedbackReducer {
             return .changed
 
         case .presentInline(let title, let message, let canRetry):
-            state.errorMessage = message
             state.inlineErrorTitle = title
             state.inlineErrorMessage = message
             state.canRetryError = canRetry
@@ -54,7 +55,6 @@ enum FeedbackReducer {
             return .changed
 
         case .presentCritical(let title, let message):
-            state.errorMessage = message
             state.criticalErrorTitle = title
             state.criticalErrorMessage = message
             state.inlineErrorTitle = nil
@@ -66,15 +66,11 @@ enum FeedbackReducer {
             state.inlineErrorTitle = nil
             state.inlineErrorMessage = nil
             state.canRetryError = false
-            if state.criticalErrorMessage == nil {
-                state.errorMessage = nil
-            }
             return .changed
 
         case .dismissCritical:
             state.criticalErrorTitle = nil
             state.criticalErrorMessage = nil
-            state.errorMessage = nil
             return .changed
 
         case .showToast(let id, let text, let icon, let hasAction):
