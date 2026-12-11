@@ -14,6 +14,8 @@ import json
 import sys
 from pathlib import Path
 
+from source_roots import load_source_roots, reject_legacy_source_root_keys
+
 
 def load_json(path, description):
     try:
@@ -27,9 +29,7 @@ def load_json(path, description):
 def validate_config(config):
     if not isinstance(config.get("maxLines"), int) or config["maxLines"] <= 0:
         raise ValueError("file-length config requires a positive integer 'maxLines'")
-    roots = config.get("sourceRoots")
-    if not isinstance(roots, list) or not roots or not all(isinstance(r, str) for r in roots):
-        raise ValueError("file-length config requires a non-empty string list 'sourceRoots'")
+    reject_legacy_source_root_keys(config, "file-length config")
 
 
 def count_lines(path):
@@ -39,9 +39,9 @@ def count_lines(path):
     return text.count("\n") + (0 if text.endswith("\n") else 1)
 
 
-def measure_files(root, config):
+def measure_files(root, config, source_roots):
     measured = {}
-    for source_root in config["sourceRoots"]:
+    for source_root in source_roots:
         base = root / source_root
         if not base.is_dir():
             continue
@@ -154,7 +154,8 @@ def main(argv=None):
     try:
         config = load_json(config_path, "file-length config")
         validate_config(config)
-        measured = measure_files(root, config)
+        source_roots = load_source_roots(root)
+        measured = measure_files(root, config, source_roots)
         max_lines = config["maxLines"]
         over_threshold = {f: l for f, l in measured.items() if l > max_lines}
 

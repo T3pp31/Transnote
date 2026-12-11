@@ -10,7 +10,7 @@ from pathlib import Path
 
 CHECKER = Path(__file__).with_name("check-file-length.py").resolve()
 
-CONFIG = {"version": 1, "maxLines": 10, "sourceRoots": ["LocalTranscriber"]}
+CONFIG = {"version": 1, "maxLines": 10}
 
 
 def run_checker(root, *extra_args):
@@ -31,6 +31,10 @@ class FileLengthCheckerTests(unittest.TestCase):
         root = Path(root)
         (root / "Config").mkdir(parents=True, exist_ok=True)
         (root / "Config/file-length.json").write_text(json.dumps(config), encoding="utf-8")
+        (root / "Config/source-roots.json").write_text(
+            json.dumps({"version": 1, "sourceRoots": ["LocalTranscriber"]}),
+            encoding="utf-8",
+        )
         if baseline is not None:
             (root / "Config/file-length-baseline.json").write_text(json.dumps(baseline), encoding="utf-8")
         for name, content in files.items():
@@ -109,6 +113,42 @@ class FileLengthCheckerTests(unittest.TestCase):
             baseline = json.loads((Path(work) / "Config/file-length-baseline.json").read_text(encoding="utf-8"))
             self.assertEqual(baseline["entries"][0]["reason"], "keep-me")
 
+
+    def test_per_checker_source_roots_are_configuration_error(self):
+        with tempfile.TemporaryDirectory() as work:
+            config = {"version": 1, "maxLines": 10, "sourceRoots": ["LocalTranscriber"]}
+            self.write_fixture(work, {"LocalTranscriber/Small.swift": swift_file(5)}, config=config)
+            result = run_checker(work)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("Config/source-roots.json", result.stderr)
+
+    def test_legacy_singular_source_root_is_configuration_error(self):
+        with tempfile.TemporaryDirectory() as work:
+            config = {"version": 1, "maxLines": 10, "sourceRoot": "LocalTranscriber"}
+            self.write_fixture(work, {"LocalTranscriber/Small.swift": swift_file(5)}, config=config)
+            result = run_checker(work)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("Config/source-roots.json", result.stderr)
+
+    def test_missing_shared_source_roots_fails(self):
+        with tempfile.TemporaryDirectory() as work:
+            self.write_fixture(work, {"LocalTranscriber/Small.swift": swift_file(5)})
+            (Path(work) / "Config/source-roots.json").unlink()
+            result = run_checker(work)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("source-roots config not found", result.stderr)
+
+    def test_duplicate_shared_source_roots_fail(self):
+        with tempfile.TemporaryDirectory() as work:
+            self.write_fixture(work, {"LocalTranscriber/Small.swift": swift_file(5)})
+            (Path(work) / "Config/source-roots.json").write_text(
+                json.dumps({"version": 1, "sourceRoots": ["LocalTranscriber", "LocalTranscriber"]}),
+                encoding="utf-8",
+            )
+            result = run_checker(work)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("duplicate entries", result.stderr)
+
     def test_missing_config_fails(self):
         with tempfile.TemporaryDirectory() as work:
             result = run_checker(work)
@@ -117,7 +157,7 @@ class FileLengthCheckerTests(unittest.TestCase):
 
     def test_invalid_max_lines_fails(self):
         with tempfile.TemporaryDirectory() as work:
-            self.write_fixture(work, {"LocalTranscriber/Small.swift": swift_file(5)}, config={"version": 1, "maxLines": 0, "sourceRoots": ["LocalTranscriber"]})
+            self.write_fixture(work, {"LocalTranscriber/Small.swift": swift_file(5)}, config={"version": 1, "maxLines": 0})
             result = run_checker(work)
             self.assertEqual(result.returncode, 2)
             self.assertIn("maxLines", result.stderr)

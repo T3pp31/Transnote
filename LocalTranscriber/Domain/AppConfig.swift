@@ -72,23 +72,23 @@ struct AppConfig {
     /// モデル・言語・URL などの二重定義を避けるため、欠損時はハードコード代替を持たず
     /// 安全側の空値にし、`validationErrors` で設定不備を検出できるようにする。
     init(dictionary data: [String: Any]) {
-        supportedExtensions = data["SupportedAudioExtensions"] as? [String] ?? []
-        defaultModelID = data["DefaultModelID"] as? String ?? ""
-        defaultLanguageID = data["DefaultLanguage"] as? String ?? ""
-        modelsDirectoryName = data["ModelsDirectoryName"] as? String ?? "Models"
-
-        models = Self.parseModels(from: data["Models"] as? [[String: Any]] ?? [])
-        languages = Self.parseLanguages(from: data["Languages"] as? [[String: Any]] ?? [])
-
-        updateCheckEnabled = data["UpdateCheckEnabled"] as? Bool ?? false
-        expectedGitHubRepository = data["ExpectedGitHubRepository"] as? String ?? ""
-        githubReleasesAPIURL = Self.url(from: data["GitHubReleasesAPIURL"] as? String)
-        updateDownloadFallbackURL = Self.url(from: data["UpdateDownloadFallbackURL"] as? String)
-        updateDMGAssetName = data["UpdateDMGAssetName"] as? String ?? ""
-        allowedUpdateDownloadHosts = data["AllowedUpdateDownloadHosts"] as? [String] ?? []
-        historySearchDebounceNanoseconds = UInt64(
-            max(0, Self.int64(from: data["HistorySearchDebounceNanoseconds"], fallback: 0)))
-        maxImportFileSizeBytes = Self.int64(from: data["MaxImportFileSizeBytes"], fallback: 0)
+        self.init(
+            supportedExtensions: data["SupportedAudioExtensions"] as? [String] ?? [],
+            defaultModelID: data["DefaultModelID"] as? String ?? "",
+            defaultLanguageID: data["DefaultLanguage"] as? String ?? "",
+            modelsDirectoryName: data["ModelsDirectoryName"] as? String ?? Self.defaultModelsDirectoryName,
+            models: Self.parseModels(from: data["Models"] as? [[String: Any]] ?? []),
+            languages: Self.parseLanguages(from: data["Languages"] as? [[String: Any]] ?? []),
+            updateCheckEnabled: data["UpdateCheckEnabled"] as? Bool ?? false,
+            expectedGitHubRepository: data["ExpectedGitHubRepository"] as? String ?? "",
+            githubReleasesAPIURL: Self.url(from: data["GitHubReleasesAPIURL"] as? String),
+            updateDownloadFallbackURL: Self.url(from: data["UpdateDownloadFallbackURL"] as? String),
+            updateDMGAssetName: data["UpdateDMGAssetName"] as? String ?? "",
+            allowedUpdateDownloadHosts: data["AllowedUpdateDownloadHosts"] as? [String] ?? [],
+            maxImportFileSizeBytes: Self.int64(from: data["MaxImportFileSizeBytes"], fallback: 0),
+            historySearchDebounceNanoseconds: UInt64(
+                max(0, Self.int64(from: data["HistorySearchDebounceNanoseconds"], fallback: 0)))
+        )
     }
 
     private final class BundleToken {}
@@ -108,17 +108,6 @@ struct AppConfig {
                 return loaded
             }
         }
-        #if DEBUG
-            // #filePath: .../Transnote/LocalTranscriber/Domain/AppConfig.swift
-            let developmentPlistURL = URL(fileURLWithPath: #filePath)
-                .deletingLastPathComponent()
-                .deletingLastPathComponent()
-                .deletingLastPathComponent()
-                .appendingPathComponent("Config/Defaults.plist")
-            if let loaded = NSDictionary(contentsOf: developmentPlistURL) as? [String: Any] {
-                return loaded
-            }
-        #endif
         return [:]
     }
 

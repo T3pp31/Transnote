@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
 
+from source_roots import load_source_roots, reject_legacy_source_root_keys
+
 
 @dataclass(frozen=True)
 class Occurrence:
@@ -176,6 +178,77 @@ def load_json(path, description):
         raise ValueError(f"{description} is invalid JSON: {path}:{error.lineno}: {error}")
 
 
+def deduplicate(values):
+    result = []
+    seen = set()
+    for value in values:
+        if value not in seen:
+            seen.add(value)
+            result.append(value)
+    return result
+
+
+def validate_named_sets(config, key):
+    sets = config.get(key, {})
+    if not isinstance(sets, dict):
+        raise ValueError(f"architecture config {key} must be an object")
+    for name, values in sets.items():
+        if not isinstance(name, str) or not name:
+            raise ValueError(f"architecture config {key} contains an invalid set name")
+        if not isinstance(values, list) or not values or not all(isinstance(value, str) and value for value in values):
+            raise ValueError(f"architecture config {key}.{name} must be a non-empty string list")
+        if len(values) != len(set(values)):
+            raise ValueError(f"architecture config {key}.{name} contains duplicate entries")
+
+
+def expand_config_references(config):
+    """Resolve shared symbol/file sets before validating and scanning rules."""
+    rules = config.get("rules")
+    if not isinstance(rules, list):
+        raise ValueError("architecture config has no rules list")
+    for rule in rules:
+        if not isinstance(rule, dict):
+            raise ValueError("architecture config rules must be objects")
+        if not isinstance(rule.get("id"), str) or not rule["id"]:
+            raise ValueError("architecture config rules require a non-empty string id")
+    validate_named_sets(config, "symbolSets")
+    validate_named_sets(config, "exemptFileSets")
+    symbol_sets = config.get("symbolSets", {})
+    file_sets = config.get("exemptFileSets", {})
+
+    expanded = dict(config)
+    expanded_rules = []
+    for rule in config.get("rules", []):
+        expanded_rule = dict(rule)
+        if "symbolSets" in expanded_rule:
+            set_names = expanded_rule["symbolSets"]
+            if not isinstance(set_names, list) or not all(isinstance(name, str) for name in set_names):
+                raise ValueError(f"{rule['id']} symbolSets must be a string list")
+            unknown = sorted(set(set_names) - set(symbol_sets))
+            if unknown:
+                raise ValueError(f"{rule['id']} references unknown symbolSets: {', '.join(unknown)}")
+            symbols = []
+            for name in set_names:
+                symbols.extend(symbol_sets[name])
+            symbols.extend(expanded_rule.get("symbols", []))
+            expanded_rule["symbols"] = deduplicate(symbols)
+        if "exemptFileSets" in expanded_rule:
+            set_names = expanded_rule["exemptFileSets"]
+            if not isinstance(set_names, list) or not all(isinstance(name, str) for name in set_names):
+                raise ValueError(f"{rule['id']} exemptFileSets must be a string list")
+            unknown = sorted(set(set_names) - set(file_sets))
+            if unknown:
+                raise ValueError(f"{rule['id']} references unknown exemptFileSets: {', '.join(unknown)}")
+            files = []
+            for name in set_names:
+                files.extend(file_sets[name])
+            files.extend(expanded_rule.get("exempt_files", []))
+            expanded_rule["exempt_files"] = deduplicate(files)
+        expanded_rules.append(expanded_rule)
+    expanded["rules"] = expanded_rules
+    return expanded
+
+
 def layer_for(path, layers):
     for layer, definition in layers.items():
         for prefix in definition.get("paths", []):
@@ -188,6 +261,7 @@ def layer_for(path, layers):
 def validate_config(config):
     if config.get("version") != 1:
         raise ValueError("Config/architecture.json must declare version 1")
+    reject_legacy_source_root_keys(config, "architecture config")
     if not isinstance(config.get("layers"), dict) or not config["layers"]:
         raise ValueError("architecture config has no layers")
     if not isinstance(config.get("rules"), list):
@@ -347,8 +421,7 @@ def scan_file(path, root, config):
     return occurrences, unused, invalid_exemptions
 
 
-def scan(root, config):
-    source_roots = config.get("sourceRoots") or [config.get("sourceRoot", "LocalTranscriber")]
+def scan(root, config, source_roots):
     occurrences = []
     unused_exemptions = []
     invalid_exemptions = []
@@ -513,8 +586,10 @@ def main(argv=None):
 
     try:
         config = load_json(config_path, "architecture config")
+        config = expand_config_references(config)
         validate_config(config)
-        occurrences = scan(root, config)
+        source_roots = load_source_roots(root)
+        occurrences = scan(root, config, source_roots)
         if args.write_baseline:
             write_baseline(baseline_path, occurrences)
             print(f"Wrote {len(occurrences)} architecture baseline occurrence(s) to {baseline_path}")

@@ -7,9 +7,11 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+import sys
 
 
 MODULE_PATH = Path(__file__).with_name("check-architecture.py")
+sys.path.insert(0, str(MODULE_PATH.parent))
 SPEC = importlib.util.spec_from_file_location("check_architecture", MODULE_PATH)
 CHECKER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(CHECKER)
@@ -19,7 +21,6 @@ class ArchitectureCheckerTests(unittest.TestCase):
     def make_config(self):
         return {
             "version": 1,
-            "sourceRoot": "LocalTranscriber",
             "layers": {
                 "presentation": {"paths": ["LocalTranscriber/Presentation"]},
                 "services": {"paths": ["LocalTranscriber/Services"]},
@@ -59,6 +60,10 @@ class ArchitectureCheckerTests(unittest.TestCase):
         config = config or self.make_config()
         (root / "Config").mkdir(parents=True, exist_ok=True)
         (root / "Config/architecture.json").write_text(json.dumps(config), encoding="utf-8")
+        (root / "Config/source-roots.json").write_text(
+            json.dumps({"version": 1, "sourceRoots": ["LocalTranscriber"]}),
+            encoding="utf-8",
+        )
         (root / "Config/architecture-baseline.json").write_text(
             json.dumps({"version": 1, "entries": baseline_entries or []}),
             encoding="utf-8",
@@ -75,6 +80,115 @@ class ArchitectureCheckerTests(unittest.TestCase):
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
             status = CHECKER.main(argv)
         return status, stdout.getvalue(), stderr.getvalue()
+
+
+    def test_symbol_sets_merge_with_inline_symbols_and_deduplicate(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.make_config()
+            config["symbolSets"] = {"platformCapabilities": ["FileManager", "UserDefaults"]}
+            config["rules"][1]["symbols"] = ["UserDefaults"]
+            config["rules"][1]["symbolSets"] = ["platformCapabilities"]
+            self.write_fixture(
+                root,
+                {
+                    "LocalTranscriber/Presentation/View.swift": (
+                        "let manager = FileManager.default\n"
+                        "let defaults = UserDefaults.standard\n"
+                    )
+                },
+                config=config,
+            )
+
+            status, stdout, _ = self.run_checker(root)
+
+            self.assertEqual(status, 1)
+            self.assertIn("TEST-SYMBOLS: FileManager", stdout)
+            self.assertEqual(stdout.count("TEST-SYMBOLS: UserDefaults"), 1, stdout)
+
+    def test_exempt_file_sets_merge_with_inline_exempt_files(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.make_config()
+            config["exemptFileSets"] = {"approvedFiles": ["LocalTranscriber/Presentation/SetAllowed.swift"]}
+            config["rules"][2]["exempt_files"] = ["LocalTranscriber/Presentation/InlineAllowed.swift"]
+            config["rules"][2]["exemptFileSets"] = ["approvedFiles"]
+            self.write_fixture(
+                root,
+                {
+                    "LocalTranscriber/Presentation/SetAllowed.swift": "let exempt = AppSettings.shared\n",
+                    "LocalTranscriber/Presentation/InlineAllowed.swift": "let exempt = AppSettings.shared\n",
+                },
+                config=config,
+            )
+
+            status, stdout, _ = self.run_checker(root)
+
+            self.assertEqual(status, 0, stdout)
+
+    def test_non_object_source_roots_config_is_configuration_error(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.write_fixture(
+                root,
+                {"LocalTranscriber/Presentation/View.swift": "struct View {}\n"},
+            )
+            (root / "Config/source-roots.json").write_text("[]", encoding="utf-8")
+
+            status, _, stderr = self.run_checker(root)
+
+            self.assertEqual(status, 2)
+            self.assertIn("source-roots config must be a JSON object", stderr)
+            self.assertNotIn("Traceback", stderr)
+
+    def test_invalid_rules_shape_is_configuration_error_before_expansion(self):
+        for rules in (None, {}, ["not-a-rule"], [{"kind": "forbidden_symbols"}]):
+            with self.subTest(rules=rules), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                config = self.make_config()
+                config["rules"] = rules
+                self.write_fixture(
+                    root,
+                    {"LocalTranscriber/Presentation/View.swift": "struct View {}\n"},
+                    config=config,
+                )
+
+                status, _, stderr = self.run_checker(root)
+
+                self.assertEqual(status, 2, stderr)
+                self.assertNotIn("Traceback", stderr)
+
+    def test_unknown_symbol_set_is_configuration_error(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.make_config()
+            config["rules"][1]["symbolSets"] = ["missing"]
+            self.write_fixture(
+                root,
+                {"LocalTranscriber/Presentation/View.swift": "struct View {}\n"},
+                config=config,
+            )
+
+            status, _, stderr = self.run_checker(root)
+
+            self.assertEqual(status, 2)
+            self.assertIn("unknown symbolSets: missing", stderr)
+
+    def test_per_checker_source_roots_are_configuration_error(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self.make_config()
+            config["sourceRoots"] = ["LocalTranscriber"]
+            self.write_fixture(
+                root,
+                {"LocalTranscriber/Presentation/View.swift": "struct View {}\n"},
+                config=config,
+            )
+
+            status, _, stderr = self.run_checker(root)
+
+            self.assertEqual(status, 2)
+            self.assertIn("Config/source-roots.json", stderr)
 
     def test_unapproved_violation_fails_with_remediation_guidance(self):
         with tempfile.TemporaryDirectory() as temporary:

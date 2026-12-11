@@ -121,6 +121,70 @@ extension TranscriptModelTests {
         XCTAssertEqual(config.models.count, 1)
     }
 
+    func testAppConfigDictionaryInitMatchesMemberwiseInitValues() {
+        let model = ModelOption(id: "tiny", displayName: "Tiny", whisperKitModelName: "tiny")
+        let language = LanguageOption(id: "en", displayName: "English")
+        let apiURL = URL(string: "https://api.github.com/repos/T3pp31/Transnote/releases/latest")!
+        let downloadURL = URL(string: "https://github.com/T3pp31/Transnote")!
+        let dictionaryConfig = AppConfig(dictionary: [
+            "SupportedAudioExtensions": ["wav"],
+            "DefaultModelID": "tiny",
+            "DefaultLanguage": "en",
+            "ModelsDirectoryName": "CustomModels",
+            "Models": [["id": "tiny", "displayName": "Tiny", "whisperKitModelName": "tiny"]],
+            "Languages": [["id": "en", "displayName": "English"]],
+            "UpdateCheckEnabled": true,
+            "ExpectedGitHubRepository": "T3pp31/Transnote",
+            "GitHubReleasesAPIURL": apiURL.absoluteString,
+            "UpdateDownloadFallbackURL": downloadURL.absoluteString,
+            "UpdateDMGAssetName": "Transnote.dmg",
+            "AllowedUpdateDownloadHosts": ["github.com"],
+            "MaxImportFileSizeBytes": 123,
+            "HistorySearchDebounceNanoseconds": 456,
+        ])
+        let memberwiseConfig = AppConfig(
+            supportedExtensions: ["wav"],
+            defaultModelID: "tiny",
+            defaultLanguageID: "en",
+            modelsDirectoryName: "CustomModels",
+            models: [model],
+            languages: [language],
+            updateCheckEnabled: true,
+            expectedGitHubRepository: "T3pp31/Transnote",
+            githubReleasesAPIURL: apiURL,
+            updateDownloadFallbackURL: downloadURL,
+            updateDMGAssetName: "Transnote.dmg",
+            allowedUpdateDownloadHosts: ["github.com"],
+            maxImportFileSizeBytes: 123,
+            historySearchDebounceNanoseconds: 456
+        )
+
+        XCTAssertEqual(dictionaryConfig.supportedExtensions, memberwiseConfig.supportedExtensions)
+        XCTAssertEqual(dictionaryConfig.defaultModelID, memberwiseConfig.defaultModelID)
+        XCTAssertEqual(dictionaryConfig.defaultLanguageID, memberwiseConfig.defaultLanguageID)
+        XCTAssertEqual(dictionaryConfig.modelsDirectoryName, memberwiseConfig.modelsDirectoryName)
+        XCTAssertEqual(dictionaryConfig.models, memberwiseConfig.models)
+        XCTAssertEqual(dictionaryConfig.languages, memberwiseConfig.languages)
+        XCTAssertEqual(dictionaryConfig.updateCheckEnabled, memberwiseConfig.updateCheckEnabled)
+        XCTAssertEqual(dictionaryConfig.expectedGitHubRepository, memberwiseConfig.expectedGitHubRepository)
+        XCTAssertEqual(dictionaryConfig.githubReleasesAPIURL, memberwiseConfig.githubReleasesAPIURL)
+        XCTAssertEqual(dictionaryConfig.updateDownloadFallbackURL, memberwiseConfig.updateDownloadFallbackURL)
+        XCTAssertEqual(dictionaryConfig.updateDMGAssetName, memberwiseConfig.updateDMGAssetName)
+        XCTAssertEqual(dictionaryConfig.allowedUpdateDownloadHosts, memberwiseConfig.allowedUpdateDownloadHosts)
+        XCTAssertEqual(dictionaryConfig.maxImportFileSizeBytes, memberwiseConfig.maxImportFileSizeBytes)
+        XCTAssertEqual(
+            dictionaryConfig.historySearchDebounceNanoseconds, memberwiseConfig.historySearchDebounceNanoseconds)
+    }
+
+    func testAppConfigDictionaryInitUsesSharedDefaultsAndClampsDebounce() {
+        let config = AppConfig(dictionary: [
+            "HistorySearchDebounceNanoseconds": -1
+        ])
+
+        XCTAssertEqual(config.modelsDirectoryName, AppConfig.defaultModelsDirectoryName)
+        XCTAssertEqual(config.historySearchDebounceNanoseconds, 0)
+    }
+
     @MainActor
     func testRecommendedModelFallsBackWhenRecommendedIDIsNotConfigured() {
         // 推奨ID（実行環境依存）がモデル一覧にない構成でも nil にしない。

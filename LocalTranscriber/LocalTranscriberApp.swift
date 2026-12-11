@@ -145,6 +145,11 @@ struct LocalTranscriberApp: App {
         for error in AppConfig.shared.validationErrors {
             AppLogger.error("AppConfig validation: \(error)", logger: AppLogger.general)
         }
+        #if DEBUG
+            if !AppConfig.shared.validationErrors.isEmpty {
+                assertionFailure("AppConfig validation failed")
+            }
+        #endif
 
         let historyStore = sharedDependencies.historyStore
         terminationObserver = NotificationCenter.default.addObserver(

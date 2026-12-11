@@ -1,9 +1,4 @@
 {
   "version": 1,
-  "maxLines": 500,
-  "sourceRoots": [
-    "LocalTranscriber",
-    "LocalTranscriberTests",
-    "LocalTranscriberUITests"
-  ]
+  "maxLines": 500
 }
