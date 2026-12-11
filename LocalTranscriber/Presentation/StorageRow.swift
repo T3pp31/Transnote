@@ -10,6 +10,7 @@ struct StorageRow: View {
     let onCleared: (() -> Void)?
 
     @State private var sizeState = StorageSizeState()
+    @State private var sizeTask: Task<Void, Never>?
     @State private var isConfirmingClear = false
 
     var body: some View {
@@ -46,13 +47,17 @@ struct StorageRow: View {
         .onChange(of: modelsRevision) { _ in
             refreshSize()
         }
+        .onDisappear {
+            sizeTask?.cancel()
+        }
     }
 
     @MainActor
     private func refreshSize() {
         guard let generation = sizeState.beginRefresh() else { return }
+        sizeTask?.cancel()
         // port は MainActor 外で実行されるため、await 後の反映だけが MainActor へ戻る。
-        Task {
+        sizeTask = Task {
             let bytes = await appStorage.sizeBytes(of: category)
             sizeState.finishRefresh(bytes: bytes, generation: generation)
         }
@@ -60,8 +65,9 @@ struct StorageRow: View {
 
     @MainActor
     private func clearDirectory() {
+        sizeTask?.cancel()
         let generation = sizeState.beginClear()
-        Task {
+        sizeTask = Task {
             let succeeded = await appStorage.clear(category)
             let bytes = succeeded ? await appStorage.sizeBytes(of: category) : 0
             sizeState.finishClear(

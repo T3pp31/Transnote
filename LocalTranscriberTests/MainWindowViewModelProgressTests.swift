@@ -41,7 +41,8 @@ final class MainWindowViewModelProgressTests: XCTestCase {
         modelsRoot: URL? = nil,
         modelAvailability: ModelAvailabilityService? = nil,
         modelDownloadService: ModelDownloadService? = nil,
-        historyStore: (any TranscriptHistoryStoring)? = nil
+        historyStore: (any TranscriptHistoryStoring)? = nil,
+        startupCleanup: @escaping @Sendable () async -> Void = {}
     ) -> MainWindowViewModel {
         let root = modelsRoot ?? isolatedRoot.appendingPathComponent("Models", isDirectory: true)
         let availability = modelAvailability ?? ModelAvailabilityService(modelsRoot: root)
@@ -55,7 +56,8 @@ final class MainWindowViewModelProgressTests: XCTestCase {
             modelDownloadService: modelDownloadService
                 ?? ModelDownloadService(
                     modelsRoot: root, modelAvailability: availability, sleepClock: ContinuousSleepClock()),
-            historyStore: historyStore ?? isolatedHistoryStore
+            historyStore: historyStore ?? isolatedHistoryStore,
+            startupCleanup: startupCleanup
         )
     }
 

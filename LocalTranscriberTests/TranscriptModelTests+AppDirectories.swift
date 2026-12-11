@@ -78,6 +78,25 @@ extension TranscriptModelTests {
         XCTAssertEqual(AppDirectories.directorySize(of: root), 24)
     }
 
+    func testAppDirectoriesDirectorySizeStopsWhenCancellationIsRequested() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        for index in 0..<8 {
+            try Data(repeating: 1, count: 4).write(to: root.appendingPathComponent("\(index).bin"))
+        }
+        var checkCount = 0
+
+        let size = AppDirectories.directorySize(of: root) {
+            checkCount += 1
+            return checkCount > 1
+        }
+
+        XCTAssertEqual(size, 4)
+        XCTAssertEqual(checkCount, 2)
+    }
+
     func testAppDirectoriesDirectorySizeReturnsZeroForEmptyAndMissingDirectories() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)

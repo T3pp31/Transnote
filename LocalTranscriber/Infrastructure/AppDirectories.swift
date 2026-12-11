@@ -50,7 +50,7 @@ enum AppDirectories {
     }
 
     /// 隠しファイルを含む、指定ディレクトリ配下の通常ファイルの合計サイズ（バイト）を計算する。
-    static func directorySize(of directory: URL) -> Int64 {
+    static func directorySize(of directory: URL, isCancelled: () -> Bool = { Task.isCancelled }) -> Int64 {
         let keys: Set<URLResourceKey> = [.fileSizeKey, .isRegularFileKey]
         guard
             let enumerator = FileManager.default.enumerator(
@@ -62,6 +62,8 @@ enum AppDirectories {
 
         var total: Int64 = 0
         for case let url as URL in enumerator {
+            // 再計算で古い走査がキャンセルされたら、結果を使わなくても列挙I/Oを続けない。
+            if isCancelled() { return total }
             let values = try? url.resourceValues(forKeys: keys)
             guard values?.isRegularFile == true else { continue }
             total += Int64(values?.fileSize ?? 0)

@@ -169,6 +169,7 @@ final class MainWindowViewModel: ObservableObject {
     let audioDurationLoader: any AudioDurationLoading
     let systemActions: any SystemActionPerforming
     let sleepClock: any SleepClock
+    let startupCleanup: @Sendable () async -> Void
 
     init(
         transcriber: any Transcriber,
@@ -185,7 +186,8 @@ final class MainWindowViewModel: ObservableObject {
         fileExistsChecker: @escaping (String) -> Bool,
         audioDurationLoader: any AudioDurationLoading,
         systemActions: any SystemActionPerforming,
-        sleepClock: any SleepClock
+        sleepClock: any SleepClock,
+        startupCleanup: @escaping @Sendable () async -> Void = {}
     ) {
         self.transcriber = transcriber
         self.audioFileService = audioFileService
@@ -202,6 +204,7 @@ final class MainWindowViewModel: ObservableObject {
         self.audioDurationLoader = audioDurationLoader
         self.systemActions = systemActions
         self.sleepClock = sleepClock
+        self.startupCleanup = startupCleanup
         configureAudioPlayerCallbacks()
         refreshModelAvailability()
     }

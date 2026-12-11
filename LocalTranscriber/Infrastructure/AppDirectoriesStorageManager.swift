@@ -5,7 +5,8 @@ import Foundation
 struct AppDirectoriesStorageManager: AppStorageManaging {
 
     func sizeBytes(of category: AppStorageCategory) async -> Int64 {
-        AppDirectories.directorySize(of: directory(for: category))
+        guard !Task.isCancelled else { return 0 }
+        return AppDirectories.directorySize(of: directory(for: category))
     }
 
     func clear(_ category: AppStorageCategory) async -> Bool {

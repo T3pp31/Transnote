@@ -103,6 +103,7 @@ extension MainWindowViewModel {
 
         transcriptionTask = Task {
             do {
+                await startupCleanup()
                 var transcript = try await transcriber.transcribe(job) { update in
                     Task { @MainActor in
                         guard self.isActiveWorkflowOperation(.transcription, id: job.id) else { return }
