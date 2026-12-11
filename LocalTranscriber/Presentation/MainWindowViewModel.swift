@@ -144,9 +144,11 @@ final class MainWindowViewModel: ObservableObject {
     var transcriptionTask: Task<Void, Never>?
     var modelDownloadTask: Task<Void, Never>?
     var importTask: Task<Void, Never>?
+    var exportTask: Task<Void, Never>?
     var currentTranscriptionID: UUID?
     var currentModelDownloadID: UUID?
     var currentImportID: UUID?
+    var currentExportID: UUID?
     var modelDiskUsageTask: Task<Void, Never>?
     var modelDiskUsageGeneration = 0
     var lastAnnouncedPhase: TranscriptionProgressPhase?

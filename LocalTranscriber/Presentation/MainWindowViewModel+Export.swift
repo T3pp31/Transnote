@@ -42,14 +42,26 @@ extension MainWindowViewModel {
         let fileAccess = self.fileAccess
         let systemActions = self.systemActions
         let textAtExport = transcriptText
-        Task {
+        // 連続実行時は古い書き出しの完了通知を残さない。実ファイルI/O自体は中断できないため、
+        // キャンセルされた task は書き出し後に状態確定・toast・エラー表示を行わない。
+        exportTask?.cancel()
+        let exportID = UUID()
+        currentExportID = exportID
+        exportTask = Task {
+            defer {
+                if currentExportID == exportID {
+                    currentExportID = nil
+                    exportTask = nil
+                }
+            }
             do {
                 try await offMainActor {
                     try exportService.write(transcript: transcript, format: format, to: url)
                 }
+                try Task.checkCancellation()
                 // 書き出し成功後にのみ保存済み状態を確定し、失敗時は未保存変更を保持する。
-                // 非同期書き出し中にさらに編集された場合は、その編集を古いスナップショットで上書きしない。
-                if transcriptText == textAtExport {
+                // 非同期書き出し中に編集または文書切り替えがあった場合は、古いスナップショットで上書きしない。
+                if currentTranscript?.id == transcript.id, transcriptText == textAtExport {
                     applyDocumentEvent(.commitExport(transcript))
                 }
                 fileAccess.saveLastExportDirectoryBookmark(for: url.deletingLastPathComponent())
@@ -69,8 +81,12 @@ extension MainWindowViewModel {
                     )
                 )
                 AppLogger.info("Exported \(format.displayName) to \(url.lastPathComponent)", logger: AppLogger.export)
+            } catch is CancellationError {
+                // 新しいエクスポートへ置き換えられた古い書き出しは通知しない。
             } catch {
-                handleError(error, context: .export(format))
+                if !Task.isCancelled {
+                    handleError(error, context: .export(format))
+                }
             }
         }
     }

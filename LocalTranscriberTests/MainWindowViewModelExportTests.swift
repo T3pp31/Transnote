@@ -228,13 +228,98 @@ final class MainWindowViewModelExportTests: XCTestCase {
         viewModel.exportTranscript(format: .txt)
         await waitUntil { exportService.didStart }
         viewModel.updateTranscriptText(newerText)
+        XCTAssertNil(viewModel.toast)
+        XCTAssertNil(viewModel.errorMessage)
+        XCTAssertNil(UserDefaults.standard.data(forKey: SecurityScopedFileAccess.lastExportDirectoryKey))
         exportService.finish()
         await waitUntil { viewModel.toast != nil }
+
+        XCTAssertNotNil(UserDefaults.standard.data(forKey: SecurityScopedFileAccess.lastExportDirectoryKey))
+        XCTAssertEqual(viewModel.transcriptText, newerText)
+        XCTAssertEqual(viewModel.currentTranscript?.fullText, newerText)
+        XCTAssertEqual(viewModel.baselineTranscriptText, originalTranscript.fullText)
+        XCTAssertTrue(viewModel.hasUnsavedChanges)
+    }
+
+    func testFailedExportDoesNotOverwriteEditsMadeDuringWrite() async throws {
+        let destination = tempRoot.appendingPathComponent("result.txt")
+        let exportService = BlockingExportService()
+        let viewModel = makeTestMainWindowViewModel(
+            exportService: exportService,
+            fileAccess: SecurityScopedFileAccess(),
+            savePanelPresenter: StubSavePanelPresenter(url: destination),
+            settings: AppSettings()
+        )
+        viewModel.currentTranscript = originalTranscript
+        viewModel.baselineTranscriptText = originalTranscript.fullText
+        viewModel.transcriptText = editedText
+        let newerText = "失敗する書き出し中に編集した文字起こし"
+
+        viewModel.exportTranscript(format: .txt)
+        await waitUntil { exportService.didStart }
+        viewModel.updateTranscriptText(newerText)
+        exportService.finish(throwing: ExportTestFailure())
+        await waitUntil { viewModel.inlineErrorMessage != nil }
 
         XCTAssertEqual(viewModel.transcriptText, newerText)
         XCTAssertEqual(viewModel.currentTranscript?.fullText, newerText)
         XCTAssertEqual(viewModel.baselineTranscriptText, originalTranscript.fullText)
         XCTAssertTrue(viewModel.hasUnsavedChanges)
+        XCTAssertTrue(viewModel.canRetryError)
+        XCTAssertNil(viewModel.toast)
+    }
+
+    func testStartingAnotherExportCancelsPreviousCompletionNotification() async throws {
+        let destination = tempRoot.appendingPathComponent("result.txt")
+        let exportService = BlockingExportService()
+        let viewModel = makeTestMainWindowViewModel(
+            exportService: exportService,
+            fileAccess: SecurityScopedFileAccess(),
+            savePanelPresenter: StubSavePanelPresenter(url: destination),
+            settings: AppSettings()
+        )
+        viewModel.currentTranscript = originalTranscript
+        viewModel.baselineTranscriptText = originalTranscript.fullText
+        viewModel.transcriptText = editedText
+
+        viewModel.exportTranscript(format: .txt)
+        await waitUntil { exportService.startCount == 1 }
+        let firstExportTask = viewModel.exportTask
+        viewModel.exportTranscript(format: .txt)
+        await waitUntil { exportService.startCount == 2 }
+
+        XCTAssertTrue(firstExportTask?.isCancelled == true)
+        exportService.finish(0)
+        await firstExportTask?.value
+        XCTAssertNil(viewModel.toast)
+
+        exportService.finish(1)
+        await waitUntil { viewModel.toast != nil }
+        XCTAssertNotNil(viewModel.toast)
+    }
+
+    func testExportCompletionDoesNotCommitAfterDocumentSwitchWithSameText() async throws {
+        let destination = tempRoot.appendingPathComponent("result.txt")
+        let exportService = BlockingExportService()
+        let viewModel = makeTestMainWindowViewModel(
+            exportService: exportService,
+            fileAccess: SecurityScopedFileAccess(),
+            savePanelPresenter: StubSavePanelPresenter(url: destination),
+            settings: AppSettings()
+        )
+        viewModel.currentTranscript = originalTranscript
+        viewModel.baselineTranscriptText = originalTranscript.fullText
+        viewModel.transcriptText = editedText
+        let replacement = Transcript(sourceFileName: "other.wav", fullText: editedText)
+
+        viewModel.exportTranscript(format: .txt)
+        await waitUntil { exportService.didStart }
+        viewModel.restoreTranscript(replacement)
+        exportService.finish()
+        await waitUntil { viewModel.toast != nil }
+
+        XCTAssertEqual(viewModel.currentTranscript?.id, replacement.id)
+        XCTAssertEqual(viewModel.baselineTranscriptText, editedText)
     }
 
     func testSavePanelContentTypesKeepUnknownTextExtension() {
@@ -283,26 +368,50 @@ final class MainWindowViewModelExportTests: XCTestCase {
     }
 }
 
+private struct ExportTestFailure: Error {}
+
 private final class BlockingExportService: TranscriptExporting, @unchecked Sendable {
     private let lock = NSLock()
-    private let finishSemaphore = DispatchSemaphore(value: 0)
-    private var recordedDidStart = false
+    private var semaphores: [DispatchSemaphore] = []
+    private var finishErrors: [Int: Error] = [:]
+    private var startedCount = 0
 
     var didStart: Bool {
+        startCount > 0
+    }
+
+    var startCount: Int {
         lock.lock()
         defer { lock.unlock() }
-        return recordedDidStart
+        return startedCount
     }
 
     func write(transcript: Transcript, format: ExportFormat, to url: URL) throws {
         lock.lock()
-        recordedDidStart = true
+        let index = startedCount
+        startedCount += 1
+        let semaphore = DispatchSemaphore(value: 0)
+        semaphores.append(semaphore)
         lock.unlock()
-        finishSemaphore.wait()
+
+        semaphore.wait()
+
+        lock.lock()
+        let error = finishErrors[index]
+        lock.unlock()
+        if let error {
+            throw error
+        }
     }
 
-    func finish() {
-        finishSemaphore.signal()
+    func finish(_ index: Int = 0, throwing error: Error? = nil) {
+        lock.lock()
+        if let error {
+            finishErrors[index] = error
+        }
+        let semaphore = semaphores[index]
+        lock.unlock()
+        semaphore.signal()
     }
 }
 
