@@ -211,6 +211,22 @@ class DistributionAppNameTests(unittest.TestCase):
                 self.assertIn("AppName must contain only alphanumerics", result.stderr)
                 self.assertEqual(self.github_env.read_text(), "")
 
+    def test_export_rejects_unsafe_app_name_before_copying(self):
+        name = plistlib.loads(self.distribution.read_bytes())["AppName"]
+        archive = self.root / "valid.xcarchive"
+        source = archive / "Products/Applications" / f"{name}.app"
+        source.mkdir(parents=True)
+        (source / "marker").write_text("new bundle")
+        for bad_name in ("../Escaped", "App;id", "App Name"):
+            with self.subTest(app_name=bad_name):
+                self.set_name(bad_name)
+                result = self.run_bash("scripts/export-release-app.sh", "--archive", str(archive),
+                                      "--output", "build/release")
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertIn("AppName must contain only alphanumerics", result.stderr)
+                self.assertEqual(self.log.read_text(), "")
+        self.set_name(name)
+
     def test_rename_propagates_to_export_dmg_and_both_sboms(self):
         name = "Alt.App_2-x"  # 許可文字種のみを使った別名
         self.set_name(name)  # 配布設定だけを変更する。

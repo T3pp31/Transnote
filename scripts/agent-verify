@@ -158,6 +158,12 @@ CHECKS = {
         "purpose": "リリース・署名・インストール系スクリプトとプライバシー配線の回帰テスト群。",
         "fix": "失敗したテストファイルを個別に python3 で再実行し詳細を確認する。",
     },
+    "run-tests-tests": {
+        "command": ["python3", "scripts/test-run-tests.py"],
+        "linux": True,
+        "purpose": "共有テストランナー run-tests.sh の引数・0件実行検出・workflow 委譲の回帰テスト。",
+        "fix": "run-tests.sh または workflow のテスト起動方法を変えたら scripts/test-run-tests.py を更新する。",
+    },
     "localization": {
         "command": ["python3", "scripts/test-localization-keys.py"],
         "linux": True,

@@ -130,8 +130,22 @@ if [[ -z "$APP_NAME" ]]; then
   echo "AppName must not be empty: $DISTRIBUTION_PLIST" >&2
   exit 1
 fi
+if [[ ! "$APP_NAME" =~ ^[0-9A-Za-z._-]+$ ]]; then
+  echo "AppName must contain only alphanumerics, '.', '_' or '-': $DISTRIBUTION_PLIST" >&2
+  exit 1
+fi
 
 APP_PATH="${OUTPUT_DIR}/${APP_NAME}.app"
+
+path_is_within() {
+  local child="$1"
+  local parent="$2"
+  if [[ "$parent" == "/" ]]; then
+    [[ "$child" == /* ]]
+  else
+    [[ "$child" == "$parent"/* ]]
+  fi
+}
 
 resolve_expected_authority() {
   local identities line fingerprint certificate_name
@@ -293,8 +307,21 @@ if [[ -n "$TEAM_ID" ]]; then
 fi
 
 mkdir -p "$OUTPUT_DIR"
-resolved_output_path="$(cd "$(dirname "$APP_PATH")" && pwd -P)/$(basename "$APP_PATH")"
+resolved_output_dir="$(cd "$OUTPUT_DIR" && pwd -P)"
+resolved_app_dir="$(cd "$(dirname "$APP_PATH")" && pwd -P)"
+resolved_output_path="${resolved_app_dir}/$(basename "$APP_PATH")"
+if [[ "$resolved_app_dir" != "$resolved_output_dir" ]]; then
+  echo "Export path must stay inside --output: $APP_PATH" >&2
+  exit 1
+fi
+# symlink を解決した出力パスを使い、検証後に rm -rf / ditto へ渡す。
+APP_PATH="$resolved_output_path"
+resolved_archive_path="$(cd "$ARCHIVE_PATH" && pwd -P)"
 resolved_source_path="$(cd "$SOURCE_APP" && pwd -P)"
+if ! path_is_within "$resolved_source_path" "$resolved_archive_path"; then
+  echo "Source app must stay inside the archive: $SOURCE_APP" >&2
+  exit 1
+fi
 if [[ "$resolved_output_path" == "$resolved_source_path" ||
       "$resolved_source_path" == "$resolved_output_path"/* ||
       "$resolved_output_path" == "$resolved_source_path"/* ]]; then
