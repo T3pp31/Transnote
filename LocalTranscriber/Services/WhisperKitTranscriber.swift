@@ -109,10 +109,9 @@ actor WhisperKitTranscriber: Transcriber {
             }
 
             var allResults: [TranscriptionResult] = []
-            var processedSeconds: TimeInterval = 0
-            var totalSeconds: TimeInterval =
+            let totalSeconds: TimeInterval =
                 chunks.count > 1
-                ? (try? await AVURLAsset(url: job.audioFileURL).load(.duration).seconds) ?? Double(chunks.count)
+                ? audioDuration ?? Double(chunks.count)
                 : Double(chunks.count)
 
             for (index, chunk) in chunks.enumerated() {
@@ -157,7 +156,6 @@ actor WhisperKitTranscriber: Transcriber {
                 )
                 let offsetResults = results.map { chunk.adjustedResult($0) }
                 allResults.append(contentsOf: offsetResults)
-                processedSeconds += (try? await AVURLAsset(url: chunk.url).load(.duration).seconds) ?? 0
             }
 
             try Task.checkCancellation()

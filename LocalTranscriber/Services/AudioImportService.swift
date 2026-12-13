@@ -163,15 +163,22 @@ struct AudioImportService: Sendable {
             copiedBytes += Int64(bytesRead)
 
             // OutputStream.write は部分書き込みを行うことがあるため、
-            // 書き込めた分を進め、残りを再度書き込むループにする。
+            // 書き込めた分を進め、残りをコピーせずポインタオフセットで再送する。
             var writtenTotal = 0
-            while writtenTotal < bytesRead {
-                let remaining = Array(buffer[writtenTotal..<bytesRead])
-                let bytesWritten = outputStream.write(remaining, maxLength: remaining.count)
-                if bytesWritten <= 0 {
+            try buffer.withUnsafeBufferPointer { bufferPointer in
+                guard let baseAddress = bufferPointer.baseAddress else {
                     throw AppError.fileAccessDenied
                 }
-                writtenTotal += bytesWritten
+                while writtenTotal < bytesRead {
+                    let bytesWritten = outputStream.write(
+                        baseAddress.advanced(by: writtenTotal),
+                        maxLength: bytesRead - writtenTotal
+                    )
+                    if bytesWritten <= 0 {
+                        throw AppError.fileAccessDenied
+                    }
+                    writtenTotal += bytesWritten
+                }
             }
         }
     }
