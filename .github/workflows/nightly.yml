@@ -33,6 +33,8 @@ jobs:
         env:
           RUN_MODEL_INTEGRATION_TESTS: '1'
           TEST_RUNNER_RUN_MODEL_INTEGRATION_TESTS: '1'
+          RUN_WHISPER_SMOKE_TEST: '1'
+          TEST_RUNNER_RUN_WHISPER_SMOKE_TEST: '1'
           GATE_NAME: nightly
         run: |
           set -euo pipefail

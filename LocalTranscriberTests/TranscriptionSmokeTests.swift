@@ -9,7 +9,12 @@ final class TranscriptionSmokeTests: XCTestCase {
             return url
         }
 
+        let sourceFileURL = URL(fileURLWithPath: #filePath)
+        let repositoryFixture = sourceFileURL
+            .deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/sample.wav")
         let candidates = [
+            repositoryFixture,
             URL(fileURLWithPath: "Fixtures/sample.wav"),
             URL(fileURLWithPath: "LocalTranscriberTests/Fixtures/sample.wav"),
         ]
@@ -64,8 +69,8 @@ final class TranscriptionSmokeTests: XCTestCase {
 
         let transcript = try await transcriber.transcribe(job)
 
-        XCTAssertFalse(transcript.fullText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         XCTAssertFalse(transcript.segments.isEmpty)
+        XCTAssertEqual(normalizedSmokeWords(transcript.fullText), "this is a smoke test")
     }
 
     func testSmokeModelDownloadReturnsSuccessfulPath() async throws {
@@ -152,6 +157,15 @@ final class TranscriptionSmokeTests: XCTestCase {
                 XCTAssertEqual(actual.localizedDescription, original.localizedDescription)
             }
         }
+    }
+
+    // Fixtures/sample.wav は "This is a smoke test." の 16 kHz mono PCM 音声。
+    // 句読点・大文字だけの差は許容し、語句が入れ替わるダミー結果は失敗させる。
+    private func normalizedSmokeWords(_ text: String) -> String {
+        text.lowercased()
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
     }
 
     /// スキップを一時的な通信断に限定し、モデルや保存先の異常はテスト失敗として伝播する。
