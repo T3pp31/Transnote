@@ -42,6 +42,21 @@ final class AudioPlayerService {
         player?.currentItem
     }
 
+    /// テスト専用: 現在の再生世代番号を参照する。採番規則に依存せず古い世代を作るために使う。
+    var playbackGenerationForTesting: Int {
+        playbackGeneration
+    }
+
+    /// テスト専用: 開始待ち中のセグメント開始位置を参照する。
+    var pendingStartTimeForTesting: TimeInterval? {
+        pendingStartTime
+    }
+
+    /// テスト専用: 開始待ち中のセグメントに対応する世代番号を参照する。
+    var pendingPlaybackGenerationForTesting: Int {
+        pendingPlaybackGeneration
+    }
+
     func load(url: URL) {
         stop(resetPlayer: false)
         let item = AVPlayerItem(url: url)
@@ -74,20 +89,8 @@ final class AudioPlayerService {
         currentSegmentEndTime = end
         self.onFinished = onFinished
         pendingStartTime = start
-        // 新しい再生リクエストごとに世代を進める（古い seek コールバックを無効化するため）
-        playbackGeneration += 1
-        let generation = playbackGeneration
-
-        if let item = player.currentItem, item.status == .readyToPlay {
-            beginPlayback(at: start, generation: generation)
-        } else if let item = player.currentItem {
-            pendingPlaybackGeneration = generation
-            statusObservation = item.observe(\.status, options: [.new, .initial]) { [weak self] item, _ in
-                Task { @MainActor in
-                    self?.handlePlayerItemStatusChange(item, generation: generation)
-                }
-            }
-        } else {
+        // 新しい再生リクエストごとに世代を進めてから開始する（古い seek コールバックを無効化するため）
+        if !startPlaybackOrObserveStatus(of: player, at: start) {
             AppLogger.error("Audio playback failed: player item is missing", logger: AppLogger.general)
             onFinished?()
         }
@@ -112,18 +115,7 @@ final class AudioPlayerService {
         if let start = pausedPendingStartTime {
             pausedPendingStartTime = nil
             pendingStartTime = start
-            playbackGeneration += 1
-            let generation = playbackGeneration
-            if let item = player.currentItem, item.status == .readyToPlay {
-                beginPlayback(at: start, generation: generation)
-            } else if let item = player.currentItem {
-                pendingPlaybackGeneration = generation
-                statusObservation = item.observe(\.status, options: [.new, .initial]) { [weak self] item, _ in
-                    Task { @MainActor in
-                        self?.handlePlayerItemStatusChange(item, generation: generation)
-                    }
-                }
-            } else {
+            if !startPlaybackOrObserveStatus(of: player, at: start) {
                 finishSegmentPlayback()
             }
             return
@@ -179,27 +171,51 @@ final class AudioPlayerService {
         }
     }
 
+    /// 再生の世代を進めたうえで、item が準備完了なら seek・再生を開始し、未完了ならステータス監視を登録する。
+    /// - Returns: player に item が無く、開始も監視登録もできなかった場合は false（世代は進めたまま）。
+    private func startPlaybackOrObserveStatus(of player: AVPlayer, at start: TimeInterval) -> Bool {
+        playbackGeneration += 1
+        let generation = playbackGeneration
+
+        guard let item = player.currentItem else { return false }
+        if item.status == .readyToPlay {
+            beginPlayback(at: start, generation: generation)
+        } else {
+            pendingPlaybackGeneration = generation
+            statusObservation = item.observe(\.status, options: [.new, .initial]) { [weak self] item, _ in
+                Task { @MainActor in
+                    self?.handlePlayerItemStatusChange(item, generation: generation)
+                }
+            }
+        }
+        return true
+    }
+
     private func beginPlayback(at start: TimeInterval, generation: Int) {
         guard let player else { return }
 
         let startTime = CMTime(seconds: start, preferredTimescale: 600)
         player.seek(to: startTime, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
             Task { @MainActor in
-                // 古い seek の完了コールバックは無視する（世代が異なる場合）
-                guard let self else { return }
-                guard self.playbackGeneration == generation else { return }
-
-                guard finished else {
-                    // seek が別の seek に割り込まれた場合。ここでは完了扱いにせず何もしない
-                    return
-                }
-                self.pendingStartTime = nil
-                self.pendingPlaybackGeneration = 0
-                self.player?.play()
-                self.isPlaying = true
-                self.installTimeObserver()
+                self?.handleSeekCompletion(finished: finished, generation: generation)
             }
         }
+    }
+
+    /// seek 完了時の処理。テストから任意の世代・完了フラグで同期的に駆動できるよう internal にしている。
+    func handleSeekCompletion(finished: Bool, generation: Int) {
+        // 古い seek の完了コールバックは無視する（世代が異なる場合）
+        guard playbackGeneration == generation else { return }
+
+        guard finished else {
+            // seek が別の seek に割り込まれた場合。ここでは完了扱いにせず何もしない
+            return
+        }
+        pendingStartTime = nil
+        pendingPlaybackGeneration = 0
+        player?.play()
+        isPlaying = true
+        installTimeObserver()
     }
 
     private func installTimeObserver() {
@@ -239,11 +255,6 @@ final class AudioPlayerService {
         let callback = onFinished
         clearSegmentPlayback()
         cancelStatusObservation()
-        pendingStartTime = nil
-        pausedPendingStartTime = nil
-        pendingPlaybackGeneration = 0
-        player?.pause()
-        isPlaying = false
         callback?()
     }
 

@@ -17,7 +17,7 @@ extension AudioPlayerServiceTests {
         service.load(url: staleURL)
         service.playSegment(start: 0, end: 3.0)
         let staleItem = try XCTUnwrap(service.currentItemForTesting)
-        let staleGeneration = 1
+        let staleGeneration = service.playbackGenerationForTesting
 
         let failed = await waitUntil(timeout: 3.0) { staleItem.status == .failed }
         XCTAssertTrue(failed, "旧 item が .failed になること")
@@ -27,9 +27,13 @@ extension AudioPlayerServiceTests {
         service.playSegment(start: 0, end: 3.0) {
             currentFinishCount += 1
         }
+        let currentGeneration = service.playbackGenerationForTesting
+        XCTAssertNotEqual(staleGeneration, currentGeneration, "注入する旧世代は現在世代と異なること")
 
         // 新しい item の準備完了前に、旧 item の .failed 通知が遅れて届く。
         service.handlePlayerItemStatusChange(staleItem, generation: staleGeneration)
+        // 世代が一致していても、旧 item の通知は item の同一性判定で無視されること。
+        service.handlePlayerItemStatusChange(staleItem, generation: currentGeneration)
 
         let started = await waitUntil(timeout: 3.0) {
             self.service.isPlaying && self.service.hasActiveTimeObserver
@@ -125,6 +129,7 @@ extension AudioPlayerServiceTests {
         service.load(url: wavURL)
         let stoppedItem = try XCTUnwrap(service.currentItemForTesting)
         service.playSegment(start: 0, end: 0.5)
+        let stoppedGeneration = service.playbackGenerationForTesting
         service.stop()
 
         let resumedAfterStop = await waitUntil(timeout: 0.3) {
@@ -142,6 +147,7 @@ extension AudioPlayerServiceTests {
         pausedService.load(url: wavURL)
         let pausedItem = try XCTUnwrap(pausedService.currentItemForTesting)
         pausedService.playSegment(start: 0, end: 0.5)
+        let pausedSegmentGeneration = pausedService.playbackGenerationForTesting
         pausedService.pause()
 
         let pausedItemReady = await waitUntil(timeout: 3.0) {
@@ -149,10 +155,21 @@ extension AudioPlayerServiceTests {
         }
         XCTAssertTrue(pausedItemReady, "実データを持つ WAV が readyToPlay になること")
 
-        // load (gen 1) -> playSegment (gen 2) の遅延ステータス通知を明示的に注入する。
-        pausedService.handlePlayerItemStatusChange(pausedItem, generation: 2)
+        // playSegment 時点の世代を持つ遅延ステータス通知を明示的に注入する。
+        // 採番規則に依存しないよう、注入値が pause() 後の現在世代と異なることを先に確認する。
+        XCTAssertNotEqual(
+            pausedSegmentGeneration,
+            pausedService.playbackGenerationForTesting,
+            "注入する世代は pause() 後の現在世代と異なること"
+        )
+        pausedService.handlePlayerItemStatusChange(pausedItem, generation: pausedSegmentGeneration)
         // stop 側の旧 item 通知も無視されることを確認する。
-        service.handlePlayerItemStatusChange(stoppedItem, generation: 2)
+        XCTAssertNotEqual(
+            stoppedGeneration,
+            service.playbackGenerationForTesting,
+            "注入する世代は stop() 後の現在世代と異なること"
+        )
+        service.handlePlayerItemStatusChange(stoppedItem, generation: stoppedGeneration)
 
         let resumedAfterStaleStatus = await waitUntil(timeout: 0.3) {
             pausedService.isPlaying
