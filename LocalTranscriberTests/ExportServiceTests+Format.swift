@@ -309,15 +309,30 @@ extension ExportServiceTests {
     }
 
     func testMarkdownDoesNotTreatBackticksInsideRawHTMLAsCode() throws {
-        for text in [
-            #"<img title="`code`" src=x onerror="alert('x')">"#,
-            "<script>\n`if a < b && s == \"x\"`\n</script>",
-        ] {
-            let transcript = Transcript(sourceFileName: "test.wav", fullText: text)
+        let cases: [(input: String, expectedFullText: String)] = [
+            (
+                #"<img title="`code`" src=x onerror="alert('x')">"#,
+                #"&lt;img title=&quot;`code`&quot; src=x onerror=&quot;alert(&#39;x&#39;)&quot;&gt;"#
+            ),
+            (
+                "<script>\n`if a < b && s == \"x\"`\n</script>",
+                "&lt;script&gt;\n`if a &lt; b &amp;&amp; s == &quot;x&quot;`\n&lt;/script&gt;"
+            ),
+        ]
+        for testCase in cases {
+            let transcript = Transcript(sourceFileName: "test.wav", fullText: testCase.input)
             let content = try exportService.content(for: transcript, format: .markdown)
-            XCTAssertFalse(content.contains("<img"))
-            XCTAssertFalse(content.contains("<script>"))
-            XCTAssertFalse(content.contains("</script>"))
+            let expected = """
+                # Transcript: test.wav
+
+                ## Full Text
+
+                \(testCase.expectedFullText)
+
+                ## Segments
+
+                """
+            XCTAssertEqual(content, expected)
         }
     }
 
