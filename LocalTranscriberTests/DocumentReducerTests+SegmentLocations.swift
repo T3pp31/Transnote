@@ -53,6 +53,44 @@ extension DocumentReducerTests {
         XCTAssertEqual(state.currentTranscript?.fullText, "a\nb\nEXTRA\nB")
     }
 
+    func testRepeatedSegmentTextKeepsFullTextFormattingWhenOrderedLocationsAreUnique() throws {
+        var state = DocumentState()
+        let transcript = Transcript(
+            sourceFileName: "audio.wav",
+            fullText: "same\n\nEXTRA\nsame",
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 10, text: ""),
+                TranscriptSegment(startTime: 10, endTime: 20, text: "same"),
+                TranscriptSegment(startTime: 20, endTime: 30, text: "same"),
+            ]
+        )
+        _ = DocumentReducer.reduce(&state, event: .restore(transcript))
+        let firstNonemptyID = try XCTUnwrap(state.currentTranscript?.segments[1].id)
+
+        _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: firstNonemptyID, text: "S"))
+
+        XCTAssertEqual(state.transcriptText, "S\n\nEXTRA\nsame")
+    }
+
+    func testRepeatedSegmentTextFallsBackWhenOrderedLocationsAreAmbiguous() throws {
+        var state = DocumentState()
+        let transcript = Transcript(
+            sourceFileName: "audio.wav",
+            fullText: "same\nEXTRA\nsame\nsame",
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 10, text: ""),
+                TranscriptSegment(startTime: 10, endTime: 20, text: "same"),
+                TranscriptSegment(startTime: 20, endTime: 30, text: "same"),
+            ]
+        )
+        _ = DocumentReducer.reduce(&state, event: .restore(transcript))
+        let firstNonemptyID = try XCTUnwrap(state.currentTranscript?.segments[1].id)
+
+        _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: firstNonemptyID, text: "S"))
+
+        XCTAssertEqual(state.transcriptText, "\nS\nsame")
+    }
+
     func testClearingLastNonemptySegmentStillCountsExtraFullTextLineAsNonempty() throws {
         var state = DocumentState()
         let transcript = Transcript(
