@@ -12,19 +12,28 @@ struct DocumentState: Sendable {
     fileprivate var activeSegmentDraft: ActiveSegmentDraft?
     fileprivate var segmentBoundaryCache: SegmentBoundaryCache?
 
-    var transcriptText: String {
-        if isTranscriptTextSyncedToStoredTranscript {
-            if let draft = activeSegmentDraft {
-                return draft.fullText
-            }
-            return storedTranscript?.fullText ?? storedTranscriptText
+    /// 表示テキストの実効値を決める唯一の規則。
+    /// `transcriptText`・`isTranscriptTextEmpty`・`currentTranscript` はこの分岐結果だけを参照し、判定を個別に再実装しない。
+    private var effectiveTranscriptText: EffectiveTranscriptText {
+        guard isTranscriptTextSyncedToStoredTranscript else { return .text(storedTranscriptText) }
+        if let draft = activeSegmentDraft {
+            return .segmentDraft(draft)
         }
-        return storedTranscriptText
+        return .text(storedTranscript?.fullText ?? storedTranscriptText)
+    }
+
+    var transcriptText: String {
+        switch effectiveTranscriptText {
+        case .text(let text):
+            return text
+        case .segmentDraft(let draft):
+            return draft.fullText
+        }
     }
 
     var currentTranscript: Transcript? {
         guard var transcript = storedTranscript else { return nil }
-        if let draft = activeSegmentDraft {
+        if case .segmentDraft(let draft) = effectiveTranscriptText {
             transcript.segments[draft.index].text = draft.text
             transcript.fullText = draft.fullText
         }
@@ -47,26 +56,34 @@ struct DocumentState: Sendable {
         activeSegmentDraft?.text
     }
 
+    /// `transcriptText.isEmpty` と同値。セグメント編集中も全文を組み立てずに判定する。
     var isTranscriptTextEmpty: Bool {
-        if isTranscriptTextSyncedToStoredTranscript {
-            if let draft = activeSegmentDraft {
-                return draft.prefix.isEmpty && draft.text.isEmpty && draft.suffix.isEmpty
-            }
-            return storedTranscript?.fullText.isEmpty ?? storedTranscriptText.isEmpty
+        switch effectiveTranscriptText {
+        case .text(let text):
+            return text.isEmpty
+        case .segmentDraft(let draft):
+            return draft.isFullTextEmpty
         }
-        return storedTranscriptText.isEmpty
     }
 }
 
+/// `DocumentState` の表示テキストの取得元。セグメント編集中は全文を必要になるまで組み立てない。
+private enum EffectiveTranscriptText {
+    case text(String)
+    case segmentDraft(ActiveSegmentDraft)
+}
+
 enum DocumentEvent: Sendable {
-    case setTranscriptText(String)
+    /// 文字起こし中の部分結果を表示する。Transcript 保持中は無視し、表示テキストだけが Transcript とずれる経路を作らない。
+    case setPartialTranscriptText(String)
     case setBaselineTranscriptText(String)
     case setEditingTranscript(Bool)
     case restore(Transcript)
     case resetForNewContent
     case prepareTranscription
-    /// `Transcript` は `presentedText` を適用済みであること。同期を二重に行わないよう、このイベントでは再適用しない。
-    case completeTranscription(Transcript, presentedText: String)
+    /// 表示テキストと baseline は `Transcript.fullText` を正本とする。表示用の整形は `Transcript` へ適用してから渡す。
+    case completeTranscription(Transcript)
+    /// 全文編集。Transcript 保持中は `fullText` と `segments` へ同期する。
     case updateFullText(String)
     case updateSegmentText(id: UUID, text: String)
     case commitExport(Transcript)
@@ -94,6 +111,10 @@ private struct ActiveSegmentDraft: Sendable {
         combined.append(text)
         combined.append(contentsOf: suffix)
         return combined
+    }
+
+    var isFullTextEmpty: Bool {
+        prefix.isEmpty && text.isEmpty && suffix.isEmpty
     }
 }
 
@@ -203,8 +224,9 @@ private struct SegmentBoundaryCache: Sendable {
 enum DocumentReducer {
     static func reduce(_ state: inout DocumentState, event: DocumentEvent) -> DocumentEffect {
         switch event {
-        case .setTranscriptText(let text):
-            return setTranscriptText(&state, text: text)
+        case .setPartialTranscriptText(let text):
+            guard state.storedTranscript == nil else { return .unchanged }
+            return setDisplayedText(&state, text: text)
         case .setBaselineTranscriptText(let text):
             guard state.baselineTranscriptText != text else { return .unchanged }
             state.baselineTranscriptText = text
@@ -213,10 +235,10 @@ enum DocumentReducer {
             guard state.isEditingTranscript != isEditing else { return .unchanged }
             state.isEditingTranscript = isEditing
             return .changed
-        case .restore(let transcript):
+        case .restore(let transcript), .completeTranscription(let transcript):
             setTranscript(&state, transcript: transcript)
             state.baselineTranscriptText = transcript.fullText
-            _ = setTranscriptText(&state, text: transcript.fullText)
+            _ = setDisplayedText(&state, text: transcript.fullText)
             state.isEditingTranscript = !hasPlayableSegments(in: transcript)
             state.hasSegmentTextEdits = false
             return .changed
@@ -225,24 +247,23 @@ enum DocumentReducer {
             state.hasSegmentTextEdits = false
             setTranscript(&state, transcript: nil)
             state.baselineTranscriptText = ""
-            _ = setTranscriptText(&state, text: "")
+            _ = setDisplayedText(&state, text: "")
             return .changed
         case .prepareTranscription:
             state.isEditingTranscript = false
             state.hasSegmentTextEdits = false
-            _ = setTranscriptText(&state, text: "")
+            _ = setDisplayedText(&state, text: "")
             setTranscript(&state, transcript: nil)
             return .changed
-        case .completeTranscription(let transcript, let presentedText):
-            setTranscript(&state, transcript: transcript)
-            state.baselineTranscriptText = presentedText
-            _ = setTranscriptText(&state, text: presentedText)
-            state.isEditingTranscript = !hasPlayableSegments(in: transcript)
-            state.hasSegmentTextEdits = false
-            return .changed
         case .updateFullText(let text):
+            let hadActiveSegmentDraft = state.activeSegmentDraft != nil
             commitActiveSegmentDraftIfNeeded(&state)
-            _ = setTranscriptText(&state, text: text)
+            // TextEditor の Binding と onChange は同じ全文を続けて送るため、Transcript へ同期済みの全文は再適用しない。
+            let isAlreadyApplied =
+                !hadActiveSegmentDraft && state.transcriptText == text
+                && (state.storedTranscript?.fullText ?? text) == text
+            guard !isAlreadyApplied else { return .unchanged }
+            _ = setDisplayedText(&state, text: text)
             guard state.storedTranscript != nil else { return .changed }
             state.storedTranscript?.applyFullTextEdit(text)
             state.segmentBoundaryCache = nil
@@ -252,7 +273,7 @@ enum DocumentReducer {
         case .commitExport(let transcript):
             setTranscript(&state, transcript: transcript)
             state.baselineTranscriptText = transcript.fullText
-            _ = setTranscriptText(&state, text: transcript.fullText)
+            _ = setDisplayedText(&state, text: transcript.fullText)
             state.hasNonEmptyTranscriptText = containsNonWhitespaceScalar(transcript.fullText)
             return .changed
         }
@@ -264,7 +285,7 @@ enum DocumentReducer {
         }
     }
 
-    private static func setTranscriptText(_ state: inout DocumentState, text: String) -> DocumentEffect {
+    private static func setDisplayedText(_ state: inout DocumentState, text: String) -> DocumentEffect {
         let currentText = state.transcriptText
         if text == currentText {
             return .unchanged
@@ -278,11 +299,7 @@ enum DocumentReducer {
 
     private static func setTranscript(_ state: inout DocumentState, transcript: Transcript?) {
         if state.isTranscriptTextSyncedToStoredTranscript {
-            if let draft = state.activeSegmentDraft {
-                state.storedTranscriptText = draft.fullText
-            } else {
-                state.storedTranscriptText = state.storedTranscript?.fullText ?? state.storedTranscriptText
-            }
+            state.storedTranscriptText = state.transcriptText
             state.isTranscriptTextSyncedToStoredTranscript = false
         }
         state.activeSegmentDraft = nil

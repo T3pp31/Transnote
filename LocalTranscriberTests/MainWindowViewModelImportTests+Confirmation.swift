@@ -83,6 +83,7 @@ extension MainWindowViewModelImportTests {
         let gate = AsyncGate()
         defer { gate.open() }
         let selectedFile = try await prepareTranscriptionRestart(gate: gate)
+        let transcriptID = viewModel.currentTranscript?.id
         // 未保存の編集が失われないことを検証するため、baseline と異なる内容にする。
         viewModel.transcriptText = "edited text"
 
@@ -99,8 +100,10 @@ extension MainWindowViewModelImportTests {
 
         XCTAssertNil(viewModel.transcriptionTask, "インポート失敗後に旧ファイルの文字起こしを開始しないこと")
         XCTAssertEqual(viewModel.selectedFile, selectedFile)
-        XCTAssertEqual(viewModel.currentTranscript?.fullText, "existing text")
+        XCTAssertEqual(viewModel.currentTranscript?.id, transcriptID)
+        XCTAssertEqual(viewModel.currentTranscript?.fullText, "edited text")
         XCTAssertEqual(viewModel.transcriptText, "edited text", "未保存の編集を保持すること")
+        XCTAssertEqual(viewModel.baselineTranscriptText, "existing text")
         XCTAssertTrue(
             FileManager.default.fileExists(atPath: selectedFile.url.path),
             "インポート失敗時に旧ファイルの sandbox コピーを削除しないこと"

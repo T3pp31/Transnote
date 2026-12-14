@@ -23,16 +23,17 @@ stateDiagram-v2
 
 ## 2. DocumentReducer（文字起こし本文・セグメント同期）
 
-- Event: `setTranscriptText`, `setBaselineTranscriptText`, `setEditingTranscript`, `restore`, `resetForNewContent`, `prepareTranscription`, `completeTranscription`, `updateFullText`, `updateSegmentText`, `commitExport`
+- Event: `setPartialTranscriptText`, `setBaselineTranscriptText`, `setEditingTranscript`, `restore`, `resetForNewContent`, `prepareTranscription`, `completeTranscription`, `updateFullText`, `updateSegmentText`, `commitExport`
 - Effect: `changed`, `unchanged`
 
 ```mermaid
 stateDiagram-v2
     [*] --> Empty
+    Empty --> Empty : setPartialTranscriptText
     Empty --> Loaded : completeTranscription / restore
     Loaded --> SegmentDraft : updateSegmentText(id, text)
     SegmentDraft --> SegmentDraft : updateSegmentText(same id)
-    SegmentDraft --> Loaded : updateFullText / commitExport / setTranscriptText
+    SegmentDraft --> Loaded : updateFullText / commitExport / completeTranscription / restore
     Loaded --> Empty : prepareTranscription / resetForNewContent
     SegmentDraft --> Empty : prepareTranscription / resetForNewContent
 ```
