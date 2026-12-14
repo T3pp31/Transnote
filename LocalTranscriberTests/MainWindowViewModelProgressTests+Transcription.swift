@@ -335,7 +335,7 @@ extension MainWindowViewModelProgressTests {
         try await waitUntil { self.viewModel.transcriptText == "途中" }
         XCTAssertTrue(viewModel.canCancel)
 
-        viewModel.cancelActiveOperation()
+        viewModel.cancelCurrentOperation()
         XCTAssertEqual(viewModel.uiState, .idle)
         XCTAssertEqual(viewModel.transcriptText, "")
         XCTAssertNil(viewModel.progressDisplay.presentablePartialText)

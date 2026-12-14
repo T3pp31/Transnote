@@ -38,7 +38,7 @@ func makeTestMainWindowViewModel(
     savePanelPresenter: (any SavePanelPresenting)? = nil,
     settings: (any AppSettingsProviding)? = nil,
     modelAvailability: ModelAvailabilityService? = nil,
-    modelDownloadService: ModelDownloadService? = nil,
+    modelDownloadService: (any ModelDownloading)? = nil,
     audioPlayer: (any AudioPlaying)? = nil,
     historyStore: any TranscriptHistoryStoring = HistoryStore(),
     fileExistsChecker: @escaping (String) -> Bool = { FileManager.default.fileExists(atPath: $0) },

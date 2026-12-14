@@ -269,8 +269,8 @@ extension MainWindowViewModelProgressTests {
         XCTAssertTrue(viewModel.isDownloadingModel)
         XCTAssertTrue(viewModel.canCancel)
 
-        // UI から呼ばれる cancelActiveOperation がモデルダウンロードの Task を実際にキャンセルする
-        viewModel.cancelActiveOperation()
+        // UI から呼ばれる cancelCurrentOperation がモデルダウンロードの Task を実際にキャンセルする
+        viewModel.cancelCurrentOperation()
         await downloadCancelled.wait()
         XCTAssertEqual(viewModel.uiState, .idle)
         XCTAssertFalse(viewModel.isBusy)
@@ -354,5 +354,81 @@ extension MainWindowViewModelProgressTests {
         XCTAssertEqual(viewModel.uiState, .done)
         XCTAssertEqual(viewModel.progressDisplay, .done())
         XCTAssertEqual(viewModel.currentTranscript?.id, existing.id)
+    }
+
+    func testDeleteSelectedModelRunsOffMainActorAndBlocksOtherOperations() async throws {
+        let service = BlockingModelDownloadService()
+        isolatedSettings.selectedModelID = "base"
+        viewModel = makeIsolatedViewModel(modelDownloadService: service)
+        viewModel.downloadedModelIDs = ["base"]
+        defer { service.finishDelete() }
+
+        viewModel.deleteSelectedModel()
+
+        XCTAssertTrue(viewModel.isDeletingModel)
+        XCTAssertTrue(viewModel.isBusy)
+        XCTAssertFalse(viewModel.canCancel)
+        try await waitUntil { service.deleteStarted }
+        XCTAssertTrue(viewModel.isBusy)
+
+        service.finishDelete()
+        try await waitUntil { !self.viewModel.isBusy }
+
+        XCTAssertFalse(service.deleteRanOnMainThread)
+        XCTAssertEqual(service.deletedModelNames, ["base"])
+        XCTAssertFalse(viewModel.downloadedModelIDs.contains("base"))
+    }
+}
+
+private final class BlockingModelDownloadService: ModelDownloading, @unchecked Sendable {
+    private let condition = NSCondition()
+    private var started = false
+    private var canFinish = false
+    private var ranOnMainThread = false
+    private var deletedNames: [String] = []
+
+    var deleteStarted: Bool {
+        condition.lock()
+        defer { condition.unlock() }
+        return started
+    }
+
+    var deleteRanOnMainThread: Bool {
+        condition.lock()
+        defer { condition.unlock() }
+        return ranOnMainThread
+    }
+
+    var deletedModelNames: [String] {
+        condition.lock()
+        defer { condition.unlock() }
+        return deletedNames
+    }
+
+    func downloadIfNeeded(
+        whisperKitModelName _: String,
+        modelDisplayName _: String?,
+        progressHandler _: (@Sendable (TranscriptionProgressUpdate) -> Void)?
+    ) async throws -> URL {
+        throw AppError.transcriptionFailed("download is not used by this test")
+    }
+
+    func deleteModel(whisperKitModelName: String) throws {
+        condition.lock()
+        ranOnMainThread = Thread.isMainThread
+        deletedNames.append(whisperKitModelName)
+        started = true
+        condition.broadcast()
+        while !canFinish {
+            condition.wait()
+        }
+        condition.unlock()
+    }
+
+    func finishDelete() {
+        condition.lock()
+        canFinish = true
+        condition.broadcast()
+        condition.unlock()
     }
 }

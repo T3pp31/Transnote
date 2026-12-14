@@ -29,7 +29,7 @@ final class MainWindowViewModelProgressTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
-        viewModel?.cancelActiveOperation()
+        viewModel?.cancelCurrentOperation()
         if let defaultsSuiteName {
             isolatedDefaults?.removePersistentDomain(forName: defaultsSuiteName)
         }
@@ -40,7 +40,7 @@ final class MainWindowViewModelProgressTests: XCTestCase {
         transcriber: any Transcriber = WhisperKitTranscriber(),
         modelsRoot: URL? = nil,
         modelAvailability: ModelAvailabilityService? = nil,
-        modelDownloadService: ModelDownloadService? = nil,
+        modelDownloadService: (any ModelDownloading)? = nil,
         historyStore: (any TranscriptHistoryStoring)? = nil,
         startupCleanup: @escaping @Sendable () async -> Void = {}
     ) -> MainWindowViewModel {
