@@ -173,13 +173,13 @@ struct Transcript: Codable, Identifiable, Sendable {
         fullText = normalized
         guard !segments.isEmpty else { return }
         if segments.count == 1 {
-            segments[0].text = normalized
+            setSegmentText(normalized, at: 0)
             return
         }
 
         if normalized.isEmpty {
             for index in segments.indices {
-                segments[index].text = ""
+                setSegmentText("", at: index)
             }
             return
         }
@@ -192,13 +192,20 @@ struct Transcript: Codable, Identifiable, Sendable {
         }
     }
 
+    /// 本文が変わるセグメントだけを書き戻す。同じ値の代入でも `segments` の共有バッファが
+    /// 複製（COW）されるため、全件同期の経路でも未変更セグメントには代入しない。
+    private mutating func setSegmentText(_ text: String, at index: Int) {
+        guard segments[index].text != text else { return }
+        segments[index].text = text
+    }
+
     private mutating func syncMultilineText(_ lines: [String]) {
         let oldCount = segments.count
         let newCount = lines.count
 
         if newCount == oldCount {
-            for index in 0..<oldCount where segments[index].text != lines[index] {
-                segments[index].text = lines[index]
+            for index in 0..<oldCount {
+                setSegmentText(lines[index], at: index)
             }
             return
         }
@@ -226,33 +233,33 @@ struct Transcript: Codable, Identifiable, Sendable {
             let inserted = lines[newMidStart..<newMidEnd].joined(separator: "\n")
             if prefix > 0 {
                 let existing = segments[prefix - 1].text
-                segments[prefix - 1].text = existing.isEmpty ? inserted : "\(existing)\n\(inserted)"
+                setSegmentText(existing.isEmpty ? inserted : "\(existing)\n\(inserted)", at: prefix - 1)
             } else {
                 let existing = segments[0].text
-                segments[0].text = existing.isEmpty ? inserted : "\(inserted)\n\(existing)"
+                setSegmentText(existing.isEmpty ? inserted : "\(inserted)\n\(existing)", at: 0)
             }
             return
         }
 
         if newMidCount == 0 {
             for index in oldMidStart..<oldMidEnd {
-                segments[index].text = ""
+                setSegmentText("", at: index)
             }
             return
         }
 
         if newMidCount >= oldMidCount {
             for offset in 0..<(oldMidCount - 1) {
-                segments[oldMidStart + offset].text = lines[newMidStart + offset]
+                setSegmentText(lines[newMidStart + offset], at: oldMidStart + offset)
             }
             let remainingStart = newMidStart + oldMidCount - 1
-            segments[oldMidEnd - 1].text = lines[remainingStart..<newMidEnd].joined(separator: "\n")
+            setSegmentText(lines[remainingStart..<newMidEnd].joined(separator: "\n"), at: oldMidEnd - 1)
         } else {
             for offset in 0..<newMidCount {
-                segments[oldMidStart + offset].text = lines[newMidStart + offset]
+                setSegmentText(lines[newMidStart + offset], at: oldMidStart + offset)
             }
             for index in (oldMidStart + newMidCount)..<oldMidEnd {
-                segments[index].text = ""
+                setSegmentText("", at: index)
             }
         }
     }
@@ -278,7 +285,7 @@ struct Transcript: Codable, Identifiable, Sendable {
         for index in segments.indices {
             if index == segments.count - 1 {
                 let slice = cursorIndex < text.endIndex ? text[cursorIndex...] : Substring()
-                segments[index].text = slice.trimmingCharacters(in: .whitespaces)
+                setSegmentText(slice.trimmingCharacters(in: .whitespaces), at: index)
                 break
             }
 
@@ -299,7 +306,7 @@ struct Transcript: Codable, Identifiable, Sendable {
             let splitOffset = boundary?.offset ?? idealOffset
 
             let slice = splitIndex > cursorIndex ? text[cursorIndex..<splitIndex] : Substring()
-            segments[index].text = slice.trimmingCharacters(in: .whitespaces)
+            setSegmentText(slice.trimmingCharacters(in: .whitespaces), at: index)
             cursorIndex = splitIndex
             cursorOffset = splitOffset
             while cursorIndex < text.endIndex && text[cursorIndex].isWhitespace {

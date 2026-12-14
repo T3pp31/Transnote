@@ -192,4 +192,43 @@ extension TranscriptModelTests {
         whitespaceOnly.applyFullTextEdit("     ")
         XCTAssertEqual(whitespaceOnly.segments.map(\.text), ["", ""])
     }
+
+    func testApplyFullTextEditKeepsSharedSegmentStorageWhenNoSegmentTextChanges() {
+        func sharesStorage(_ lhs: [TranscriptSegment], _ rhs: [TranscriptSegment]) -> Bool {
+            lhs.withUnsafeBufferPointer { lhsBuffer in
+                rhs.withUnsafeBufferPointer { $0.baseAddress == lhsBuffer.baseAddress }
+            }
+        }
+        func makeTranscript(fullText: String, segmentTexts: [String]) -> Transcript {
+            let segments = segmentTexts.enumerated().map { index, text in
+                TranscriptSegment(startTime: TimeInterval(index), endTime: TimeInterval(index + 1), text: text)
+            }
+            return Transcript(sourceFileName: "cow.wav", fullText: fullText, segments: segments)
+        }
+        let unchangedCases: [(label: String, fullText: String, segmentTexts: [String])] = [
+            ("行数が一致する複数行", "一行目\n二行目\n三行目", ["一行目", "二行目", "三行目"]),
+            ("全文を消去済み", "", ["", "", ""]),
+            ("単一セグメント", "single", ["single"]),
+            ("単一行の配分", "Hello Swift today", ["Hello", "Swift", "today"]),
+            ("行削除後の再適用", "先頭\n末尾", ["先頭", "", "末尾"]),
+        ]
+        for testCase in unchangedCases {
+            var transcript = makeTranscript(fullText: testCase.fullText, segmentTexts: testCase.segmentTexts)
+            let heldSegments = transcript.segments
+
+            transcript.applyFullTextEdit(testCase.fullText)
+
+            XCTAssertEqual(transcript.fullText, testCase.fullText, testCase.label)
+            XCTAssertEqual(transcript.segments.map(\.text), testCase.segmentTexts, testCase.label)
+            // 同じ値を代入しないため、保持中のスナップショットと配列バッファを共有したままになる。
+            XCTAssertTrue(sharesStorage(transcript.segments, heldSegments), testCase.label)
+        }
+
+        var edited = makeTranscript(fullText: "一行目\n二行目\n三行目", segmentTexts: ["一行目", "二行目", "三行目"])
+        let heldSegments = edited.segments
+        edited.applyFullTextEdit("一行目\n編集後\n三行目")
+        XCTAssertEqual(edited.segments.map(\.text), ["一行目", "編集後", "三行目"])
+        XCTAssertEqual(edited.segments.map(\.id), heldSegments.map(\.id))
+        XCTAssertEqual(heldSegments.map(\.text), ["一行目", "二行目", "三行目"], "保持中のスナップショットは変更しない")
+    }
 }
