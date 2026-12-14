@@ -91,6 +91,24 @@ extension DocumentReducerTests {
         XCTAssertEqual(state.transcriptText, "\nS\nsame")
     }
 
+    func testCombiningCharacterInExtraFullTextLineDoesNotCountAsSegmentDuplicate() throws {
+        var state = DocumentState()
+        let transcript = Transcript(
+            sourceFileName: "audio.wav",
+            fullText: "e\ne\u{301}\nEXTRA",
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 10, text: ""),
+                TranscriptSegment(startTime: 10, endTime: 20, text: "e"),
+            ]
+        )
+        _ = DocumentReducer.reduce(&state, event: .restore(transcript))
+        let segmentID = try XCTUnwrap(state.currentTranscript?.segments[1].id)
+
+        _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: segmentID, text: "E"))
+
+        XCTAssertEqual(state.transcriptText, "E\ne\u{301}\nEXTRA")
+    }
+
     func testClearingLastNonemptySegmentStillCountsExtraFullTextLineAsNonempty() throws {
         var state = DocumentState()
         let transcript = Transcript(
