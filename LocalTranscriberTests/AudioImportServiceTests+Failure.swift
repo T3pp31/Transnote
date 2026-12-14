@@ -168,8 +168,12 @@ extension AudioImportServiceTests {
     }
 
     func testCleanupExpiredImportsIsNoOpWhenImportsRootMissing() throws {
-        // importsRoot が存在しない場合でも throw しない
+        XCTAssertFalse(FileManager.default.fileExists(atPath: importsRoot.path), "前提: importsRoot が存在しない")
+
+        // importsRoot が存在しない場合でも throw せず、ディレクトリも作成しない
         XCTAssertNoThrow(try service.cleanupExpiredImports())
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: importsRoot.path), "no-op の cleanup で importsRoot を作成しない")
     }
 
     func testCleanupExpiredImportsRemovesHiddenTemporaryFile() throws {
