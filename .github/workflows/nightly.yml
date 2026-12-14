@@ -21,18 +21,13 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup Xcode and SPM cache
+      # project / scheme / DerivedData の定義は CI と同じく setup-xcode-spm に集約する。
+      - name: Setup Xcode, caches and Swift packages
         id: xcode_config
         uses: ./.github/actions/setup-xcode-spm
         with:
           spm-cache-prefix: nightly-spm
-
-      - name: Resolve Swift Package dependencies
-        run: |
-          xcodebuild -resolvePackageDependencies \
-            -project LocalTranscriber.xcodeproj \
-            -scheme LocalTranscriber \
-            -derivedDataPath DerivedData
+          resolve-package-dependencies: 'true'
 
       - name: Run real-model tests (normally skipped)
         env:

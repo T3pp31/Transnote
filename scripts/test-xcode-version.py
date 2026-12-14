@@ -55,6 +55,11 @@ class XcodeVersionTests(unittest.TestCase):
             f"key: ${{{{ inputs.spm-cache-prefix }}}}-${{{{ runner.os }}}}-xcode-{REFERENCE}-",
             action,
         )
+        # SPM と DerivedData（primary key／restore-keys）のキャッシュ鍵はすべてアクション内で同じ版を使う。
+        cache_lines = [line for line in action.splitlines() if "-${{ runner.os }}-xcode-" in line]
+        self.assertEqual(len(cache_lines), 3)
+        for line in cache_lines:
+            self.assertIn(f"-xcode-{REFERENCE}-", line)
         return textwrap.dedent(step.split("      run: |\n", 1)[1])
 
     def read_step(self, workflow_name):
@@ -76,10 +81,8 @@ class XcodeVersionTests(unittest.TestCase):
         else:
             self.assertNotIn("spm-cache-enabled", steps[composite[0]])
         self.assertNotIn("maxim-lobanov/setup-xcode", workflow)
-        cache_lines = [line for line in workflow.splitlines() if "-${{ runner.os }}-xcode-" in line]
-        self.assertEqual(len(cache_lines), {"ci": 2, "nightly": 0, "release": 0}[workflow_name])
-        for line in cache_lines:
-            self.assertIn(f"-xcode-{REFERENCE}-", line)
+        # Xcode 版を含むキャッシュ鍵はアクションだけが組み立てる（ワークフローで重複させない）。
+        self.assertNotIn("-${{ runner.os }}-xcode-", workflow)
         return self.read_composite_action_step()
 
     def run_step(self, script):
@@ -146,6 +149,157 @@ class XcodeVersionTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertEqual(output, "")
                 self.assertIn("Invalid XcodeVersion", result.stderr)
+
+
+
+ACTION = ROOT / ".github/actions/setup-xcode-spm/action.yml"
+RESOLVE_STEP = "name: Resolve Swift Package dependencies\n"
+RESTORE_STEP = "name: Restore DerivedData cache\n"
+DEFAULT_BUILD_SETTINGS = {
+    "PROJECT": "LocalTranscriber.xcodeproj",
+    "SCHEME": "LocalTranscriber",
+    "DERIVED_DATA_PATH": "DerivedData",
+}
+
+
+def split_steps(text, indent):
+    return re.split(rf"(?m)^{' ' * indent}- ", text)[1:]
+
+
+def block_lines(step, key, indent):
+    match = re.search(rf"(?m)^{' ' * indent}{key}: \|\n((?:{' ' * (indent + 2)}\S[^\n]*\n?)+)", step)
+    if match is None:
+        raise AssertionError(f"{key} block not found")
+    return [line.strip() for line in match.group(1).splitlines()]
+
+
+class SharedXcodeSetupActionTests(unittest.TestCase):
+    """CI と Nightly の依存解決・DerivedData キャッシュを setup-xcode-spm へ集約していることを検証する。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.action = ACTION.read_text(encoding="utf-8")
+        cls.action_steps = split_steps(cls.action, 4)
+        cls.workflows = {
+            path.stem: path.read_text(encoding="utf-8")
+            for path in sorted((ROOT / ".github/workflows").glob("*.yml"))
+        }
+
+    def action_step(self, name):
+        matches = [step for step in self.action_steps if step.startswith(name)]
+        self.assertEqual(len(matches), 1, name)
+        return matches[0]
+
+    def setup_step(self, workflow_name):
+        steps = split_steps(self.workflows[workflow_name], 6)
+        index = next(
+            i for i, step in enumerate(steps) if "uses: ./.github/actions/setup-xcode-spm" in step
+        )
+        return steps, index
+
+    def run_resolve_step(self, overrides):
+        script = textwrap.dedent(self.action_step(RESOLVE_STEP).split("      run: |\n", 1)[1])
+        with tempfile.TemporaryDirectory() as directory:
+            log = Path(directory) / "xcodebuild-args"
+            env = {key: value for key, value in os.environ.items() if key not in DEFAULT_BUILD_SETTINGS}
+            env.update(overrides, XCODEBUILD_LOG=str(log))
+            stub = 'xcodebuild() { printf "%s\\0" "$@" > "$XCODEBUILD_LOG"; }\n'
+            result = subprocess.run(
+                ["bash", "-c", stub + script], cwd=directory, env=env,
+                capture_output=True, text=True, check=False, timeout=10,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            return log.read_text(encoding="utf-8").split("\0")[:-1]
+
+    def test_only_the_action_resolves_packages_and_is_opt_in(self):
+        invocation = r"(?m)^\s*xcodebuild\s+-resolvePackageDependencies\b"
+        for name, workflow in self.workflows.items():
+            with self.subTest(workflow=name):
+                self.assertIsNone(re.search(invocation, workflow))
+        self.assertEqual(len(re.findall(invocation, self.action)), 1)
+        self.assertRegex(
+            self.action,
+            r"(?m)^  resolve-package-dependencies:\n(?:    .+\n)*?    default: 'false'$",
+        )
+        self.assertIn(
+            "      if: ${{ inputs.resolve-package-dependencies == 'true' }}\n",
+            self.action_step(RESOLVE_STEP),
+        )
+
+    def test_resolution_uses_shared_defaults_and_caller_overrides(self):
+        args = self.run_resolve_step({})
+        self.assertEqual(args, [
+            "-resolvePackageDependencies",
+            "-project", DEFAULT_BUILD_SETTINGS["PROJECT"],
+            "-scheme", DEFAULT_BUILD_SETTINGS["SCHEME"],
+            "-derivedDataPath", DEFAULT_BUILD_SETTINGS["DERIVED_DATA_PATH"],
+        ])
+        # scripts/run-tests.sh・run-model-integration-tests.sh と同じく env の設定を優先する。
+        overrides = {
+            "PROJECT": "Project with spaces.xcodeproj",
+            "SCHEME": "Scheme with spaces",
+            "DERIVED_DATA_PATH": "Build output/DerivedData",
+        }
+        args = self.run_resolve_step(overrides)
+        self.assertEqual(args, [
+            "-resolvePackageDependencies",
+            "-project", overrides["PROJECT"],
+            "-scheme", overrides["SCHEME"],
+            "-derivedDataPath", overrides["DERIVED_DATA_PATH"],
+        ])
+
+    def test_ci_and_nightly_resolve_through_the_action_before_using_packages(self):
+        consumers = {
+            "ci": ("name: Verify Package.resolved is committed", "name: Run tests"),
+            "nightly": ("name: Run real-model tests (normally skipped)",),
+        }
+        for workflow_name, names in consumers.items():
+            with self.subTest(workflow=workflow_name):
+                steps, index = self.setup_step(workflow_name)
+                self.assertIn("          resolve-package-dependencies: 'true'\n", steps[index])
+                for name in names:
+                    consumer = next(i for i, step in enumerate(steps) if step.startswith(name))
+                    self.assertLess(index, consumer, name)
+        # Release は従来どおり依存解決を xcodebuild の自動解決に任せ、ワークフロー env を使う。
+        steps, index = self.setup_step("release")
+        self.assertNotIn("resolve-package-dependencies", steps[index])
+        for key, value in DEFAULT_BUILD_SETTINGS.items():
+            self.assertRegex(self.workflows["release"], rf"(?m)^  {key}: {re.escape(value)}$")
+
+    def test_derived_data_is_restored_before_resolution_and_saved_with_same_paths(self):
+        names = [step.splitlines()[0] for step in self.action_steps]
+        restore = self.action_step(RESTORE_STEP)
+        self.assertLess(names.index(RESTORE_STEP.strip()), names.index(RESOLVE_STEP.strip()))
+        self.assertIn("      if: ${{ inputs.derived-data-cache-prefix != '' }}\n", restore)
+        self.assertIn("      id: derived_data_cache\n", restore)
+        self.assertRegex(restore, r"(?m)^      uses: actions/cache/restore@[0-9a-f]{40}(?: #.*)?$")
+        self.assertIn(
+            "value: ${{ steps.derived_data_cache.outputs.cache-primary-key }}", self.action
+        )
+        self.assertIn("value: ${{ steps.derived_data_cache.outputs.cache-hit }}", self.action)
+        self.assertIn("-${{ github.run_id }}\n", restore)
+
+        steps, index = self.setup_step("ci")
+        self.assertIn("          derived-data-cache-prefix: dd\n", steps[index])
+        save = next(step for step in steps if step.startswith("name: Save DerivedData cache\n"))
+        self.assertGreater(steps.index(save), index)
+        self.assertIn(
+            "        if: always() && steps.xcode_config.outputs.derived-data-cache-hit != 'true'\n",
+            save,
+        )
+        self.assertIn(
+            "          key: ${{ steps.xcode_config.outputs.derived-data-cache-primary-key }}\n", save
+        )
+        # cache の version はパス一覧から算出されるため、復元と保存で同一でなければ常にミスする。
+        self.assertEqual(block_lines(save, "path", 10), block_lines(restore, "path", 8))
+        self.assertTrue(all(
+            path.startswith(DEFAULT_BUILD_SETTINGS["DERIVED_DATA_PATH"] + "/")
+            for path in block_lines(restore, "path", 8)
+        ))
+        for workflow_name in ("nightly", "release"):
+            with self.subTest(workflow=workflow_name):
+                steps, index = self.setup_step(workflow_name)
+                self.assertNotIn("derived-data-cache-prefix", steps[index])
 
 
 if __name__ == "__main__":
