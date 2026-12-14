@@ -54,6 +54,70 @@ final class AudioFileNameResolverTests: XCTestCase {
         XCTAssertFalse(resolved.contains(".."))
     }
 
+    func testResolveDetectsMP3FrameHeaderWithoutID3() throws {
+        // MPEG-1 / MPEG-2 / MPEG-2.5 の Layer III（CRC あり・なし）
+        let headers: [[UInt8]] = [
+            [0xFF, 0xFB, 0x90, 0x00],
+            [0xFF, 0xFA, 0x90, 0x00],
+            [0xFF, 0xF3, 0x90, 0x00],
+            [0xFF, 0xE3, 0x90, 0x00],
+        ]
+        for (index, header) in headers.enumerated() {
+            let sourceURL = tempDirectory.appendingPathComponent("frame-\(index)")
+            try Data(header).write(to: sourceURL)
+
+            let resolved = AudioFileNameResolver.resolve(
+                sourceURL: sourceURL,
+                supportedExtensions: supportedExtensions
+            )
+
+            XCTAssertEqual(resolved, "frame-\(index).mp3", "Header: \(header)")
+        }
+    }
+
+    func testResolveDoesNotDetectAACADTSAsMP3() throws {
+        // AAC ADTS（MPEG-4 / MPEG-2、CRC あり・なし）は layer bits が 00。
+        // AAC は対応拡張子に含まれないため、拡張子を確定しないフォールバックになる。
+        let headers: [[UInt8]] = [
+            [0xFF, 0xF1, 0x50, 0x80, 0x02, 0x1F, 0xFC],
+            [0xFF, 0xF9, 0x50, 0x80, 0x02, 0x1F, 0xFC],
+            [0xFF, 0xF0, 0x50, 0x80, 0x02, 0x1F, 0xFC],
+            [0xFF, 0xF8, 0x50, 0x80, 0x02, 0x1F, 0xFC],
+        ]
+        for (index, header) in headers.enumerated() {
+            let sourceURL = tempDirectory.appendingPathComponent("adts-\(index)")
+            try Data(header).write(to: sourceURL)
+
+            let resolved = AudioFileNameResolver.resolve(
+                sourceURL: sourceURL,
+                supportedExtensions: supportedExtensions
+            )
+
+            XCTAssertEqual(resolved, "imported-audio", "Header: \(header)")
+        }
+    }
+
+    func testResolveRejectsMPEGFrameWithReservedVersionOrNonLayerIII() throws {
+        let headers: [[UInt8]] = [
+            // version bits が予約値 01 の Layer III
+            [0xFF, 0xEB, 0x90, 0x00],
+            // MPEG-1 Layer II / Layer I
+            [0xFF, 0xFD, 0x90, 0x00],
+            [0xFF, 0xFF, 0x90, 0x00],
+        ]
+        for (index, header) in headers.enumerated() {
+            let sourceURL = tempDirectory.appendingPathComponent("mpeg-\(index)")
+            try Data(header).write(to: sourceURL)
+
+            let resolved = AudioFileNameResolver.resolve(
+                sourceURL: sourceURL,
+                supportedExtensions: supportedExtensions
+            )
+
+            XCTAssertEqual(resolved, "imported-audio", "Header: \(header)")
+        }
+    }
+
     func testResolveDetectsWaveMagicBytes() throws {
         let sourceURL = tempDirectory.appendingPathComponent("recording.bin")
         let header = Data("RIFF".utf8) + Data([0x04, 0x00, 0x00, 0x00]) + Data("WAVE".utf8)
