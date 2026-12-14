@@ -4,6 +4,7 @@ enum WorkflowOperationKind: String, Equatable, Sendable {
     case importing
     case transcription
     case modelDownload
+    case modelDeletion
 }
 
 struct WorkflowOperation: Equatable, Sendable {

@@ -50,7 +50,6 @@ APP_SOURCES = [
     "LocalTranscriber/Services/ModelDownloadService.swift",
     "LocalTranscriber/Services/AudioImportService.swift",
     "LocalTranscriber/Services/AudioFileService.swift",
-    "LocalTranscriber/Services/DropFileNameResolver.swift",
     "LocalTranscriber/Services/DropImportService.swift",
     "LocalTranscriber/Services/AudioFileNameResolver.swift",
     "LocalTranscriber/Services/ExportService.swift",

@@ -15,6 +15,7 @@ import unittest
 ROOT = Path(__file__).resolve().parent.parent
 DOWNLOAD = "LocalTranscriberTests/ModelDownloadIntegrationTests"
 LOAD = "LocalTranscriberTests/ModelAvailabilityPathTests/testWhisperKitLoadsFromDetectedModelFolder"
+SMOKE = "LocalTranscriberTests/TranscriptionSmokeTests/testSmokeTranscriptionWithFixtureIfAvailable"
 
 
 def model_test_steps(workflow_name):
@@ -48,6 +49,8 @@ if tool == "xcodebuild":
     assert args[0] == "test", args
     assert os.environ["RUN_MODEL_INTEGRATION_TESTS"] == "1"
     assert os.environ["TEST_RUNNER_RUN_MODEL_INTEGRATION_TESTS"] == "1"
+    assert os.environ["RUN_WHISPER_SMOKE_TEST"] == "1"
+    assert os.environ["TEST_RUNNER_RUN_WHISPER_SMOKE_TEST"] == "1"
     with open("invocations.jsonl", "a", encoding="utf-8") as log:
         log.write(json.dumps(args) + "\n")
     failure_selector = os.environ.get("TOOL_FAILURE_SELECTOR", "")
@@ -57,7 +60,7 @@ if tool == "xcodebuild":
         sys.exit(65)
     selectors = [arg.split(":", 1)[1] for arg in args if arg.startswith("-only-testing:")]
     assert selectors, args
-    total = passed = expected = 0
+    total = passed = expected = skipped = 0
     for selector in selectors:
         assert selector in json.loads(os.environ["TEST_SELECTORS"]), selector
         count = 2 if selector.endswith("ModelDownloadIntegrationTests") else 1
@@ -69,12 +72,15 @@ if tool == "xcodebuild":
             passed += count
         elif mode == "expectedFailure":
             expected += count
+        elif mode == "skipped":
+            skipped += count
     bundle = Path(args[args.index("-resultBundlePath") + 1])
     bundle.mkdir(parents=True)
     summary = {
         "totalTestCount": total,
         "devicesAndConfigurations": [{
             "passedTests": passed, "failedTests": 0, "expectedFailures": expected,
+            "skippedTests": skipped,
         }],
     }
     (bundle / "summary.json").write_text(json.dumps(summary), encoding="utf-8")
@@ -141,7 +147,9 @@ class NightlyWorkflowTests(unittest.TestCase):
                 "TOOL_STUB": str(stub),
                 "RUN_MODEL_INTEGRATION_TESTS": "1",
                 "TEST_RUNNER_RUN_MODEL_INTEGRATION_TESTS": "1",
-                "TEST_SELECTORS": json.dumps([DOWNLOAD, LOAD]),
+                "RUN_WHISPER_SMOKE_TEST": "1",
+                "TEST_RUNNER_RUN_WHISPER_SMOKE_TEST": "1",
+                "TEST_SELECTORS": json.dumps([DOWNLOAD, LOAD, SMOKE]),
                 "TEST_MODES": json.dumps(modes or {}),
                 "TOOL_FAILURE": tool_failure,
                 "TOOL_FAILURE_SELECTOR": failure_selector,
@@ -174,19 +182,19 @@ export -f xcodebuild xcrun
             invocations = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
             return result, invocations
 
-    def test_both_selectors_execute_in_separate_bundles(self):
+    def test_all_selectors_execute_in_separate_bundles(self):
         result, invocations = self.run_workflow()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(len(invocations), 2)
+        self.assertEqual(len(invocations), 3)
         self.assertEqual(
             [[arg for arg in args if arg.startswith("-only-testing:")] for args in invocations],
-            [[f"-only-testing:{DOWNLOAD}"], [f"-only-testing:{LOAD}"]],
+            [[f"-only-testing:{DOWNLOAD}"], [f"-only-testing:{LOAD}"], [f"-only-testing:{SMOKE}"]],
         )
         bundles = [args[args.index("-resultBundlePath") + 1] for args in invocations]
-        self.assertEqual(len(set(bundles)), 2)
+        self.assertEqual(len(set(bundles)), 3)
 
     def test_either_missing_selector_fails_even_when_the_other_can_pass(self):
-        for selector in (DOWNLOAD, LOAD):
+        for selector in (DOWNLOAD, LOAD, SMOKE):
             with self.subTest(selector=selector):
                 result, _ = self.run_workflow({selector: "missing"})
                 self.assertNotEqual(result.returncode, 0, result.stdout)
@@ -196,7 +204,7 @@ export -f xcodebuild xcrun
                 )
 
     def test_either_fully_skipped_selector_fails(self):
-        for selector in (DOWNLOAD, LOAD):
+        for selector in (DOWNLOAD, LOAD, SMOKE):
             with self.subTest(selector=selector):
                 result, _ = self.run_workflow({selector: "skipped"})
                 self.assertNotEqual(result.returncode, 0, result.stdout)
@@ -204,12 +212,12 @@ export -f xcodebuild xcrun
                 self.assertIn(selector, result.stderr)
 
     def test_all_missing_fails(self):
-        result, _ = self.run_workflow({DOWNLOAD: "missing", LOAD: "missing"})
+        result, _ = self.run_workflow({DOWNLOAD: "missing", LOAD: "missing", SMOKE: "missing"})
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("FAIL:", result.stderr)
 
     def test_expected_failures_still_count_as_executed(self):
-        result, _ = self.run_workflow({DOWNLOAD: "expectedFailure", LOAD: "expectedFailure"})
+        result, _ = self.run_workflow({DOWNLOAD: "expectedFailure", LOAD: "expectedFailure", SMOKE: "expectedFailure"})
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_workflow_forwards_model_flag_to_test_runner(self):
@@ -220,6 +228,7 @@ export -f xcodebuild xcrun
         ))
         header = gate.split("        run: |\n", 1)[0]
         self.assertRegex(header, r"(?m)^          TEST_RUNNER_RUN_MODEL_INTEGRATION_TESTS: ['\"]1['\"]$")
+        self.assertRegex(header, r"(?m)^          TEST_RUNNER_RUN_WHISPER_SMOKE_TEST: ['\"]1['\"]$")
 
     def test_workflow_delegates_to_shared_script(self):
         workflow = (ROOT / f".github/workflows/{self.workflow_name}.yml").read_text()
@@ -236,7 +245,7 @@ export -f xcodebuild xcrun
         )
 
     def test_either_xcodebuild_failure_stops_the_gate(self):
-        for selector in (DOWNLOAD, LOAD):
+        for selector in (DOWNLOAD, LOAD, SMOKE):
             with self.subTest(selector=selector):
                 result, invocations = self.run_workflow(
                     tool_failure="xcodebuild", failure_selector=selector,

@@ -49,15 +49,21 @@ enum AppDirectories {
         applicationSupport.appendingPathComponent("History", isDirectory: true)
     }
 
-    /// 隠しファイルを含む、指定ディレクトリ配下の通常ファイルの合計サイズ（バイト）を計算する。
+    /// 指定ディレクトリ配下の通常ファイルの合計サイズ（バイト）を計算する。既定では隠しファイルも含める。
     /// キャンセルされた場合は部分値ではなく nil を返し、呼び出し側が未計測と完了を区別できるようにする。
-    static func directorySize(of directory: URL, isCancelled: () -> Bool = { Task.isCancelled }) -> Int64? {
+    static func directorySize(
+        of directory: URL,
+        isCancelled: () -> Bool = { Task.isCancelled },
+        skipsHiddenFiles: Bool = false,
+        fileManager: FileManager = .default
+    ) -> Int64? {
         let keys: Set<URLResourceKey> = [.fileSizeKey, .isRegularFileKey]
+        let options: FileManager.DirectoryEnumerationOptions = skipsHiddenFiles ? [.skipsHiddenFiles] : []
         guard
-            let enumerator = FileManager.default.enumerator(
+            let enumerator = fileManager.enumerator(
                 at: directory,
                 includingPropertiesForKeys: Array(keys),
-                options: []
+                options: options
             )
         else { return 0 }
 
@@ -79,13 +85,7 @@ enum AppDirectories {
         let directory = normalizedFileURL(directory)
         // ルート自体が symlink の場合はリンク先を列挙・削除せず、symlink だけを除去して実ディレクトリへ置き換える。
         if isSymbolicLink(directory) {
-            do {
-                try FileManager.default.removeItem(at: directory)
-                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-                return true
-            } catch {
-                return false
-            }
+            return replaceSymbolicLinkWithDirectory(directory)
         }
         guard
             let entries = try? FileManager.default.contentsOfDirectory(
@@ -149,13 +149,7 @@ enum AppDirectories {
     @discardableResult
     static func cleanupTransientAudioData(directory: URL = transientAudioDirectory) -> Bool {
         let directory = normalizedFileURL(directory)
-        if isSymbolicLink(directory) {
-            do {
-                try FileManager.default.removeItem(at: directory)
-            } catch {
-                return false
-            }
-        }
+        guard replaceSymbolicLinkWithDirectory(directory) else { return false }
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         } catch {
@@ -170,6 +164,18 @@ enum AppDirectories {
             path.removeLast()
         }
         return URL(fileURLWithPath: path, isDirectory: false)
+    }
+
+    /// ルート自体が symlink の場合だけ、リンク先を辿らず symlink を実ディレクトリへ置き換える。
+    private static func replaceSymbolicLinkWithDirectory(_ directory: URL) -> Bool {
+        guard isSymbolicLink(directory) else { return true }
+        do {
+            try FileManager.default.removeItem(at: directory)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            return true
+        } catch {
+            return false
+        }
     }
 
     private static func isSymbolicLink(_ url: URL) -> Bool {

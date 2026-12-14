@@ -151,7 +151,7 @@ enum AudioFileNameResolver {
             {
                 return supportedExtensions.contains("wav") ? "wav" : nil
             }
-            if data.prefix(3) == Data("ID3".utf8) || (data.count >= 2 && data[0] == 0xFF && (data[1] & 0xE0) == 0xE0) {
+            if data.prefix(3) == Data("ID3".utf8) || isMP3FrameHeader(data) {
                 return supportedExtensions.contains("mp3") ? "mp3" : nil
             }
             if data.prefix(4) == Data("fLaC".utf8) {
@@ -170,5 +170,20 @@ enum AudioFileNameResolver {
         }
 
         return nil
+    }
+
+    /// 先頭が MPEG 音声 Layer III（MP3）のフレームヘッダかを判定する。
+    /// AAC ADTS も同じ 0xFFF 系の同期ワードを持つが layer bits が `00` のため除外し、
+    /// version bits が予約値 `01` のヘッダも MP3 とみなさない。
+    private static func isMP3FrameHeader(_ data: Data) -> Bool {
+        guard data.count >= 2 else {
+            return false
+        }
+        let first = data[data.startIndex]
+        let second = data[data.startIndex + 1]
+        let hasFrameSync = first == 0xFF && (second & 0xE0) == 0xE0
+        let isReservedVersion = (second & 0x18) == 0x08
+        let isLayerIII = (second & 0x06) == 0x02
+        return hasFrameSync && !isReservedVersion && isLayerIII
     }
 }

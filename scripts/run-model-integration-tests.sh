@@ -8,6 +8,7 @@ set -euo pipefail
 model_test_selectors=(
   LocalTranscriberTests/ModelDownloadIntegrationTests
   LocalTranscriberTests/ModelAvailabilityPathTests/testWhisperKitLoadsFromDetectedModelFolder
+  LocalTranscriberTests/TranscriptionSmokeTests/testSmokeTranscriptionWithFixtureIfAvailable
 )
 
 project="${PROJECT:-LocalTranscriber.xcodeproj}"

@@ -62,8 +62,7 @@ extension MainWindowViewModel {
         guard let operationID,
             applyWorkflowEvent(.cancel(kind: .importing, id: operationID)) == .cancelled
         else { return }
-        uiState = hasTranscript ? .done : .idle
-        progressDisplay = hasTranscript ? .done() : .idle()
+        restoreIdleOrDoneState()
     }
 
     private func applyFileImport(
@@ -149,12 +148,9 @@ extension MainWindowViewModel {
                 guard applyWorkflowEvent(.finish(kind: .importing, id: importID)) == .finished else { return }
                 importTask = nil
 
-                if Task.isCancelled || error is CancellationError {
-                    uiState = previousUIState
-                    progressDisplay = previousProgressDisplay
-                } else {
-                    uiState = previousUIState
-                    progressDisplay = previousProgressDisplay
+                uiState = previousUIState
+                progressDisplay = previousProgressDisplay
+                if !(Task.isCancelled || error is CancellationError) {
                     handleError(
                         error,
                         context: .fileImport(url: url, preferredFileName: preferredFileName),

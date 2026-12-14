@@ -192,4 +192,206 @@ extension TranscriptModelTests {
         whitespaceOnly.applyFullTextEdit("     ")
         XCTAssertEqual(whitespaceOnly.segments.map(\.text), ["", ""])
     }
+
+    func testApplyFullTextEditKeepsSharedSegmentStorageWhenNoSegmentTextChanges() {
+        func sharesStorage(_ lhs: [TranscriptSegment], _ rhs: [TranscriptSegment]) -> Bool {
+            lhs.withUnsafeBufferPointer { lhsBuffer in
+                rhs.withUnsafeBufferPointer { $0.baseAddress == lhsBuffer.baseAddress }
+            }
+        }
+        func makeTranscript(fullText: String, segmentTexts: [String]) -> Transcript {
+            let segments = segmentTexts.enumerated().map { index, text in
+                TranscriptSegment(startTime: TimeInterval(index), endTime: TimeInterval(index + 1), text: text)
+            }
+            return Transcript(sourceFileName: "cow.wav", fullText: fullText, segments: segments)
+        }
+        let unchangedCases: [(label: String, fullText: String, segmentTexts: [String])] = [
+            ("行数が一致する複数行", "一行目\n二行目\n三行目", ["一行目", "二行目", "三行目"]),
+            ("全文を消去済み", "", ["", "", ""]),
+            ("単一セグメント", "single", ["single"]),
+            ("単一行の配分", "Hello Swift today", ["Hello", "Swift", "today"]),
+            ("行削除後の再適用", "先頭\n末尾", ["先頭", "", "末尾"]),
+        ]
+        for testCase in unchangedCases {
+            var transcript = makeTranscript(fullText: testCase.fullText, segmentTexts: testCase.segmentTexts)
+            let heldSegments = transcript.segments
+
+            transcript.applyFullTextEdit(testCase.fullText)
+
+            XCTAssertEqual(transcript.fullText, testCase.fullText, testCase.label)
+            XCTAssertEqual(transcript.segments.map(\.text), testCase.segmentTexts, testCase.label)
+            // 同じ値を代入しないため、保持中のスナップショットと配列バッファを共有したままになる。
+            XCTAssertTrue(sharesStorage(transcript.segments, heldSegments), testCase.label)
+        }
+
+        var edited = makeTranscript(fullText: "一行目\n二行目\n三行目", segmentTexts: ["一行目", "二行目", "三行目"])
+        let heldSegments = edited.segments
+        edited.applyFullTextEdit("一行目\n編集後\n三行目")
+        XCTAssertEqual(edited.segments.map(\.text), ["一行目", "編集後", "三行目"])
+        XCTAssertEqual(edited.segments.map(\.id), heldSegments.map(\.id))
+        XCTAssertEqual(heldSegments.map(\.text), ["一行目", "二行目", "三行目"], "保持中のスナップショットは変更しない")
+    }
+
+    func testFullTextEditTracksByteDistinctUnicodeNormalizationForSegmentLocations() {
+        let composed = "\u{00E9}"
+        let decomposed = "e\u{0301}"
+        var transcript = Transcript(
+            sourceFileName: "unicode.wav",
+            fullText: "\(composed)\nend",
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 1, text: composed),
+                TranscriptSegment(startTime: 1, endTime: 2, text: "end"),
+            ]
+        )
+
+        transcript.applyFullTextEdit("\(decomposed)\ninserted\nend")
+
+        let expectedFirstSegment = "\(decomposed)\ninserted"
+        XCTAssertEqual(Array(transcript.segments[0].text.utf8), Array(expectedFirstSegment.utf8))
+        XCTAssertEqual(transcript.segments[1].text, "end")
+
+        let locations = transcript.locateSegmentTextOffsets()
+        let canonical = Transcript.canonicalSegmentTextAndLocations(for: transcript.segments.map(\.text))
+        XCTAssertEqual(locations?.map(\.startUTF8Offset), canonical.locations.map(\.startUTF8Offset))
+        XCTAssertEqual(locations?.map(\.utf8Length), canonical.locations.map(\.utf8Length))
+        XCTAssertTrue(transcript.applySegmentTextEdit(at: 1, newText: "edited", preservingLocation: locations?[1]))
+        XCTAssertEqual(Array(transcript.fullText.utf8), Array("\(decomposed)\ninserted\nedited".utf8))
+    }
+
+    func testFullTextEditUpdatesByteDistinctUnicodeNormalizationWhenLineCountIsUnchanged() {
+        let composed = "\u{00E9}"
+        let decomposed = "e\u{0301}"
+        var transcript = Transcript(
+            sourceFileName: "unicode-same-count.wav",
+            fullText: "\(composed)\nend",
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 1, text: composed),
+                TranscriptSegment(startTime: 1, endTime: 2, text: "end"),
+            ]
+        )
+
+        transcript.applyFullTextEdit("\(decomposed)\nend")
+
+        XCTAssertEqual(Array(transcript.segments[0].text.utf8), Array(decomposed.utf8))
+        XCTAssertEqual(transcript.segments[1].text, "end")
+        let locations = transcript.locateSegmentTextOffsets()
+        let canonical = Transcript.canonicalSegmentTextAndLocations(for: transcript.segments.map(\.text))
+        XCTAssertEqual(locations?.map(\.startUTF8Offset), canonical.locations.map(\.startUTF8Offset))
+    }
+
+    func testFullTextEditPreservesTimingOfByteDistinctUnicodeSuffixAnchorWhenDeletingLine() {
+        let composed = "\u{00E9}"
+        let decomposed = "e\u{0301}"
+        var transcript = Transcript(
+            sourceFileName: "unicode-delete.wav",
+            fullText: "keep\ndelete\n\(composed)",
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 1, text: "keep"),
+                TranscriptSegment(startTime: 1, endTime: 2, text: "delete"),
+                TranscriptSegment(startTime: 2, endTime: 3, text: composed),
+            ]
+        )
+
+        transcript.applyFullTextEdit("keep\n\(decomposed)")
+
+        XCTAssertEqual(transcript.segments.map(\.text), ["keep", "", decomposed])
+        XCTAssertEqual(Array(transcript.segments[2].text.utf8), Array(decomposed.utf8))
+        XCTAssertEqual(transcript.segments[2].startTime, 2)
+        XCTAssertEqual(transcript.segments[2].endTime, 3)
+    }
+
+    func testSegmentLocationLookupRejectsByteDistinctUnicodeFallbackMatch() {
+        let composed = "\u{00E9}"
+        let decomposed = "e\u{0301}"
+        let transcript = Transcript(
+            sourceFileName: "unicode-mismatch.wav",
+            fullText: "\(composed)\nend",
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 1, text: decomposed),
+                TranscriptSegment(startTime: 1, endTime: 2, text: "end"),
+            ]
+        )
+
+        XCTAssertNil(transcript.locateSegmentTextOffsets())
+    }
+
+    func testSegmentEditOnEmptySegmentOfNonCanonicalFullTextRebuildsCanonicalText() {
+        var transcript = Transcript(
+            sourceFileName: "gap.wav",
+            fullText: "one\ntwo\nthree",
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 1, text: "one"),
+                TranscriptSegment(startTime: 1, endTime: 2, text: "two"),
+                TranscriptSegment(startTime: 2, endTime: 3, text: "three"),
+            ]
+        )
+        transcript.applyFullTextEdit("a\nb")
+        XCTAssertEqual(transcript.fullText, "a\nb")
+        XCTAssertEqual(transcript.segments.map(\.text), ["a", "b", ""])
+
+        // 改行結合と一致しない本文では、空セグメントの挿入位置を確定扱いしない。
+        let locations = transcript.locateSegmentTextOffsets()
+        XCTAssertNil(locations)
+
+        let preservedRange = transcript.applySegmentTextEdit(
+            at: 2, newText: "c", preservingLocation: locations?[2])
+
+        XCTAssertFalse(preservedRange)
+        XCTAssertEqual(transcript.segments.map(\.text), ["a", "b", "c"])
+        XCTAssertEqual(transcript.fullText, "a\nb\nc")
+        XCTAssertEqual(
+            transcript.fullText,
+            Transcript.canonicalSegmentTextAndLocations(for: transcript.segments.map(\.text)).text
+        )
+
+        // 改行結合と一致する本文では、空セグメントも区切り改行の間に配置して範囲を保持する。
+        var canonical = Transcript(
+            sourceFileName: "canonical.wav",
+            fullText: "a\n\nc",
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 1, text: "a"),
+                TranscriptSegment(startTime: 1, endTime: 2, text: ""),
+                TranscriptSegment(startTime: 2, endTime: 3, text: "c"),
+            ]
+        )
+        let canonicalLocations = canonical.locateSegmentTextOffsets()
+        XCTAssertEqual(canonicalLocations?.map(\.startUTF8Offset), [0, 2, 3])
+        XCTAssertTrue(
+            canonical.applySegmentTextEdit(at: 1, newText: "b", preservingLocation: canonicalLocations?[1]))
+        XCTAssertEqual(canonical.fullText, "a\nb\nc")
+    }
+
+    func testApplyFullTextEditSingleLineFallsBackToEvenSplitForExtremeSegmentTimes() {
+        let evenSplitCases: [(label: String, times: [(start: TimeInterval, end: TimeInterval)])] = [
+            ("差分が +inf になる", [(-1e308, 1e308), (1, 2)]),
+            ("重みの合計がオーバーフローする", [(-1e308, 0), (0, 1e308)]),
+            ("開始時刻が NaN", [(.nan, 1), (1, 2)]),
+            ("終了時刻が +inf", [(0, .infinity), (1, 2)]),
+            ("最後のセグメントだけ +inf", [(0, 1), (1, .infinity)]),
+        ]
+        for testCase in evenSplitCases {
+            var transcript = Transcript(
+                sourceFileName: "extreme.wav",
+                fullText: "",
+                segments: testCase.times.map { TranscriptSegment(startTime: $0.start, endTime: $0.end, text: "") }
+            )
+
+            transcript.applyFullTextEdit("abc def")
+
+            XCTAssertEqual(transcript.fullText, "abc def", testCase.label)
+            XCTAssertEqual(transcript.segments.map(\.text), ["abc", "def"], testCase.label)
+        }
+
+        // 合計は有限でも文字数との積がオーバーフローする重みでは、比率から分割位置を求める。
+        var hugeDurations = Transcript(
+            sourceFileName: "huge.wav",
+            fullText: "",
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 8e307, text: ""),
+                TranscriptSegment(startTime: 8e307, endTime: 1.6e308, text: ""),
+            ]
+        )
+        hugeDurations.applyFullTextEdit("abcdefghi jklmnopqrs")
+        XCTAssertEqual(hugeDurations.segments.map(\.text), ["abcdefghi", "jklmnopqrs"])
+    }
 }

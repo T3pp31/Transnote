@@ -100,6 +100,45 @@ extension UpdateCheckServiceTests {
         XCTAssertEqual(MockURLProtocol.requestCount, 1)
     }
 
+    // Given: checkInterval を省略したサービス
+    // When: 前回確認から 6 時間の直前・直後に checkForUpdate を実行
+    // Then: 既定の確認間隔は 6 時間で、間隔内は通信せず、経過後は API を呼ぶ
+    func testCheckForUpdateDefaultIntervalIsSixHours() async {
+        let sixHours: TimeInterval = 6 * 60 * 60
+        let releaseJSON = """
+            {
+              "tag_name": "v0.2.0",
+              "html_url": "https://github.com/T3pp31/Transnote/releases/tag/v0.2.0",
+              "assets": []
+            }
+            """
+        MockURLProtocol.requestHandler = { _ in
+            let response = HTTPURLResponse(
+                url: self.config.githubReleasesAPIURL,
+                statusCode: 200,
+                httpVersion: nil,
+                headerFields: nil
+            )!
+            return (response, Data(releaseJSON.utf8))
+        }
+        let service = UpdateCheckService(
+            config: config,
+            session: session,
+            currentVersionProvider: { "0.1.0" },
+            defaults: defaults
+        )
+
+        defaults.set(Date().addingTimeInterval(-(sixHours - 60)), forKey: "lastUpdateCheckDate")
+        let throttledOffer = await service.checkForUpdate()
+        XCTAssertNil(throttledOffer)
+        XCTAssertEqual(MockURLProtocol.requestCount, 0)
+
+        defaults.set(Date().addingTimeInterval(-(sixHours + 60)), forKey: "lastUpdateCheckDate")
+        let offer = await service.checkForUpdate()
+        XCTAssertEqual(offer?.latestVersion, "0.2.0")
+        XCTAssertEqual(MockURLProtocol.requestCount, 1)
+    }
+
     func testCheckForUpdateRetriesWithoutLegacyETagWhenResponseCacheIsMissing() async {
         defaults.set("\"legacy-etag\"", forKey: "updateETag")
         let releaseJSON = """

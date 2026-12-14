@@ -159,14 +159,7 @@ final class ModelAvailabilityService: @unchecked Sendable {
     }
 
     private func matchesVariant(url: URL, whisperKitModelName: String) -> Bool {
-        let folderName = url.lastPathComponent.lowercased()
-        let variant = whisperKitModelName.lowercased()
-
-        if folderName == variant || folderName == "openai_whisper-\(variant)" {
-            return true
-        }
-
-        return folderName.hasSuffix("-\(variant)")
+        matchScore(for: url, whisperKitModelName: whisperKitModelName) > 0
     }
 
     private func matchScore(for url: URL, whisperKitModelName: String) -> Int {
@@ -253,9 +246,7 @@ final class ModelAvailabilityService: @unchecked Sendable {
             return true
         }
 
-        guard let attributes = try? fileManager.attributesOfItem(atPath: url.path) else { return false }
-        let size = attributes[.size] as? NSNumber
-        return (size?.intValue ?? -1) > 0
+        return isNonEmptyFile(at: url)
     }
 
     private func isNonEmptyFile(at url: URL) -> Bool {
@@ -264,27 +255,17 @@ final class ModelAvailabilityService: @unchecked Sendable {
             return false
         }
         guard let attributes = try? fileManager.attributesOfItem(atPath: url.path) else { return false }
-        return (attributes[.size] as? NSNumber)?.intValue ?? -1 > 0
+        return ((attributes[.size] as? NSNumber)?.intValue ?? -1) > 0
     }
 
-    /// ディレクトリ配下の合計サイズをバイトで返す（整合性検証の補助）。
+    /// モデル整合性・容量表示では HuggingFace の隠しキャッシュを除外して合計サイズを返す。
     private func directorySize(in directory: URL) -> Int64 {
-        let keys: Set<URLResourceKey> = [.isRegularFileKey, .fileSizeKey]
-        guard
-            let enumerator = fileManager.enumerator(
-                at: directory,
-                includingPropertiesForKeys: Array(keys),
-                options: [.skipsHiddenFiles]
-            )
-        else { return 0 }
-        var total: Int64 = 0
-        for case let url as URL in enumerator {
-            guard let values = try? url.resourceValues(forKeys: keys),
-                values.isRegularFile == true
-            else { continue }
-            total += Int64(values.fileSize ?? 0)
-        }
-        return total
+        AppDirectories.directorySize(
+            of: directory,
+            isCancelled: { false },
+            skipsHiddenFiles: true,
+            fileManager: fileManager
+        ) ?? 0
     }
 }
 

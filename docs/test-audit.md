@@ -33,7 +33,7 @@
 
 ## 優先対応台帳
 
-優先度 P1 は利用者のデータ・処理結果を守る経路の見逃し、P2 は assertion・実行条件・結合の改善、P3 は主に重複や診断用途の整理を表す。全項目の対応状態は **未対応**。テスト ID は後半の全件台帳に対応する。
+優先度 P1 は利用者のデータ・処理結果を守る経路の見逃し、P2 は assertion・実行条件・結合の改善、P3 は主に重複や診断用途の整理を表す。以下の根拠と対応方針は監査時点（上記の監査日・基準コミット）の記録であり、**監査時点では全項目が未対応**だった。是正後の対応状況は末尾の [是正結果台帳（#482 完了記録）](#是正結果台帳482-完了記録) を参照する。テスト ID は後半の全件台帳に対応する。
 
 | ID | 優先度 | 対象テスト | 根拠と失われている保護 | 対応と残すべき検証 |
 | --- | --- | --- | --- | --- |
@@ -158,7 +158,7 @@ xcodebuild build-for-testing \
 
 ## 全テスト台帳
 
-各行は 1 つのテストメソッド／シナリオに対応する。ループ内の入力はケース数を水増ししない。「維持」も網羅的保証ではなく、現在検証している契約に価値があるという判断。各節の本番経路は、個別の未使用・迂回の注記がある行を除いて共通する。全項目は未対応であり、この監査ではテストを変更・削除していない。
+各行は 1 つのテストメソッド／シナリオに対応する。ループ内の入力はケース数を水増ししない。「維持」も網羅的保証ではなく、現在検証している契約に価値があるという判断。各節の本番経路は、個別の未使用・迂回の注記がある行を除いて共通する。各行の判定と根拠は監査時点のもので、監査時点では全項目が未対応だった（監査自体ではテストを変更・削除していない）。是正後の対応状況は [是正結果台帳（#482 完了記録）](#是正結果台帳482-完了記録) を参照する。
 
 ### AppVersionTests
 
@@ -646,8 +646,8 @@ PR #858 および本 PR により、台帳上の個別指摘（L01–L27）・�
 | --- | --- |
 | L01–L03 | `ModelDownloadService.downloadIfNeeded` の失敗クリーンアップ検証（[ModelDownloadServiceTests.swift](../LocalTranscriberTests/ModelDownloadServiceTests.swift)）、実 0 バイト削除と冪等性・一時ファイル観測（[AudioImportServiceTests.swift](../LocalTranscriberTests/AudioImportServiceTests.swift)） |
 | L04–L09 | 未使用の `DropURLParser`・`SupportedAudioTypes.isSupported`・`AudioFileService.probeDecodability` および常時 pass の `ModelResolveProbeTests` を整理し、本番入口（[AudioFileServiceTests.swift](../LocalTranscriberTests/AudioFileServiceTests.swift)・[SecurityScopedFileAccessTests.swift](../LocalTranscriberTests/SecurityScopedFileAccessTests.swift)・[TranscriptModelTests.swift](../LocalTranscriberTests/TranscriptModelTests.swift)）へ保護を集約 |
-| L10–L11 | [TranscriptionSmokeTests.swift](../LocalTranscriberTests/TranscriptionSmokeTests.swift) で `RUN_WHISPER_SMOKE_TEST=1` 時の fixture 欠落を明示エラー化＋モデル保存先を隔離。[PerformanceBaselineTests.swift](../LocalTranscriberTests/PerformanceBaselineTests.swift) を `RUN_PERFORMANCE_BASELINE=1` ゲート化＋設定モデル参照へ同期 |
+| L10–L11 | [TranscriptionSmokeTests.swift](../LocalTranscriberTests/TranscriptionSmokeTests.swift) に 16 kHz mono PCM の `sample.wav` を追加し、"This is a smoke test." の語句一致まで確認。Nightly / Release の実モデルゲートで `RUN_WHISPER_SMOKE_TEST=1` を設定し、セレクタ単位の 0 件実行拒否に組み込み。[PerformanceBaselineTests.swift](../LocalTranscriberTests/PerformanceBaselineTests.swift) を `RUN_PERFORMANCE_BASELINE=1` ゲート化＋設定モデル参照へ同期 |
 | L12–L27 | 重複 5 件の統合、JSON `schemaVersion` 厳密検証・バイト進捗値/単位・UTType 集合・再生状態観測・空 root モデル取得・UI 起動条件固定・TZ 非依存/デコイ資産 JS テスト・設定隔離・HTTP 500 対照検証・非同期ゲート同期・全 `MARKETING_VERSION` 更新検証を完了 |
 | C01–C04 | `HistoryStore(historyRoot:temporaryRoot:)`・隔離 `UserDefaults`・`URLSession.invalidateAndCancel()`・UI テスト引数固定で実ユーザーデータ汚染を排除 |
-| G01–G10 | UI 取消先の実タスク接続（`cancelActiveOperation`）、ドロップ〜旧コピー削除、全文/セグメント編集同期と保存、連続更新チェック/ETag、チャンク推論・モデル index 30 秒 TTL 決定検証（[ModelAvailabilityServiceTests.swift](../LocalTranscriberTests/ModelAvailabilityServiceTests.swift)）、履歴/復旧、サイト DOM 解決順、配布スクリプト異常系・設定検証を網羅 |
+| G01–G10 | UI 取消先の実タスク接続（`cancelCurrentOperation`）、ドロップ〜旧コピー削除、全文/セグメント編集同期と保存、連続更新チェック/ETag、チャンク推論・モデル index 30 秒 TTL 決定検証（[ModelAvailabilityServiceTests.swift](../LocalTranscriberTests/ModelAvailabilityServiceTests.swift)）、履歴/復旧、サイト DOM 解決順、配布スクリプト異常系・設定検証を網羅 |
 | R01–R04 | `generate_xcodeproj.py` の一時再生成ゲート（[test-release-scripts.sh](../scripts/test-release-scripts.sh)）、Pages 設定 `--check`、README 全表記検証、および [run-tests.sh](../scripts/run-tests.sh) / [test-run-tests.py](../scripts/test-run-tests.py) による `xcresult` 実行件数・スキップ件数記録と 0 件実行拒否を導入 |

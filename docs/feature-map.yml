@@ -8,7 +8,7 @@ features:
     summary: ドロップまたはファイルパネルで音声を選択し、sandbox コピーを作成して検証する
     user_surface: メイン画面のドロップ領域・「ファイルを開く」ボタン
     verify:
-      automated: [MainWindowViewModelImportTests, AudioImportServiceTests, AudioFileServiceTests, TranscriptionUITests]
+      automated: [MainWindowViewModelImportTests, AudioImportServiceTests, AudioFileServiceTests, AudioFileNameResolverTests, TranscriptionUITests]
       manual: null
 
   - id: model-download

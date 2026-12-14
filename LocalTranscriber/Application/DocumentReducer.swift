@@ -12,19 +12,28 @@ struct DocumentState: Sendable {
     fileprivate var activeSegmentDraft: ActiveSegmentDraft?
     fileprivate var segmentBoundaryCache: SegmentBoundaryCache?
 
-    var transcriptText: String {
-        if isTranscriptTextSyncedToStoredTranscript {
-            if let draft = activeSegmentDraft {
-                return draft.fullText
-            }
-            return storedTranscript?.fullText ?? storedTranscriptText
+    /// 表示テキストの実効値を決める唯一の規則。
+    /// `transcriptText`・`isTranscriptTextEmpty`・`currentTranscript` はこの分岐結果だけを参照し、判定を個別に再実装しない。
+    private var effectiveTranscriptText: EffectiveTranscriptText {
+        guard isTranscriptTextSyncedToStoredTranscript else { return .text(storedTranscriptText) }
+        if let draft = activeSegmentDraft {
+            return .segmentDraft(draft)
         }
-        return storedTranscriptText
+        return .text(storedTranscript?.fullText ?? storedTranscriptText)
+    }
+
+    var transcriptText: String {
+        switch effectiveTranscriptText {
+        case .text(let text):
+            return text
+        case .segmentDraft(let draft):
+            return draft.fullText
+        }
     }
 
     var currentTranscript: Transcript? {
         guard var transcript = storedTranscript else { return nil }
-        if let draft = activeSegmentDraft {
+        if case .segmentDraft(let draft) = effectiveTranscriptText {
             transcript.segments[draft.index].text = draft.text
             transcript.fullText = draft.fullText
         }
@@ -47,26 +56,34 @@ struct DocumentState: Sendable {
         activeSegmentDraft?.text
     }
 
+    /// `transcriptText.isEmpty` と同値。セグメント編集中も全文を組み立てずに判定する。
     var isTranscriptTextEmpty: Bool {
-        if isTranscriptTextSyncedToStoredTranscript {
-            if let draft = activeSegmentDraft {
-                return draft.prefix.isEmpty && draft.text.isEmpty && draft.suffix.isEmpty
-            }
-            return storedTranscript?.fullText.isEmpty ?? storedTranscriptText.isEmpty
+        switch effectiveTranscriptText {
+        case .text(let text):
+            return text.isEmpty
+        case .segmentDraft(let draft):
+            return draft.isFullTextEmpty
         }
-        return storedTranscriptText.isEmpty
     }
 }
 
+/// `DocumentState` の表示テキストの取得元。セグメント編集中は全文を必要になるまで組み立てない。
+private enum EffectiveTranscriptText {
+    case text(String)
+    case segmentDraft(ActiveSegmentDraft)
+}
+
 enum DocumentEvent: Sendable {
-    case setTranscriptText(String)
+    /// 文字起こし中の部分結果を表示する。Transcript 保持中は無視し、表示テキストだけが Transcript とずれる経路を作らない。
+    case setPartialTranscriptText(String)
     case setBaselineTranscriptText(String)
     case setEditingTranscript(Bool)
     case restore(Transcript)
     case resetForNewContent
     case prepareTranscription
-    /// `Transcript` は `presentedText` を適用済みであること。同期を二重に行わないよう、このイベントでは再適用しない。
-    case completeTranscription(Transcript, presentedText: String)
+    /// 表示テキストと baseline は `Transcript.fullText` を正本とする。表示用の整形は `Transcript` へ適用してから渡す。
+    case completeTranscription(Transcript)
+    /// 全文編集。Transcript 保持中は `fullText` と `segments` へ同期する。
     case updateFullText(String)
     case updateSegmentText(id: UUID, text: String)
     case commitExport(Transcript)
@@ -95,6 +112,10 @@ private struct ActiveSegmentDraft: Sendable {
         combined.append(contentsOf: suffix)
         return combined
     }
+
+    var isFullTextEmpty: Bool {
+        prefix.isEmpty && text.isEmpty && suffix.isEmpty
+    }
 }
 
 private func containsNonWhitespaceScalar(_ text: String) -> Bool {
@@ -107,20 +128,31 @@ private struct SegmentBoundaryCache: Sendable {
     private(set) var utf8Lengths: [Int]
     private(set) var hasNonWhitespace: [Bool]
     private var nonWhitespacePrefixCounts: [Int]
+    private let canonicalText: String
+    private let canonicalStartOffsets: [Int]
+    private let emptySegmentsAreDeterminate: Bool
     let usesActualFullText: Bool
+
+    var hasIndeterminateEmptySegments: Bool {
+        usesActualFullText && !emptySegmentsAreDeterminate
+    }
 
     init(transcript: Transcript) {
         let segmentTexts = transcript.segments.map(\.text)
         hasNonWhitespace = segmentTexts.map { containsNonWhitespaceScalar($0) }
-        if let locations = transcript.locateSegmentTextOffsets() {
+        let canonical = Transcript.canonicalSegmentTextAndLocations(for: segmentTexts)
+        canonicalText = canonical.text
+        canonicalStartOffsets = canonical.locations.map(\.startUTF8Offset)
+        if let lookup = transcript.locateSegmentTextOffsetsForEditing() {
             baseText = transcript.fullText
             usesActualFullText = true
-            startOffsets = locations.map(\.startUTF8Offset)
-            utf8Lengths = locations.map(\.utf8Length)
+            emptySegmentsAreDeterminate = lookup.emptySegmentsAreDeterminate
+            startOffsets = lookup.locations.map(\.startUTF8Offset)
+            utf8Lengths = lookup.locations.map(\.utf8Length)
         } else {
-            let canonical = Transcript.canonicalSegmentTextAndLocations(for: segmentTexts)
             baseText = canonical.text
             usesActualFullText = false
+            emptySegmentsAreDeterminate = false
             startOffsets = canonical.locations.map(\.startUTF8Offset)
             utf8Lengths = canonical.locations.map(\.utf8Length)
         }
@@ -136,16 +168,21 @@ private struct SegmentBoundaryCache: Sendable {
     func editingContext(
         for index: Int
     ) -> (prefix: Substring, suffix: Substring, replacementLocation: Transcript.SegmentTextLocation?) {
-        let lowerBound = stringIndex(atUTF8Offset: startOffsets[index])
-        let upperBound = stringIndex(atUTF8Offset: startOffsets[index] + utf8Lengths[index])
+        // 非正規形では空セグメントの位置は仮置きなので、空セグメントの編集だけは
+        // 正規形へフォールバックする。空でないセグメントは実際の本文中の位置を保持する。
+        let canUseActualLocation = usesActualFullText && (emptySegmentsAreDeterminate || utf8Lengths[index] > 0)
+        let text = canUseActualLocation ? baseText : canonicalText
+        let offsets = canUseActualLocation ? startOffsets : canonicalStartOffsets
+        let lowerBound = stringIndex(atUTF8Offset: offsets[index], in: text)
+        let upperBound = stringIndex(atUTF8Offset: offsets[index] + utf8Lengths[index], in: text)
         let location =
-            usesActualFullText
+            canUseActualLocation
             ? Transcript.SegmentTextLocation(
-                startUTF8Offset: startOffsets[index],
+                startUTF8Offset: offsets[index],
                 utf8Length: utf8Lengths[index]
             )
             : nil
-        return (baseText[..<lowerBound], baseText[upperBound...], location)
+        return (text[..<lowerBound], text[upperBound...], location)
     }
 
     func prefixHasNonWhitespace(before index: Int) -> Bool {
@@ -179,16 +216,17 @@ private struct SegmentBoundaryCache: Sendable {
         baseText = newFullText
     }
 
-    private func stringIndex(atUTF8Offset offset: Int) -> String.Index {
-        baseText.utf8.index(baseText.utf8.startIndex, offsetBy: offset)
+    private func stringIndex(atUTF8Offset offset: Int, in text: String) -> String.Index {
+        text.utf8.index(text.utf8.startIndex, offsetBy: offset)
     }
 }
 
 enum DocumentReducer {
     static func reduce(_ state: inout DocumentState, event: DocumentEvent) -> DocumentEffect {
         switch event {
-        case .setTranscriptText(let text):
-            return setTranscriptText(&state, text: text)
+        case .setPartialTranscriptText(let text):
+            guard state.storedTranscript == nil else { return .unchanged }
+            return setDisplayedText(&state, text: text)
         case .setBaselineTranscriptText(let text):
             guard state.baselineTranscriptText != text else { return .unchanged }
             state.baselineTranscriptText = text
@@ -197,10 +235,10 @@ enum DocumentReducer {
             guard state.isEditingTranscript != isEditing else { return .unchanged }
             state.isEditingTranscript = isEditing
             return .changed
-        case .restore(let transcript):
+        case .restore(let transcript), .completeTranscription(let transcript):
             setTranscript(&state, transcript: transcript)
             state.baselineTranscriptText = transcript.fullText
-            _ = setTranscriptText(&state, text: transcript.fullText)
+            _ = setDisplayedText(&state, text: transcript.fullText)
             state.isEditingTranscript = !hasPlayableSegments(in: transcript)
             state.hasSegmentTextEdits = false
             return .changed
@@ -209,24 +247,23 @@ enum DocumentReducer {
             state.hasSegmentTextEdits = false
             setTranscript(&state, transcript: nil)
             state.baselineTranscriptText = ""
-            _ = setTranscriptText(&state, text: "")
+            _ = setDisplayedText(&state, text: "")
             return .changed
         case .prepareTranscription:
             state.isEditingTranscript = false
             state.hasSegmentTextEdits = false
-            _ = setTranscriptText(&state, text: "")
+            _ = setDisplayedText(&state, text: "")
             setTranscript(&state, transcript: nil)
             return .changed
-        case .completeTranscription(let transcript, let presentedText):
-            setTranscript(&state, transcript: transcript)
-            state.baselineTranscriptText = presentedText
-            _ = setTranscriptText(&state, text: presentedText)
-            state.isEditingTranscript = !hasPlayableSegments(in: transcript)
-            state.hasSegmentTextEdits = false
-            return .changed
         case .updateFullText(let text):
+            let hadActiveSegmentDraft = state.activeSegmentDraft != nil
             commitActiveSegmentDraftIfNeeded(&state)
-            _ = setTranscriptText(&state, text: text)
+            // TextEditor の Binding と onChange は同じ全文を続けて送るため、Transcript へ同期済みの全文は再適用しない。
+            let isAlreadyApplied =
+                !hadActiveSegmentDraft && state.transcriptText == text
+                && (state.storedTranscript?.fullText ?? text) == text
+            guard !isAlreadyApplied else { return .unchanged }
+            _ = setDisplayedText(&state, text: text)
             guard state.storedTranscript != nil else { return .changed }
             state.storedTranscript?.applyFullTextEdit(text)
             state.segmentBoundaryCache = nil
@@ -236,7 +273,7 @@ enum DocumentReducer {
         case .commitExport(let transcript):
             setTranscript(&state, transcript: transcript)
             state.baselineTranscriptText = transcript.fullText
-            _ = setTranscriptText(&state, text: transcript.fullText)
+            _ = setDisplayedText(&state, text: transcript.fullText)
             state.hasNonEmptyTranscriptText = containsNonWhitespaceScalar(transcript.fullText)
             return .changed
         }
@@ -248,7 +285,7 @@ enum DocumentReducer {
         }
     }
 
-    private static func setTranscriptText(_ state: inout DocumentState, text: String) -> DocumentEffect {
+    private static func setDisplayedText(_ state: inout DocumentState, text: String) -> DocumentEffect {
         let currentText = state.transcriptText
         if text == currentText {
             return .unchanged
@@ -262,11 +299,7 @@ enum DocumentReducer {
 
     private static func setTranscript(_ state: inout DocumentState, transcript: Transcript?) {
         if state.isTranscriptTextSyncedToStoredTranscript {
-            if let draft = state.activeSegmentDraft {
-                state.storedTranscriptText = draft.fullText
-            } else {
-                state.storedTranscriptText = state.storedTranscript?.fullText ?? state.storedTranscriptText
-            }
+            state.storedTranscriptText = state.transcriptText
             state.isTranscriptTextSyncedToStoredTranscript = false
         }
         state.activeSegmentDraft = nil
@@ -328,7 +361,7 @@ enum DocumentReducer {
             preservingLocation: draft.replacementLocation
         )
         state.storedTranscript = storedTranscript
-        if preservedFullTextRange {
+        if preservedFullTextRange, state.segmentBoundaryCache?.hasIndeterminateEmptySegments == false {
             state.segmentBoundaryCache?.replaceSegment(
                 at: draft.index,
                 utf8Length: draft.text.utf8.count,

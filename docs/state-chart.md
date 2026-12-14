@@ -6,7 +6,7 @@ Reducer の Event / Effect を変更した場合は `python3 scripts/generate-st
 
 ## 1. WorkflowReducer（排他制御・進行中操作）
 
-- 対象操作種別（`WorkflowOperationKind`）: `importing, transcription, modelDownload`
+- 対象操作種別（`WorkflowOperationKind`）: `importing, transcription, modelDownload, modelDeletion`
 - Event: `start`, `finish`, `cancel`
 - Effect: `started`, `rejectedBusy`, `finished`, `cancelled`, `ignored`
 
@@ -23,16 +23,17 @@ stateDiagram-v2
 
 ## 2. DocumentReducer（文字起こし本文・セグメント同期）
 
-- Event: `setTranscriptText`, `setBaselineTranscriptText`, `setEditingTranscript`, `restore`, `resetForNewContent`, `prepareTranscription`, `completeTranscription`, `updateFullText`, `updateSegmentText`, `commitExport`
+- Event: `setPartialTranscriptText`, `setBaselineTranscriptText`, `setEditingTranscript`, `restore`, `resetForNewContent`, `prepareTranscription`, `completeTranscription`, `updateFullText`, `updateSegmentText`, `commitExport`
 - Effect: `changed`, `unchanged`
 
 ```mermaid
 stateDiagram-v2
     [*] --> Empty
+    Empty --> Empty : setPartialTranscriptText
     Empty --> Loaded : completeTranscription / restore
     Loaded --> SegmentDraft : updateSegmentText(id, text)
     SegmentDraft --> SegmentDraft : updateSegmentText(same id)
-    SegmentDraft --> Loaded : updateFullText / commitExport / setTranscriptText
+    SegmentDraft --> Loaded : updateFullText / commitExport / completeTranscription / restore
     Loaded --> Empty : prepareTranscription / resetForNewContent
     SegmentDraft --> Empty : prepareTranscription / resetForNewContent
 ```

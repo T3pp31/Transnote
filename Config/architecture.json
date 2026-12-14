@@ -494,7 +494,7 @@
         "as!"
       ],
       "message": "Force operations crash the app on unexpected input instead of surfacing a recoverable error.",
-      "fix": "Model the failure in the type system or throw a typed error. Compile-time-constant regex compilation is the only accepted try! use and must stay in the baseline."
+      "fix": "Model the failure in the type system or throw a typed error. Compile-time-constant regex compilation is the only accepted try! use; record such a permanent exception on that line with an `// architecture-exempt: ARCH-CONC-004 — <reason>` marker instead of adding it to Config/architecture-baseline.json, which stays empty."
     },
     {
       "id": "ARCH-COMMENT-001",

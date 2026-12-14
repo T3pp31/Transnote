@@ -42,9 +42,6 @@ struct AudioImportService: Sendable {
         if isCancelled() {
             throw CancellationError()
         }
-        guard fileManager.fileExists(atPath: sourceURL.path) else {
-            throw AppError.fileNotFound
-        }
 
         let didAccessSource = sourceURL.startAccessingSecurityScopedResource()
         defer {
@@ -53,8 +50,11 @@ struct AudioImportService: Sendable {
             }
         }
 
-        // Sandbox では security-scoped access 開始後に属性を読む。
+        // Sandbox では security-scoped access 開始後に存在確認と属性読み取りを行う。
         // Imports/ 内のファイルも、コピーを省略する前に同じ検証を行う。
+        guard fileManager.fileExists(atPath: sourceURL.path) else {
+            throw AppError.fileNotFound
+        }
         try validateImportFile(at: sourceURL)
         if isCancelled() {
             throw CancellationError()

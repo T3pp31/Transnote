@@ -11,12 +11,16 @@ extension AudioImportServiceTests {
         defer { try? FileManager.default.removeItem(at: sourceRoot) }
 
         let sourceURL = sourceRoot.appendingPathComponent("sample.wav")
-        FileManager.default.createFile(atPath: sourceURL.path, contents: Data("RIFF".utf8))
+        let content = Data("RIFF".utf8)
+        FileManager.default.createFile(atPath: sourceURL.path, contents: content)
 
         let importedURL = try service.importFile(from: sourceURL)
 
         XCTAssertTrue(importedURL.path.hasPrefix(importsRoot.path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: importedURL.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: sourceURL.path), "取り込み後も元ファイルを保持する")
+        XCTAssertEqual(try Data(contentsOf: sourceURL), content, "元ファイルの内容を変更しない")
+        XCTAssertEqual(try Data(contentsOf: importedURL), content, "既定設定のコピーで内容が一致する")
     }
 
     func testImportFileSkipsCopyWhenAlreadyInImportsDirectory() throws {

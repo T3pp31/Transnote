@@ -150,4 +150,82 @@ extension AudioPlayerServiceTests {
         XCTAssertFalse(service.isPlaying)
         XCTAssertFalse(service.hasActiveTimeObserver)
     }
+
+    // 先行セグメントの seek 完了（finished=true）が後から届いても、後者のセグメントの開始位置・終了時刻・
+    // 開始待ち状態を上書きしないこと。実 AVPlayer の seek 完了順序に依存せず、完了処理を同期的に注入して検証する。
+    func testStaleSeekCompletionDoesNotOverrideLatestSegmentState() {
+        service.load(url: tempAudioURL)
+        service.playSegment(start: 0.5, end: 1.0)
+        let staleGeneration = service.playbackGenerationForTesting
+        service.playSegment(start: 2.0, end: 2.5)
+        let currentGeneration = service.playbackGenerationForTesting
+        XCTAssertNotEqual(staleGeneration, currentGeneration, "注入する旧世代は現在世代と異なること")
+        let pendingGenerationBeforeCompletion = service.pendingPlaybackGenerationForTesting
+
+        service.handleSeekCompletion(finished: true, generation: staleGeneration)
+
+        XCTAssertFalse(service.isPlaying, "古い世代の seek 完了で再生を開始してはならない")
+        XCTAssertFalse(service.hasActiveTimeObserver, "古い世代の seek 完了で timeObserver を登録してはならない")
+        XCTAssertEqual(service.pendingStartTimeForTesting, 2.0, "後者のセグメントの開始位置を保持すること")
+        XCTAssertEqual(service.pendingPlaybackGenerationForTesting, pendingGenerationBeforeCompletion)
+        XCTAssertEqual(service.playbackGenerationForTesting, currentGeneration)
+        XCTAssertEqual(service.currentSegmentEndTime, 2.5, "後者のセグメントの終了時刻を保持すること")
+
+        // 現在世代でも、別の seek に割り込まれた完了（finished=false）では開始しないこと。
+        service.handleSeekCompletion(finished: false, generation: currentGeneration)
+
+        XCTAssertFalse(service.isPlaying)
+        XCTAssertFalse(service.hasActiveTimeObserver)
+        XCTAssertEqual(service.pendingStartTimeForTesting, 2.0)
+        XCTAssertEqual(service.pendingPlaybackGenerationForTesting, pendingGenerationBeforeCompletion)
+
+        // 現在世代の完了でだけ再生を開始し、開始待ち状態を解除すること（空振りテストを防ぐ）。
+        service.handleSeekCompletion(finished: true, generation: currentGeneration)
+
+        XCTAssertTrue(service.isPlaying)
+        XCTAssertTrue(service.hasActiveTimeObserver)
+        XCTAssertNil(service.pendingStartTimeForTesting)
+        XCTAssertEqual(service.pendingPlaybackGenerationForTesting, 0)
+        XCTAssertEqual(service.currentSegmentEndTime, 2.5)
+    }
+
+    // 開始位置が異なるセグメントを連続再生し、先行セグメントの seek 完了が後から届いても、
+    // 実再生が後者の開始位置から始まり、後者の終了時刻でだけ完了すること。
+    func testConsecutivePlaySegmentWithDifferentStartsKeepsLatestStartAndEnd() async throws {
+        var firstFinishCount = 0
+        var secondFinishCount = 0
+        service.load(url: tempAudioURL)
+        service.playSegment(start: 0.2, end: 0.6) {
+            firstFinishCount += 1
+        }
+        let staleGeneration = service.playbackGenerationForTesting
+        service.playSegment(start: 2.0, end: 2.6) {
+            secondFinishCount += 1
+        }
+        XCTAssertNotEqual(staleGeneration, service.playbackGenerationForTesting, "注入する旧世代は現在世代と異なること")
+
+        // 後者の開始前に、先行セグメントの seek 完了が遅れて届く。
+        service.handleSeekCompletion(finished: true, generation: staleGeneration)
+        XCTAssertFalse(service.isPlaying)
+        XCTAssertEqual(service.pendingStartTimeForTesting, 2.0)
+
+        let started = await waitUntil(timeout: 3.0) {
+            self.service.isPlaying
+                && self.service.hasActiveTimeObserver
+                && self.service.currentPlaybackTime > 0
+        }
+        XCTAssertTrue(started, "後者のセグメントの再生が開始されること")
+        XCTAssertGreaterThanOrEqual(service.currentPlaybackTime, 1.95, "後者のセグメントの開始位置から再生すること")
+        XCTAssertEqual(service.currentSegmentEndTime, 2.6)
+
+        let completed = await waitUntil(timeout: 3.0) {
+            secondFinishCount > 0
+        }
+        XCTAssertTrue(completed, "後者のセグメント終了時に完了コールバックが発火すること")
+        XCTAssertEqual(secondFinishCount, 1)
+        XCTAssertEqual(firstFinishCount, 0, "先行セグメントの完了コールバックは発火してはならない")
+        XCTAssertGreaterThanOrEqual(service.currentPlaybackTime, 2.6, "後者のセグメントの終了時刻まで再生すること")
+        XCTAssertFalse(service.isPlaying)
+        XCTAssertFalse(service.hasActiveTimeObserver)
+    }
 }

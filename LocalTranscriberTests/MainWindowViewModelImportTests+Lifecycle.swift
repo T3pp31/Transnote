@@ -31,7 +31,8 @@ extension MainWindowViewModelImportTests {
         XCTAssertNil(viewModel.transcriptionTask)
         XCTAssertFalse(viewModel.isBusy)
         XCTAssertEqual(viewModel.transcriptText, "edited text")
-        XCTAssertEqual(viewModel.currentTranscript?.fullText, "existing text")
+        XCTAssertEqual(viewModel.currentTranscript?.fullText, "edited text")
+        XCTAssertEqual(viewModel.baselineTranscriptText, "existing text")
 
         viewModel.applyPendingFileImport()
 

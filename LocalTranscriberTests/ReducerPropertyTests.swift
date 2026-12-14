@@ -88,19 +88,14 @@ final class ReducerPropertyTests: XCTestCase {
         for trial in 0..<20 {
             var state = DocumentState()
             for step in 0..<60 {
-                let action = rng.int(in: 0..<8)
+                let action = rng.int(in: 0..<9)
                 switch action {
                 case 0:
                     let text = samples[rng.int(in: 0..<samples.count)]
-                    _ = DocumentReducer.reduce(&state, event: .setTranscriptText(text))
+                    _ = DocumentReducer.reduce(&state, event: .setPartialTranscriptText(text))
                 case 1:
-                    let count = rng.int(in: 1..<4)
-                    let texts = (0..<count).map { _ in samples[rng.int(in: 0..<samples.count)] }
-                    let transcript = makeTranscript(segmentTexts: texts)
-                    _ = DocumentReducer.reduce(
-                        &state,
-                        event: .completeTranscription(transcript, presentedText: transcript.fullText)
-                    )
+                    let transcript = makeRandomTranscript(rng: &rng, samples: samples)
+                    _ = DocumentReducer.reduce(&state, event: .completeTranscription(transcript))
                 case 2:
                     if let segments = state.displaySegments, !segments.isEmpty {
                         let segment = segments[rng.int(in: 0..<segments.count)]
@@ -118,6 +113,10 @@ final class ReducerPropertyTests: XCTestCase {
                     _ = DocumentReducer.reduce(&state, event: .prepareTranscription)
                 case 6:
                     _ = DocumentReducer.reduce(&state, event: .resetForNewContent)
+                case 7:
+                    // 編集中ドラフトを含む任意の状態から、セグメント数の異なる履歴を復元する。
+                    let transcript = makeRandomTranscript(rng: &rng, samples: samples)
+                    _ = DocumentReducer.reduce(&state, event: .restore(transcript))
                 default:
                     if let current = state.currentTranscript {
                         _ = DocumentReducer.reduce(&state, event: .commitExport(current))
@@ -138,6 +137,14 @@ final class ReducerPropertyTests: XCTestCase {
                     state.transcriptText.isEmpty,
                     "trial=\(trial) step=\(step)"
                 )
+                // 不変条件: Transcript 保持中は表示テキストと Transcript 全文が食い違わない
+                if let transcript = state.currentTranscript {
+                    XCTAssertEqual(
+                        state.transcriptText,
+                        transcript.fullText,
+                        "trial=\(trial) step=\(step) Transcript 保持中は表示テキストと全文が一致すること"
+                    )
+                }
                 if let draftID = state.activeSegmentDraftID {
                     XCTAssertNotNil(state.currentTranscript, "draft がある間は transcript が存在すること")
                     XCTAssertTrue(
@@ -231,6 +238,12 @@ final class ReducerPropertyTests: XCTestCase {
                 }
             }
         }
+    }
+
+    private func makeRandomTranscript(rng: inout SeededRNG, samples: [String]) -> Transcript {
+        let count = rng.int(in: 1..<4)
+        let texts = (0..<count).map { _ in samples[rng.int(in: 0..<samples.count)] }
+        return makeTranscript(segmentTexts: texts)
     }
 
     private func makeTranscript(segmentTexts: [String]) -> Transcript {

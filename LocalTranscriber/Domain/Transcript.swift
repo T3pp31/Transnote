@@ -74,7 +74,7 @@ struct Transcript: Codable, Identifiable, Sendable {
     }
 
     /// `fullText` 内で各セグメント本文が占有する UTF-8 範囲。
-    /// 空セグメントは直前の確定位置に幅 0 で配置する。
+    /// 改行結合の正規形では、空セグメントも区切り改行の間に幅 0 で配置する。
     struct SegmentTextLocation: Sendable {
         let startUTF8Offset: Int
         let utf8Length: Int
@@ -102,26 +102,47 @@ struct Transcript: Codable, Identifiable, Sendable {
     }
 
     /// セグメント本文を `fullText` 内で順に探索し、編集時に本文側だけを置換できる範囲を返す。
-    /// 改行結合と一致する通常形では空セグメントも確定的に配置し、対応付けられない履歴だけ nil を返す。
+    /// 改行結合と一致する通常形では空セグメントも確定的に配置し、対応付けられない履歴は nil を返す。
+    /// 通常形でない本文の空セグメントは挿入位置が一意に決まらないため、同様に nil を返して
+    /// 呼び出し側に改行結合の正規形を再構築させる。
     func locateSegmentTextOffsets() -> [SegmentTextLocation]? {
-        guard !segments.isEmpty else { return [] }
+        locateSegmentTextOffsets(allowingPlaceholderEmptySegments: false)?.locations
+    }
+
+    /// セグメント編集用の位置情報。非正規形では空セグメントに仮の幅 0 位置を入れ、
+    /// 空でないセグメントの位置だけでも本文側の範囲置換へ使えるようにする。
+    /// `emptySegmentsAreDeterminate` が false のとき、空セグメントの位置はプレースホルダなので
+    /// 編集対象が空なら改行結合の正規形側へフォールバックしなければならない。
+    func locateSegmentTextOffsetsForEditing()
+        -> (locations: [SegmentTextLocation], emptySegmentsAreDeterminate: Bool)?
+    {
+        locateSegmentTextOffsets(allowingPlaceholderEmptySegments: true)
+    }
+
+    private func locateSegmentTextOffsets(
+        allowingPlaceholderEmptySegments: Bool
+    ) -> (locations: [SegmentTextLocation], emptySegmentsAreDeterminate: Bool)? {
+        guard !segments.isEmpty else { return ([], true) }
 
         let canonical = Self.canonicalSegmentTextAndLocations(for: segments.map(\.text))
-        if fullText == canonical.text {
-            return canonical.locations
+        if Self.isUTF8Identical(fullText, canonical.text) {
+            return (canonical.locations, true)
         }
 
         var locations: [SegmentTextLocation] = []
         locations.reserveCapacity(segments.count)
         var searchStart = fullText.startIndex
         var currentUTF8Offset = 0
+        var sawEmptySegment = false
         for segment in segments {
             let length = segment.text.utf8.count
             if segment.text.isEmpty {
+                guard allowingPlaceholderEmptySegments else { return nil }
+                sawEmptySegment = true
                 locations.append(SegmentTextLocation(startUTF8Offset: currentUTF8Offset, utf8Length: 0))
                 continue
             }
-            guard let range = fullText.range(of: segment.text, range: searchStart..<fullText.endIndex) else {
+            guard let range = exactUTF8Range(of: segment.text, in: fullText, from: searchStart) else {
                 return nil
             }
             let gap = fullText.utf8.distance(from: searchStart, to: range.lowerBound)
@@ -130,7 +151,7 @@ struct Transcript: Codable, Identifiable, Sendable {
             currentUTF8Offset = startOffset + length
             searchStart = range.upperBound
         }
-        return locations
+        return (locations, !sawEmptySegment)
     }
 
     /// セグメント編集を `segments` と `fullText` の両方へ一度に適用する。
@@ -144,7 +165,7 @@ struct Transcript: Codable, Identifiable, Sendable {
     ) -> Bool {
         guard segments.indices.contains(index) else { return false }
         let oldText = segments[index].text
-        segments[index].text = newText
+        setSegmentText(newText, at: index)
         if let location {
             let utf8Count = fullText.utf8.count
             let startOffset = location.startUTF8Offset
@@ -153,7 +174,8 @@ struct Transcript: Codable, Identifiable, Sendable {
                 let lowerBound = fullText.utf8.index(fullText.utf8.startIndex, offsetBy: startOffset)
                 let upperBound = fullText.utf8.index(lowerBound, offsetBy: length)
                 let replacementRange = lowerBound..<upperBound
-                if fullText[replacementRange] == oldText {
+                let currentText = fullText[replacementRange]
+                if Self.isUTF8Identical(String(currentText), oldText) {
                     fullText.replaceSubrange(replacementRange, with: newText)
                     return true
                 }
@@ -173,13 +195,13 @@ struct Transcript: Codable, Identifiable, Sendable {
         fullText = normalized
         guard !segments.isEmpty else { return }
         if segments.count == 1 {
-            segments[0].text = normalized
+            setSegmentText(normalized, at: 0)
             return
         }
 
         if normalized.isEmpty {
             for index in segments.indices {
-                segments[index].text = ""
+                setSegmentText("", at: index)
             }
             return
         }
@@ -192,13 +214,21 @@ struct Transcript: Codable, Identifiable, Sendable {
         }
     }
 
+    /// 本文が変わるセグメントだけを書き戻す。同じ値の代入でも `segments` の共有バッファが
+    /// 複製（COW）されるため、全件同期の経路でも未変更セグメントには代入しない。
+    /// `segments` の本文を更新する経路では必ずこのヘルパーを使う。
+    private mutating func setSegmentText(_ text: String, at index: Int) {
+        guard !Self.isUTF8Identical(segments[index].text, text) else { return }
+        segments[index].text = text
+    }
+
     private mutating func syncMultilineText(_ lines: [String]) {
         let oldCount = segments.count
         let newCount = lines.count
 
         if newCount == oldCount {
-            for index in 0..<oldCount where segments[index].text != lines[index] {
-                segments[index].text = lines[index]
+            for index in 0..<oldCount {
+                setSegmentText(lines[index], at: index)
             }
             return
         }
@@ -215,6 +245,15 @@ struct Transcript: Codable, Identifiable, Sendable {
             suffix += 1
         }
 
+        // 正規化形式だけが変わったアンカー行も、セグメント本文は編集後のバイト列へ揃える。
+        // 位置の確定には Unicode 上等価な行を使い、保存する表現は UTF-8 完全一致で管理する。
+        for offset in 0..<prefix {
+            setSegmentText(lines[offset], at: offset)
+        }
+        for offset in 0..<suffix {
+            setSegmentText(lines[newCount - suffix + offset], at: oldCount - suffix + offset)
+        }
+
         let oldMidStart = prefix
         let oldMidEnd = oldCount - suffix
         let newMidStart = prefix
@@ -226,51 +265,40 @@ struct Transcript: Codable, Identifiable, Sendable {
             let inserted = lines[newMidStart..<newMidEnd].joined(separator: "\n")
             if prefix > 0 {
                 let existing = segments[prefix - 1].text
-                segments[prefix - 1].text = existing.isEmpty ? inserted : "\(existing)\n\(inserted)"
+                setSegmentText(existing.isEmpty ? inserted : "\(existing)\n\(inserted)", at: prefix - 1)
             } else {
                 let existing = segments[0].text
-                segments[0].text = existing.isEmpty ? inserted : "\(inserted)\n\(existing)"
+                setSegmentText(existing.isEmpty ? inserted : "\(inserted)\n\(existing)", at: 0)
             }
             return
         }
 
         if newMidCount == 0 {
             for index in oldMidStart..<oldMidEnd {
-                segments[index].text = ""
+                setSegmentText("", at: index)
             }
             return
         }
 
         if newMidCount >= oldMidCount {
             for offset in 0..<(oldMidCount - 1) {
-                segments[oldMidStart + offset].text = lines[newMidStart + offset]
+                setSegmentText(lines[newMidStart + offset], at: oldMidStart + offset)
             }
             let remainingStart = newMidStart + oldMidCount - 1
-            segments[oldMidEnd - 1].text = lines[remainingStart..<newMidEnd].joined(separator: "\n")
+            setSegmentText(lines[remainingStart..<newMidEnd].joined(separator: "\n"), at: oldMidEnd - 1)
         } else {
             for offset in 0..<newMidCount {
-                segments[oldMidStart + offset].text = lines[newMidStart + offset]
+                setSegmentText(lines[newMidStart + offset], at: oldMidStart + offset)
             }
             for index in (oldMidStart + newMidCount)..<oldMidEnd {
-                segments[index].text = ""
+                setSegmentText("", at: index)
             }
         }
     }
 
     private mutating func syncSingleLineText(_ text: String) {
         let totalCount = text.count
-        let useTextWeights = segments.contains { !$0.text.isEmpty }
-        var weights: [Double] = []
-        weights.reserveCapacity(segments.count)
-        var totalWeight = 0.0
-        for segment in segments {
-            let weight =
-                useTextWeights
-                ? max(Double(segment.text.count), 1.0)
-                : max(segment.endTime - segment.startTime, 0.001)
-            weights.append(weight)
-            totalWeight += weight
-        }
+        let (weights, totalWeight) = singleLineDistributionWeights()
 
         var cursorIndex = text.startIndex
         var cursorOffset = 0
@@ -278,14 +306,18 @@ struct Transcript: Codable, Identifiable, Sendable {
         for index in segments.indices {
             if index == segments.count - 1 {
                 let slice = cursorIndex < text.endIndex ? text[cursorIndex...] : Substring()
-                segments[index].text = slice.trimmingCharacters(in: .whitespaces)
+                setSegmentText(slice.trimmingCharacters(in: .whitespaces), at: index)
                 break
             }
 
             cumulativeWeight += weights[index]
             let idealOffset = min(
                 totalCount,
-                max(cursorOffset, Int((Double(totalCount) * cumulativeWeight / totalWeight).rounded()))
+                max(
+                    cursorOffset,
+                    Self.idealSplitOffset(
+                        totalCount: totalCount, cumulativeWeight: cumulativeWeight, totalWeight: totalWeight)
+                )
             )
             let idealIndex = text.index(cursorIndex, offsetBy: idealOffset - cursorOffset)
             let boundary = nearestWhitespaceBoundary(
@@ -299,7 +331,7 @@ struct Transcript: Codable, Identifiable, Sendable {
             let splitOffset = boundary?.offset ?? idealOffset
 
             let slice = splitIndex > cursorIndex ? text[cursorIndex..<splitIndex] : Substring()
-            segments[index].text = slice.trimmingCharacters(in: .whitespaces)
+            setSegmentText(slice.trimmingCharacters(in: .whitespaces), at: index)
             cursorIndex = splitIndex
             cursorOffset = splitOffset
             while cursorIndex < text.endIndex && text[cursorIndex].isWhitespace {
@@ -307,6 +339,62 @@ struct Transcript: Codable, Identifiable, Sendable {
                 cursorOffset += 1
             }
         }
+    }
+
+    /// 単一行テキストを各セグメントへ配分する重み。本文があれば文字数、無ければ発話時間を使う。
+    /// 時刻が NaN・無限大や加算オーバーフローで合計が有限の正数にならない場合は均等配分にする。
+    private func singleLineDistributionWeights() -> (weights: [Double], total: Double) {
+        let useTextWeights = segments.contains { !$0.text.isEmpty }
+        var weights: [Double] = []
+        weights.reserveCapacity(segments.count)
+        var totalWeight = 0.0
+        for segment in segments {
+            let weight =
+                useTextWeights
+                ? max(Double(segment.text.count), 1.0)
+                : max(segment.endTime - segment.startTime, 0.001)
+            weights.append(weight)
+            totalWeight += weight
+        }
+        guard totalWeight.isFinite, totalWeight > 0 else {
+            return (Array(repeating: 1.0, count: segments.count), Double(segments.count))
+        }
+        return (weights, totalWeight)
+    }
+
+    /// 累積重みに対応する理想の分割位置（文字数）。`Int` へ変換する前に有限値かつ `0...totalCount` に収める。
+    private static func idealSplitOffset(totalCount: Int, cumulativeWeight: Double, totalWeight: Double) -> Int {
+        var scaled = Double(totalCount) * cumulativeWeight / totalWeight
+        if !scaled.isFinite {
+            // 文字数との積だけがオーバーフローする極端な重みでは、比率を先に求める。
+            scaled = Double(totalCount) * (cumulativeWeight / totalWeight)
+        }
+        guard scaled.isFinite else { return 0 }
+        return Int(min(max(scaled, 0), Double(totalCount)).rounded())
+    }
+
+    private static func isUTF8Identical(_ lhs: String, _ rhs: String) -> Bool {
+        lhs.utf8.count == rhs.utf8.count && lhs.utf8.elementsEqual(rhs.utf8)
+    }
+
+    private func exactUTF8Range(
+        of needle: String,
+        in text: String,
+        from startIndex: String.Index
+    ) -> Range<String.Index>? {
+        guard !needle.isEmpty else { return nil }
+        var searchStart = startIndex
+        while searchStart < text.endIndex {
+            guard let candidate = text.range(of: needle, range: searchStart..<text.endIndex) else {
+                return nil
+            }
+            let matched = text[candidate]
+            if Self.isUTF8Identical(String(matched), needle) {
+                return candidate
+            }
+            searchStart = text.index(after: candidate.lowerBound)
+        }
+        return nil
     }
 
     private func nearestWhitespaceBoundary(

@@ -54,6 +54,32 @@ struct SettingsView: View {
         return "（" + ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) + "）"
     }
 
+    private func refreshSelectedDiskUsage() {
+        if let selected = settings.selectedModel {
+            onRefreshDiskUsage(selected)
+        }
+    }
+
+    private func sectionTitle(_ title: String) -> some View {
+        Text(title)
+            .font(.headline)
+    }
+
+    private func checkboxToggle(title: String, subtitle: String, isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .toggleStyle(.checkbox)
+        .onChange(of: isOn.wrappedValue) { _ in
+            settings.persist()
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             HStack {
@@ -118,15 +144,9 @@ struct SettingsView: View {
                 )
             )
         }
-        .onAppear {
-            if let selected = settings.selectedModel {
-                onRefreshDiskUsage(selected)
-            }
-        }
+        .onAppear(perform: refreshSelectedDiskUsage)
         .onChange(of: modelsRevision) { _ in
-            if let selected = settings.selectedModel {
-                onRefreshDiskUsage(selected)
-            }
+            refreshSelectedDiskUsage()
         }
     }
 
@@ -134,8 +154,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 24) {
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.sectionSpacing) {
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.compactSpacing) {
-                    Text("文字起こしモデル")
-                        .font(.headline)
+                    sectionTitle("文字起こしモデル")
                     Picker("モデル", selection: $settings.selectedModelID) {
                         ForEach(settings.models) { model in
                             Label(
@@ -152,9 +171,7 @@ struct SettingsView: View {
                     .disabled(isBusy)
                     .onChange(of: settings.selectedModelID) { _ in
                         settings.persist()
-                        if let selected = settings.selectedModel {
-                            onRefreshDiskUsage(selected)
-                        }
+                        refreshSelectedDiskUsage()
                     }
                     Text("使用するWhisperモデルを選択します。モデルは別途ダウンロードが必要です。")
                         .font(.caption)
@@ -197,49 +214,42 @@ struct SettingsView: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
-                    }
 
-                    if let selectedModel = settings.selectedModel,
-                        !isModelDownloaded(selectedModel)
-                    {
-                        Button {
-                            onDownloadSelectedModel()
-                        } label: {
-                            Label(
+                        if isModelDownloaded(selected) {
+                            Button {
+                                isConfirmingModelDelete = true
+                            } label: {
+                                Label("このモデルを削除", systemImage: "trash")
+                            }
+                            .buttonStyle(.bordered)
+                            .disabled(isBusy)
+                            .accessibilityLabel("選択中のモデルを削除")
+                        } else {
+                            Button {
+                                onDownloadSelectedModel()
+                            } label: {
+                                Label(
+                                    NSLocalizedString(
+                                        "このモデルをダウンロード",
+                                        comment: "Download selected model from settings"
+                                    ),
+                                    systemImage: "arrow.down.circle"
+                                )
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(!canDownloadSelectedModel)
+                            .accessibilityHint(
                                 NSLocalizedString(
-                                    "このモデルをダウンロード",
-                                    comment: "Download selected model from settings"
-                                ),
-                                systemImage: "arrow.down.circle"
+                                    "選択中のモデルをダウンロードします",
+                                    comment: "Download selected model accessibility hint"
+                                )
                             )
                         }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(!canDownloadSelectedModel)
-                        .accessibilityHint(
-                            NSLocalizedString(
-                                "選択中のモデルをダウンロードします",
-                                comment: "Download selected model accessibility hint"
-                            )
-                        )
-                    }
-
-                    if let selected = settings.selectedModel,
-                        isModelDownloaded(selected)
-                    {
-                        Button {
-                            isConfirmingModelDelete = true
-                        } label: {
-                            Label("このモデルを削除", systemImage: "trash")
-                        }
-                        .buttonStyle(.bordered)
-                        .disabled(isBusy)
-                        .accessibilityLabel("選択中のモデルを削除")
                     }
                 }
 
                 VStack(alignment: .leading, spacing: DesignTokens.Spacing.compactSpacing) {
-                    Text("文字起こし言語")
-                        .font(.headline)
+                    sectionTitle("文字起こし言語")
                     Picker("言語", selection: $settings.selectedLanguageID) {
                         ForEach(settings.languages) { language in
                             Text(language.localizedDisplayName).tag(language.id)
@@ -258,8 +268,7 @@ struct SettingsView: View {
             }
 
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.compactSpacing) {
-                Text("ストレージ管理")
-                    .font(.headline)
+                sectionTitle("ストレージ管理")
                 StorageRow(
                     title: "Imports",
                     category: .imports,
@@ -287,25 +296,14 @@ struct SettingsView: View {
                 )
             }
 
-            Toggle(
+            checkboxToggle(
+                title: "アップデートを自動確認",
+                subtitle: "起動時に最新バージョンを確認します",
                 isOn: $settings.updateCheckEnabled
-            ) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("アップデートを自動確認")
-                    Text("起動時に最新バージョンを確認します")
-
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .toggleStyle(.checkbox)
-            .onChange(of: settings.updateCheckEnabled) { _ in
-                settings.persist()
-            }
+            )
 
             VStack(alignment: .leading, spacing: DesignTokens.Spacing.compactSpacing) {
-                Text("既定のエクスポート形式")
-                    .font(.headline)
+                sectionTitle("既定のエクスポート形式")
                 Picker("形式", selection: $settings.defaultExportFormat) {
                     ForEach(ExportFormat.allCases) { format in
                         Text(format.displayName).tag(format)
@@ -321,20 +319,11 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
-            Toggle(
+            checkboxToggle(
+                title: "VAD（音声区間検出）",
+                subtitle: "無音区間の幻聴を抑制します（WhisperKit 対応モデルのみ）",
                 isOn: $settings.vadEnabled
-            ) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("VAD（音声区間検出）")
-                    Text("無音区間の幻聴を抑制します（WhisperKit 対応モデルのみ）")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .toggleStyle(.checkbox)
-            .onChange(of: settings.vadEnabled) { _ in
-                settings.persist()
-            }
+            )
         }
     }
 }

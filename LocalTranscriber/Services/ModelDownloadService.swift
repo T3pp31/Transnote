@@ -231,7 +231,6 @@ struct ModelDownloadService: Sendable {
                 whisperKitModelName: whisperKitModelName,
                 directoriesBeforeDownload: directoriesBeforeDownload
             )
-            modelAvailability.invalidateCache()
             throw AppError.transcriptionFailed(
                 "モデルのダウンロードは完了しましたが、ファイル構成が不正です: \(path.path)"
             )
@@ -248,7 +247,6 @@ struct ModelDownloadService: Sendable {
                 whisperKitModelName: whisperKitModelName,
                 directoriesBeforeDownload: directoriesBeforeDownload
             )
-            modelAvailability.invalidateCache()
             AppLogger.error(
                 "Model integrity validation failed for \(whisperKitModelName): \(error)",
                 logger: AppLogger.transcription

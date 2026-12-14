@@ -24,12 +24,13 @@ final class MainWindowViewModel: ObservableObject {
 
     var toastAction: ToastAction?
 
+    /// 表示中の本文。書き込みは全文編集として扱い、Transcript 保持中は `fullText` と `segments` へ同期する。
     var transcriptText: String {
         get {
             documentState.transcriptText
         }
         set {
-            applyDocumentEvent(.setTranscriptText(newValue))
+            applyDocumentEvent(.updateFullText(newValue))
         }
     }
 
@@ -227,6 +228,11 @@ final class MainWindowViewModel: ObservableObject {
         workflowState.activeOperation?.kind == .importing
     }
 
+    /// モデル削除中かどうか。削除はキャンセルできないため、他操作の開始だけを抑止する。
+    var isDeletingModel: Bool {
+        workflowState.activeOperation?.kind == .modelDeletion
+    }
+
     var isBusy: Bool {
         workflowState.activeOperation != nil
     }
@@ -266,7 +272,7 @@ final class MainWindowViewModel: ObservableObject {
     }
 
     var canCancel: Bool {
-        isBusy
+        isBusy && !isDeletingModel
     }
 
     var cancelActionAccessibilityLabel: String {
@@ -328,12 +334,34 @@ final class MainWindowViewModel: ObservableObject {
     }
 
     func applyDocumentEvent(_ event: DocumentEvent) {
-        var nextState = documentState
-        let effect = DocumentReducer.reduce(&nextState, event: event)
-        if effect == .changed {
-            objectWillChange.send()
-            documentState = nextState
-        }
+        applyReducer(
+            documentState,
+            event: event,
+            reducer: DocumentReducer.reduce,
+            isChanged: { $0 == .changed },
+            assign: { documentState = $0 }
+        )
+    }
+
+    private func applyReducer<State, Event, Effect>(
+        _ state: State,
+        event: Event,
+        reducer: (inout State, Event) -> Effect,
+        isChanged: (Effect) -> Bool,
+        assign: (State) -> Void
+    ) {
+        var nextState = state
+        let effect = reducer(&nextState, event)
+        guard isChanged(effect) else { return }
+        objectWillChange.send()
+        assign(nextState)
+    }
+
+    /// 進行中操作の終了・キャンセル後に、結果の有無へ対応する待機/完了表示へ戻す。
+    func restoreIdleOrDoneState() {
+        let hasResult = hasTranscript
+        uiState = hasResult ? .done : .idle
+        progressDisplay = hasResult ? .done() : .idle()
     }
 
     @Published var confirmFileImport = false
@@ -366,27 +394,24 @@ final class MainWindowViewModel: ObservableObject {
         }
     }
 
-    /// 現在実行中の操作（ファイル取り込み・モデルダウンロード・文字起こし）をキャンセルする。
-    func cancelActiveOperation() {
-        cancelCurrentOperation()
-    }
-
     func applyFeedbackEvent(_ event: FeedbackEvent) {
-        var nextState = feedbackState
-        let effect = FeedbackReducer.reduce(&nextState, event: event)
-        if effect == .changed {
-            objectWillChange.send()
-            feedbackState = nextState
-        }
+        applyReducer(
+            feedbackState,
+            event: event,
+            reducer: FeedbackReducer.reduce,
+            isChanged: { $0 == .changed },
+            assign: { feedbackState = $0 }
+        )
     }
 
     func applyPlaybackEvent(_ event: PlaybackEvent) {
-        var nextState = playbackState
-        let effect = PlaybackReducer.reduce(&nextState, event: event)
-        if effect == .changed {
-            objectWillChange.send()
-            playbackState = nextState
-        }
+        applyReducer(
+            playbackState,
+            event: event,
+            reducer: PlaybackReducer.reduce,
+            isChanged: { $0 == .changed },
+            assign: { playbackState = $0 }
+        )
     }
 
     func announcePhaseIfNeeded(_ phase: TranscriptionProgressPhase) {

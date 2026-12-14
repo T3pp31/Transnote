@@ -31,36 +31,36 @@ final class AudioFileServiceTests: XCTestCase {
         }
     }
 
-    func testDropFileNameResolverUsesSuggestedNameForExtensionlessTemp() {
+    func testDropImportServiceResolvedFileNameUsesSuggestedNameForExtensionlessTemp() {
         let tempURL = tempRoot.appendingPathComponent("CFNetworkDownload_tmp")
 
-        let resolved = DropFileNameResolver.resolve(
+        let resolved = DropImportService.resolvedFileName(
+            sourceURL: tempURL,
             suggestedName: "recording.m4a",
-            tempURL: tempURL,
             typeIdentifiers: ["public.file-url"]
         )
 
         XCTAssertEqual(resolved, "recording.m4a")
     }
 
-    func testDropFileNameResolverIgnoresPlaceholderSuggestedName() {
+    func testDropImportServiceResolvedFileNameIgnoresPlaceholderSuggestedName() {
         let tempURL = tempRoot.appendingPathComponent("CFNetworkDownload_tmp")
 
-        let resolved = DropFileNameResolver.resolve(
+        let resolved = DropImportService.resolvedFileName(
+            sourceURL: tempURL,
             suggestedName: "file URL",
-            tempURL: tempURL,
             typeIdentifiers: ["public.mpeg-4-audio"]
         )
 
         XCTAssertEqual(resolved, "imported-audio.m4a")
     }
 
-    func testDropFileNameResolverInfersM4AFromTypeIdentifier() {
+    func testDropImportServiceResolvedFileNameInfersM4AFromTypeIdentifier() {
         let tempURL = tempRoot.appendingPathComponent("CFNetworkDownload_tmp")
 
-        let resolved = DropFileNameResolver.resolve(
+        let resolved = DropImportService.resolvedFileName(
+            sourceURL: tempURL,
             suggestedName: nil,
-            tempURL: tempURL,
             typeIdentifiers: ["public.mpeg-4-audio"]
         )
 

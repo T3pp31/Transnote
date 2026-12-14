@@ -46,11 +46,22 @@ extension MainWindowViewModel {
     }
 
     func refreshModelAvailability() {
-        downloadedModelIDs = Set(
-            settings.models
-                .filter { modelAvailability.isDownloaded(whisperKitModelName: $0.whisperKitModelName) }
+        downloadedModelIDs = Self.downloadedModelIDs(models: settings.models, availability: modelAvailability)
+        invalidateModelDiskUsageCache()
+    }
+
+    nonisolated private static func downloadedModelIDs(
+        models: [ModelOption],
+        availability: any ModelAvailabilityChecking
+    ) -> Set<String> {
+        Set(
+            models
+                .filter { availability.isDownloaded(whisperKitModelName: $0.whisperKitModelName) }
                 .map(\.id)
         )
+    }
+
+    private func invalidateModelDiskUsageCache() {
         modelDiskUsageGeneration += 1
         modelDiskUsageTask?.cancel()
         modelDiskUsageTask = nil
@@ -61,22 +72,37 @@ extension MainWindowViewModel {
         downloadedModelIDs.contains(model.id)
     }
 
-    /// 選択中モデルがダウンロード済みの場合に削除する。
+    /// 選択中モデルがダウンロード済みの場合に削除する。再帰削除は MainActor 外で行い、完了まで他操作を抑止する。
     func deleteSelectedModel() {
+        let deletionID = UUID()
         guard let model = settings.selectedModel,
-            isModelDownloaded(model)
+            isModelDownloaded(model),
+            applyWorkflowEvent(.start(kind: .modelDeletion, id: deletionID)) == .started
         else { return }
-        do {
-            try modelDownloadService.deleteModel(whisperKitModelName: model.whisperKitModelName)
-            refreshModelAvailability()
-            showToast(
-                String(
-                    format: NSLocalizedString("モデル「%@」を削除しました", comment: "Model deleted toast"),
-                    model.displayName
+
+        let service = modelDownloadService
+        Task {
+            do {
+                let models = settings.models
+                let availability = modelAvailability
+                try await offMainActor {
+                    try service.deleteModel(whisperKitModelName: model.whisperKitModelName)
+                }
+                let downloadedIDs = await offMainActor {
+                    Self.downloadedModelIDs(models: models, availability: availability)
+                }
+                downloadedModelIDs = downloadedIDs
+                invalidateModelDiskUsageCache()
+                showToast(
+                    String(
+                        format: NSLocalizedString("モデル「%@」を削除しました", comment: "Model deleted toast"),
+                        model.displayName
+                    )
                 )
-            )
-        } catch {
-            handleError(error, context: .general)
+            } catch {
+                handleError(error, context: .general)
+            }
+            _ = applyWorkflowEvent(.finish(kind: .modelDeletion, id: deletionID))
         }
     }
 
@@ -158,9 +184,7 @@ extension MainWindowViewModel {
 
                 refreshModelAvailability()
                 if isActiveWorkflowOperation(.modelDownload, id: downloadID) {
-                    let hasResult = hasTranscript
-                    uiState = hasResult ? .done : .idle
-                    progressDisplay = hasResult ? .done() : .idle()
+                    restoreIdleOrDoneState()
                     announcePhaseIfNeeded(.finished)
                     showToast(modelDownloadSuccessToastMessage())
                     AppLogger.info("Model download completed: \(model.displayName)", logger: AppLogger.transcription)
@@ -194,9 +218,7 @@ extension MainWindowViewModel {
         guard let operationID,
             applyWorkflowEvent(.cancel(kind: .modelDownload, id: operationID)) == .cancelled
         else { return }
-        let hasResult = hasTranscript
-        uiState = hasResult ? .done : .idle
-        progressDisplay = hasResult ? .done() : .idle()
+        restoreIdleOrDoneState()
         lastAnnouncedPhase = nil
         AccessibilityNotification.Announcement(
             NSLocalizedString("処理をキャンセルしました。", comment: "Accessibility announcement for cancellation")

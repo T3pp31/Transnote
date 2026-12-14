@@ -77,7 +77,8 @@ struct ExportService {
         lines.append("## Segments")
         lines.append("")
 
-        for segment in transcript.segments {
+        // 本文の無いセグメント（全文を消去した後など）は、本文と食い違う空行として出さない。
+        for segment in transcript.segments where segmentHasVisibleText(segment.text) {
             let start = formatTimestamp(segment.startTime, separator: UInt8(ascii: "."))
             let end = formatTimestamp(segment.endTime, separator: UInt8(ascii: "."))
             // 続き行が別のリスト・引用・コードブロックを開始しないよう、本文を 1 行に収める。
@@ -85,6 +86,11 @@ struct ExportService {
         }
 
         return lines.joined(separator: "\n")
+    }
+
+    /// 出力形式ごとに差が出ないよう、「本文が無い」判定は改行系の空白も含めて一元化する。
+    private func segmentHasVisibleText(_ text: String) -> Bool {
+        text.unicodeScalars.contains { !CharacterSet.whitespacesAndNewlines.contains($0) }
     }
 
     /// Markdown の見出し・リスト・リンク・打ち消し線・表を壊さないよう、
@@ -333,14 +339,20 @@ struct ExportService {
         var lines: [String] = format.header ?? []
         lines.reserveCapacity(lines.count + segments.count * (format.includeIndex ? 4 : 3))
 
-        for (index, segment) in segments.enumerated() {
+        // 本文が空になるセグメントは空キューとして出さず、SRT の連番も詰める。
+        var cueNumber = 0
+        for segment in segments {
+            guard segmentHasVisibleText(segment.text) else { continue }
+            let text = sanitizeSubtitleText(segment.text, format: format)
+            guard !text.isEmpty else { continue }
+            cueNumber += 1
             let start = formatTimestamp(segment.startTime, separator: format.timestampSeparator)
             let end = formatTimestamp(segment.endTime, separator: format.timestampSeparator)
             if format.includeIndex {
-                lines.append("\(index + 1)")
+                lines.append("\(cueNumber)")
             }
             lines.append("\(start) --> \(end)")
-            lines.append(sanitizeSubtitleText(segment.text, format: format))
+            lines.append(text)
             lines.append("")
         }
 
