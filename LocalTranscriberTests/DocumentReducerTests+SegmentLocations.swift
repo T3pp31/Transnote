@@ -128,4 +128,73 @@ extension DocumentReducerTests {
         XCTAssertEqual(state.transcriptText, "EXTRA\n")
         XCTAssertTrue(state.hasNonEmptyTranscriptText)
     }
+
+    func testSegmentLocationsRemainCachedWhenEditMakesOrderedLocationsAmbiguous() throws {
+        var state = DocumentState()
+        let transcript = Transcript(
+            sourceFileName: "audio.wav",
+            fullText: "a\nb\nx\nEXTRA\nc",
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 10, text: "a"),
+                TranscriptSegment(startTime: 10, endTime: 20, text: "x"),
+                TranscriptSegment(startTime: 20, endTime: 30, text: "c"),
+            ]
+        )
+        _ = DocumentReducer.reduce(&state, event: .restore(transcript))
+        let firstID = try XCTUnwrap(state.currentTranscript?.segments[0].id)
+        let middleID = try XCTUnwrap(state.currentTranscript?.segments[1].id)
+        let lastID = try XCTUnwrap(state.currentTranscript?.segments[2].id)
+
+        _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: middleID, text: "b"))
+        _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: lastID, text: "C"))
+        _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: firstID, text: "a"))
+
+        XCTAssertEqual(state.currentTranscript?.segments.map(\.text), ["a", "b", "C"])
+        XCTAssertEqual(state.currentTranscript?.fullText, "a\nb\nb\nEXTRA\nC")
+    }
+
+    func testClearedDeterminateSegmentCanBeEditedAgainAtSameFullTextPosition() throws {
+        var state = DocumentState()
+        let transcript = Transcript(
+            sourceFileName: "audio.wav",
+            fullText: "a\nEXTRA\nb",
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 10, text: "a"),
+                TranscriptSegment(startTime: 10, endTime: 20, text: ""),
+                TranscriptSegment(startTime: 20, endTime: 30, text: "b"),
+            ]
+        )
+        _ = DocumentReducer.reduce(&state, event: .restore(transcript))
+        let firstID = try XCTUnwrap(state.currentTranscript?.segments[0].id)
+        let lastID = try XCTUnwrap(state.currentTranscript?.segments[2].id)
+
+        _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: lastID, text: ""))
+        _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: firstID, text: "a"))
+        _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: lastID, text: "B"))
+
+        XCTAssertEqual(state.transcriptText, "a\nEXTRA\nB")
+    }
+
+    func testFallbackEditingContextUsesLatestSegmentTextsAfterCommit() throws {
+        var state = DocumentState()
+        let transcript = Transcript(
+            sourceFileName: "audio.wav",
+            fullText: "a\nEXTRA\nb",
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 10, text: "a"),
+                TranscriptSegment(startTime: 10, endTime: 20, text: ""),
+                TranscriptSegment(startTime: 20, endTime: 30, text: "b"),
+            ]
+        )
+        _ = DocumentReducer.reduce(&state, event: .restore(transcript))
+        let firstID = try XCTUnwrap(state.currentTranscript?.segments[0].id)
+        let emptyID = try XCTUnwrap(state.currentTranscript?.segments[1].id)
+        let lastID = try XCTUnwrap(state.currentTranscript?.segments[2].id)
+
+        _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: firstID, text: "A"))
+        _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: lastID, text: "b"))
+        _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: emptyID, text: "X"))
+
+        XCTAssertEqual(state.transcriptText, "A\nX\nb")
+    }
 }
