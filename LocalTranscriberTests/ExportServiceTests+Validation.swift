@@ -56,6 +56,7 @@ extension ExportServiceTests {
         // 再入力時の時刻配分に使うため、セグメントと時刻情報は保持する。
         XCTAssertEqual(transcript.segments.map(\.text), ["", "", ""])
         XCTAssertEqual(transcript.segments.map(\.startTime), [0, 1, 2])
+        XCTAssertEqual(transcript.segments.map(\.endTime), [1, 2, 3])
         XCTAssertEqual(try exportService.content(for: transcript, format: .txt), "")
         XCTAssertEqual(try exportService.content(for: transcript, format: .srt), "")
         XCTAssertEqual(try exportService.content(for: transcript, format: .vtt), "WEBVTT")
@@ -73,21 +74,23 @@ extension ExportServiceTests {
                 TranscriptSegment(startTime: 0, endTime: 1, text: "a"),
                 TranscriptSegment(startTime: 1, endTime: 2, text: ""),
                 TranscriptSegment(startTime: 2, endTime: 3, text: " \t"),
-                TranscriptSegment(startTime: 3, endTime: 4, text: "b"),
+                TranscriptSegment(startTime: 3, endTime: 4, text: "\n"),
+                TranscriptSegment(startTime: 4, endTime: 5, text: "\u{0085}"),
+                TranscriptSegment(startTime: 5, endTime: 6, text: "b"),
             ]
         )
 
         XCTAssertEqual(
             try exportService.content(for: transcript, format: .srt),
-            "1\n00:00:00,000 --> 00:00:01,000\na\n\n2\n00:00:03,000 --> 00:00:04,000\nb"
+            "1\n00:00:00,000 --> 00:00:01,000\na\n\n2\n00:00:05,000 --> 00:00:06,000\nb"
         )
         XCTAssertEqual(
             try exportService.content(for: transcript, format: .vtt),
-            "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\na\n\n00:00:03.000 --> 00:00:04.000\nb"
+            "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\na\n\n00:00:05.000 --> 00:00:06.000\nb"
         )
         let markdown = try exportService.content(for: transcript, format: .markdown)
         let segmentLines = try XCTUnwrap(markdown.components(separatedBy: "## Segments\n\n").last)
-        XCTAssertEqual(segmentLines, "- [00:00:00.000 --> 00:00:01.000] a\n- [00:00:03.000 --> 00:00:04.000] b")
+        XCTAssertEqual(segmentLines, "- [00:00:00.000 --> 00:00:01.000] a\n- [00:00:05.000 --> 00:00:06.000] b")
     }
 
     func testBlankFallbackSegmentIsNotExportedAsEmptyCue() throws {

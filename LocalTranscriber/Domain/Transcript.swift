@@ -106,22 +106,43 @@ struct Transcript: Codable, Identifiable, Sendable {
     /// 通常形でない本文の空セグメントは挿入位置が一意に決まらないため、同様に nil を返して
     /// 呼び出し側に改行結合の正規形を再構築させる。
     func locateSegmentTextOffsets() -> [SegmentTextLocation]? {
-        guard !segments.isEmpty else { return [] }
+        locateSegmentTextOffsets(allowingPlaceholderEmptySegments: false)?.locations
+    }
+
+    /// セグメント編集用の位置情報。非正規形では空セグメントに仮の幅 0 位置を入れ、
+    /// 空でないセグメントの位置だけでも本文側の範囲置換へ使えるようにする。
+    /// `emptySegmentsAreDeterminate` が false のとき、空セグメントの位置はプレースホルダなので
+    /// 編集対象が空なら改行結合の正規形側へフォールバックしなければならない。
+    func locateSegmentTextOffsetsForEditing()
+        -> (locations: [SegmentTextLocation], emptySegmentsAreDeterminate: Bool)?
+    {
+        locateSegmentTextOffsets(allowingPlaceholderEmptySegments: true)
+    }
+
+    private func locateSegmentTextOffsets(
+        allowingPlaceholderEmptySegments: Bool
+    ) -> (locations: [SegmentTextLocation], emptySegmentsAreDeterminate: Bool)? {
+        guard !segments.isEmpty else { return ([], true) }
 
         let canonical = Self.canonicalSegmentTextAndLocations(for: segments.map(\.text))
         if Self.isUTF8Identical(fullText, canonical.text) {
-            return canonical.locations
+            return (canonical.locations, true)
         }
 
         var locations: [SegmentTextLocation] = []
         locations.reserveCapacity(segments.count)
         var searchStart = fullText.startIndex
         var currentUTF8Offset = 0
+        var sawEmptySegment = false
         for segment in segments {
             let length = segment.text.utf8.count
-            guard !segment.text.isEmpty,
-                let range = exactUTF8Range(of: segment.text, in: fullText, from: searchStart)
-            else {
+            if segment.text.isEmpty {
+                guard allowingPlaceholderEmptySegments else { return nil }
+                sawEmptySegment = true
+                locations.append(SegmentTextLocation(startUTF8Offset: currentUTF8Offset, utf8Length: 0))
+                continue
+            }
+            guard let range = exactUTF8Range(of: segment.text, in: fullText, from: searchStart) else {
                 return nil
             }
             let gap = fullText.utf8.distance(from: searchStart, to: range.lowerBound)
@@ -130,7 +151,7 @@ struct Transcript: Codable, Identifiable, Sendable {
             currentUTF8Offset = startOffset + length
             searchStart = range.upperBound
         }
-        return locations
+        return (locations, !sawEmptySegment)
     }
 
     /// セグメント編集を `segments` と `fullText` の両方へ一度に適用する。
@@ -144,7 +165,7 @@ struct Transcript: Codable, Identifiable, Sendable {
     ) -> Bool {
         guard segments.indices.contains(index) else { return false }
         let oldText = segments[index].text
-        segments[index].text = newText
+        setSegmentText(newText, at: index)
         if let location {
             let utf8Count = fullText.utf8.count
             let startOffset = location.startUTF8Offset
@@ -154,7 +175,7 @@ struct Transcript: Codable, Identifiable, Sendable {
                 let upperBound = fullText.utf8.index(lowerBound, offsetBy: length)
                 let replacementRange = lowerBound..<upperBound
                 let currentText = fullText[replacementRange]
-                if currentText.utf8.count == oldText.utf8.count, currentText.utf8.elementsEqual(oldText.utf8) {
+                if Self.isUTF8Identical(String(currentText), oldText) {
                     fullText.replaceSubrange(replacementRange, with: newText)
                     return true
                 }
@@ -195,6 +216,7 @@ struct Transcript: Codable, Identifiable, Sendable {
 
     /// 本文が変わるセグメントだけを書き戻す。同じ値の代入でも `segments` の共有バッファが
     /// 複製（COW）されるため、全件同期の経路でも未変更セグメントには代入しない。
+    /// `segments` の本文を更新する経路では必ずこのヘルパーを使う。
     private mutating func setSegmentText(_ text: String, at index: Int) {
         guard !Self.isUTF8Identical(segments[index].text, text) else { return }
         segments[index].text = text
@@ -367,7 +389,7 @@ struct Transcript: Codable, Identifiable, Sendable {
                 return nil
             }
             let matched = text[candidate]
-            if matched.utf8.count == needle.utf8.count, matched.utf8.elementsEqual(needle.utf8) {
+            if Self.isUTF8Identical(String(matched), needle) {
                 return candidate
             }
             searchStart = text.index(after: candidate.lowerBound)
