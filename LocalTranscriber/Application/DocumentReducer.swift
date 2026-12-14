@@ -107,20 +107,31 @@ private struct SegmentBoundaryCache: Sendable {
     private(set) var utf8Lengths: [Int]
     private(set) var hasNonWhitespace: [Bool]
     private var nonWhitespacePrefixCounts: [Int]
+    private let canonicalText: String
+    private let canonicalStartOffsets: [Int]
+    private let emptySegmentsAreDeterminate: Bool
     let usesActualFullText: Bool
+
+    var hasIndeterminateEmptySegments: Bool {
+        usesActualFullText && !emptySegmentsAreDeterminate
+    }
 
     init(transcript: Transcript) {
         let segmentTexts = transcript.segments.map(\.text)
         hasNonWhitespace = segmentTexts.map { containsNonWhitespaceScalar($0) }
-        if let locations = transcript.locateSegmentTextOffsets() {
+        let canonical = Transcript.canonicalSegmentTextAndLocations(for: segmentTexts)
+        canonicalText = canonical.text
+        canonicalStartOffsets = canonical.locations.map(\.startUTF8Offset)
+        if let lookup = transcript.locateSegmentTextOffsetsForEditing() {
             baseText = transcript.fullText
             usesActualFullText = true
-            startOffsets = locations.map(\.startUTF8Offset)
-            utf8Lengths = locations.map(\.utf8Length)
+            emptySegmentsAreDeterminate = lookup.emptySegmentsAreDeterminate
+            startOffsets = lookup.locations.map(\.startUTF8Offset)
+            utf8Lengths = lookup.locations.map(\.utf8Length)
         } else {
-            let canonical = Transcript.canonicalSegmentTextAndLocations(for: segmentTexts)
             baseText = canonical.text
             usesActualFullText = false
+            emptySegmentsAreDeterminate = false
             startOffsets = canonical.locations.map(\.startUTF8Offset)
             utf8Lengths = canonical.locations.map(\.utf8Length)
         }
@@ -136,16 +147,21 @@ private struct SegmentBoundaryCache: Sendable {
     func editingContext(
         for index: Int
     ) -> (prefix: Substring, suffix: Substring, replacementLocation: Transcript.SegmentTextLocation?) {
-        let lowerBound = stringIndex(atUTF8Offset: startOffsets[index])
-        let upperBound = stringIndex(atUTF8Offset: startOffsets[index] + utf8Lengths[index])
+        // 非正規形では空セグメントの位置は仮置きなので、空セグメントの編集だけは
+        // 正規形へフォールバックする。空でないセグメントは実際の本文中の位置を保持する。
+        let canUseActualLocation = usesActualFullText && (emptySegmentsAreDeterminate || utf8Lengths[index] > 0)
+        let text = canUseActualLocation ? baseText : canonicalText
+        let offsets = canUseActualLocation ? startOffsets : canonicalStartOffsets
+        let lowerBound = stringIndex(atUTF8Offset: offsets[index], in: text)
+        let upperBound = stringIndex(atUTF8Offset: offsets[index] + utf8Lengths[index], in: text)
         let location =
-            usesActualFullText
+            canUseActualLocation
             ? Transcript.SegmentTextLocation(
-                startUTF8Offset: startOffsets[index],
+                startUTF8Offset: offsets[index],
                 utf8Length: utf8Lengths[index]
             )
             : nil
-        return (baseText[..<lowerBound], baseText[upperBound...], location)
+        return (text[..<lowerBound], text[upperBound...], location)
     }
 
     func prefixHasNonWhitespace(before index: Int) -> Bool {
@@ -179,8 +195,8 @@ private struct SegmentBoundaryCache: Sendable {
         baseText = newFullText
     }
 
-    private func stringIndex(atUTF8Offset offset: Int) -> String.Index {
-        baseText.utf8.index(baseText.utf8.startIndex, offsetBy: offset)
+    private func stringIndex(atUTF8Offset offset: Int, in text: String) -> String.Index {
+        text.utf8.index(text.utf8.startIndex, offsetBy: offset)
     }
 }
 
@@ -328,7 +344,7 @@ enum DocumentReducer {
             preservingLocation: draft.replacementLocation
         )
         state.storedTranscript = storedTranscript
-        if preservedFullTextRange {
+        if preservedFullTextRange, state.segmentBoundaryCache?.hasIndeterminateEmptySegments == false {
             state.segmentBoundaryCache?.replaceSegment(
                 at: draft.index,
                 utf8Length: draft.text.utf8.count,

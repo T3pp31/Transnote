@@ -341,6 +341,31 @@ final class DocumentReducerTests: XCTestCase {
         XCTAssertEqual(state.currentTranscript?.fullText, "あ\nえお編集")
     }
 
+    func testNonEmptySegmentEditPreservesExtraFullTextLinesWhenEmptySegmentExists() throws {
+        var state = DocumentState()
+        let transcript = Transcript(
+            sourceFileName: "audio.wav",
+            fullText: "a\nEXTRA\nb",
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 10, text: "a"),
+                TranscriptSegment(startTime: 10, endTime: 20, text: ""),
+                TranscriptSegment(startTime: 20, endTime: 30, text: "b"),
+            ]
+        )
+        _ = DocumentReducer.reduce(&state, event: .restore(transcript))
+        let firstID = try XCTUnwrap(state.currentTranscript?.segments[0].id)
+        let lastID = try XCTUnwrap(state.currentTranscript?.segments[2].id)
+
+        _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: firstID, text: "A"))
+        XCTAssertEqual(state.transcriptText, "A\nEXTRA\nb")
+
+        // 別セグメントへ移って確定しても、Full Text 側だけにある EXTRA 行を失わない。
+        _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: lastID, text: "b"))
+
+        XCTAssertEqual(state.currentTranscript?.segments.map(\.text), ["A", "", "b"])
+        XCTAssertEqual(state.currentTranscript?.fullText, "A\nEXTRA\nb")
+    }
+
     private func synchronized(_ transcript: Transcript, to text: String) -> Transcript {
         var transcript = transcript
         transcript.applyFullTextEdit(text)
