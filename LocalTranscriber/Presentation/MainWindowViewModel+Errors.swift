@@ -45,8 +45,7 @@ extension MainWindowViewModel {
 
     private func restoreCompletedResultAfterDismissingErrorIfNeeded() {
         guard case .error = uiState else { return }
-        uiState = hasTranscript ? .done : .idle
-        progressDisplay = hasTranscript ? .done() : .idle()
+        restoreIdleOrDoneState()
     }
 
     func presentInlineError(
