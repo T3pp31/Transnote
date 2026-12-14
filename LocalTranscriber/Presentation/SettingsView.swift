@@ -60,12 +60,14 @@ struct SettingsView: View {
         }
     }
 
-    private func sectionTitle(_ title: String) -> some View {
+    private func sectionTitle(_ title: LocalizedStringKey) -> some View {
         Text(title)
             .font(.headline)
     }
 
-    private func checkboxToggle(title: String, subtitle: String, isOn: Binding<Bool>) -> some View {
+    private func checkboxToggle(title: LocalizedStringKey, subtitle: LocalizedStringKey, isOn: Binding<Bool>)
+        -> some View
+    {
         Toggle(isOn: isOn) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)

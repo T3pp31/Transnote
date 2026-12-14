@@ -39,6 +39,10 @@ KEY_PATTERNS = (
         r"|confirmationDialog)\(\s*" + _LITERAL
     ),
     re.compile(r"\.accessibilityAction\(\s*named:\s*" + _LITERAL),
+    # LocalizedStringKey を受け取る SettingsView の helper。helper 経由でもキー抽出を省略しない。
+    re.compile(r"(?<![\w.])sectionTitle\(\s*" + _LITERAL),
+    re.compile(r"(?<![\w.])checkboxToggle\(\s*title:\s*" + _LITERAL),
+    re.compile(r"(?<![\w.])subtitle:\s*" + _LITERAL),
 )
 JAPANESE = re.compile(r"[぀-ヿ一-鿿]")
 SWIFT_ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "0": "\0", '"': '"', "'": "'", "\\": "\\"}
@@ -210,11 +214,13 @@ class KeyExtractionTests(unittest.TestCase):
                 'Text(verbatim: "対象外")',
                 'Text("\\(value) は対象外")',
                 "Text(message)",
+                'sectionTitle("セクション")',
+                "checkboxToggle(title: \"タイトル\", subtitle: \"説明\", isOn: flag)",
             ]
         )
         self.assertEqual(
             [key for key, _ in extract_keys(source)],
-            ["キー", "履歴", "破棄", "履歴", "改行を含む\nヘルプ"],
+            ["キー", "履歴", "破棄", "履歴", "改行を含む\nヘルプ", "セクション", "タイトル", "説明"],
         )
 
 
