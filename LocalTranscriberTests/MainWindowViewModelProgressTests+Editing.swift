@@ -81,7 +81,7 @@ extension MainWindowViewModelProgressTests {
             let expectedAfterSegmentEdit =
                 count == 1
                 ? "セグメント編集へ戻る"
-                : "全文編集で長さが変わる 👨‍👩‍👧‍👦セグメント編集へ戻る\n"
+                : "全文編集で長さが変わる 👨‍👩‍👧‍👦\n\nセグメント編集へ戻る"
             XCTAssertEqual(viewModel.transcriptText, expectedAfterSegmentEdit)
             XCTAssertEqual(viewModel.currentTranscript?.fullText, expectedAfterSegmentEdit)
             XCTAssertEqual(viewModel.currentTranscript?.segments[index].text, "セグメント編集へ戻る")
@@ -91,7 +91,7 @@ extension MainWindowViewModelProgressTests {
             let expectedAfterSecondEdit =
                 count == 1
                 ? "もう一文字"
-                : "全文編集で長さが変わる 👨‍👩‍👧‍👦もう一文字\n"
+                : "全文編集で長さが変わる 👨‍👩‍👧‍👦\n\nもう一文字"
             XCTAssertEqual(viewModel.transcriptText, expectedAfterSecondEdit)
             XCTAssertEqual(viewModel.currentTranscript?.fullText, expectedAfterSecondEdit)
             XCTAssertEqual(viewModel.currentTranscript?.segments[index].text, "もう一文字")
