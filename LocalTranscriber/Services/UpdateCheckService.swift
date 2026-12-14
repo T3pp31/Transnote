@@ -9,12 +9,14 @@ struct UpdateCheckService: UpdateChecking {
 
     private static let maxResponseSize = 8 * 1024 * 1024
     private static let cachedReleaseResponseKey = "updateCachedReleaseResponse"
+    /// 既定の確認間隔（秒）。前回確認から 6 時間以内は API を呼ばない。
+    private static let defaultCheckInterval: TimeInterval = 6 * 60 * 60
 
     init(
         config: AppConfig = AppConfig(),
         session: URLSession = URLSession(configuration: .default),
         currentVersionProvider: @escaping @Sendable () -> String = { AppVersion.current() },
-        checkInterval: TimeInterval = 6 * 60 * 60,
+        checkInterval: TimeInterval = defaultCheckInterval,
         defaults: UserDefaults = .standard
     ) {
         self.config = config
@@ -23,9 +25,6 @@ struct UpdateCheckService: UpdateChecking {
         self.checkInterval = checkInterval
         self.defaults = defaults
     }
-
-    /// 確認間隔（秒）。6時間以内は API を呼ばない。
-    private static let minimumCheckInterval: TimeInterval = 6 * 60 * 60
 
     func checkForUpdate() async -> UpdateOffer? {
         guard config.updateCheckEnabled else {
