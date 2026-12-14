@@ -94,14 +94,7 @@ struct TranscriptEditorView: View {
                         .scrollContentBackground(.hidden)
                         .padding(DesignTokens.Spacing.compactSpacing)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                        .background(
-                            RoundedRectangle(cornerRadius: DesignTokens.Corner.inner, style: .continuous)
-                                .fill(Color(NSColor.textBackgroundColor).opacity(0.6))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: DesignTokens.Corner.inner, style: .continuous)
-                                .strokeBorder(DesignTokens.Colors.border(colorScheme), lineWidth: 1)
-                        )
+                        .modifier(TranscriptContentSurface(colorScheme: colorScheme))
                         .focused($isEditorFocused)
                         .accessibilityIdentifier(AccessibilityID.transcriptTextEditor)
                         .onChange(of: text) { newValue in
@@ -176,15 +169,9 @@ struct TranscriptEditorView: View {
                 )
                 .accessibilityIdentifier(AccessibilityID.displayModePicker)
             }
-            if isEditing {
-                copyButton
-                    .keyboardShortcut("c", modifiers: [.command, .shift])
-                    .help("文字起こし結果全体をコピー（⌘⇧C）")
-            } else {
-                copyButton
-                    .keyboardShortcut("c", modifiers: [.command, .shift])
-                    .help("文字起こし結果全体をコピー（⌘⇧C）")
-            }
+            copyButton
+                .keyboardShortcut("c", modifiers: [.command, .shift])
+                .help("文字起こし結果全体をコピー（⌘⇧C）")
         }
     }
 
@@ -213,14 +200,7 @@ struct TranscriptEditorView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(
-            RoundedRectangle(cornerRadius: DesignTokens.Corner.inner, style: .continuous)
-                .fill(Color(NSColor.textBackgroundColor).opacity(0.6))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: DesignTokens.Corner.inner, style: .continuous)
-                .strokeBorder(DesignTokens.Colors.border(colorScheme), lineWidth: 1)
-        )
+        .modifier(TranscriptContentSurface(colorScheme: colorScheme))
     }
 
     private var emptyStateMessage: String {
@@ -262,13 +242,23 @@ struct TranscriptEditorView: View {
         }
         .accessibilityIdentifier(AccessibilityID.segmentPlaybackContainer)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(
-            RoundedRectangle(cornerRadius: DesignTokens.Corner.inner, style: .continuous)
-                .fill(Color(NSColor.textBackgroundColor).opacity(0.6))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: DesignTokens.Corner.inner, style: .continuous)
-                .strokeBorder(DesignTokens.Colors.border(colorScheme), lineWidth: 1)
-        )
+        .modifier(TranscriptContentSurface(colorScheme: colorScheme))
+    }
+}
+
+/// 結果エリア内の本文（テキスト編集・読み取り専用表示・セグメント一覧）に共通する角丸背景と枠線。
+private struct TranscriptContentSurface: ViewModifier {
+    let colorScheme: ColorScheme
+
+    func body(content: Content) -> some View {
+        content
+            .background(
+                RoundedRectangle(cornerRadius: DesignTokens.Corner.inner, style: .continuous)
+                    .fill(Color(NSColor.textBackgroundColor).opacity(0.6))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: DesignTokens.Corner.inner, style: .continuous)
+                    .strokeBorder(DesignTokens.Colors.border(colorScheme), lineWidth: 1)
+            )
     }
 }
