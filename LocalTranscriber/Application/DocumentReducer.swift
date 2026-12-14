@@ -100,8 +100,7 @@ private struct ActiveSegmentDraft: Sendable {
     var text: String
     let prefix: Substring
     let suffix: Substring
-    let prefixHasNonWhitespace: Bool
-    let suffixHasNonWhitespace: Bool
+    let outsideHasNonWhitespace: Bool
     let replacementLocation: Transcript.SegmentTextLocation?
 
     var fullText: String {
@@ -118,61 +117,73 @@ private struct ActiveSegmentDraft: Sendable {
     }
 }
 
-private func containsNonWhitespaceScalar(_ text: String) -> Bool {
-    text.unicodeScalars.contains { !CharacterSet.whitespacesAndNewlines.contains($0) }
+private func nonWhitespaceScalarCount<S: StringProtocol>(_ text: S) -> Int {
+    text.unicodeScalars.count { !CharacterSet.whitespacesAndNewlines.contains($0) }
+}
+
+private func containsNonWhitespaceScalar<S: StringProtocol>(_ text: S) -> Bool {
+    nonWhitespaceScalarCount(text) > 0
 }
 
 private struct SegmentBoundaryCache: Sendable {
     private(set) var baseText: String
     private(set) var startOffsets: [Int]
     private(set) var utf8Lengths: [Int]
-    private(set) var hasNonWhitespace: [Bool]
-    private var nonWhitespacePrefixCounts: [Int]
-    private let canonicalText: String
-    private let canonicalStartOffsets: [Int]
-    private let emptySegmentsAreDeterminate: Bool
+    private(set) var canonicalText: String
+    private(set) var canonicalStartOffsets: [Int]
+    private var locationIsDeterminate: [Bool]
+    private var segmentTexts: [String]
+    private var segmentNonWhitespaceScalarCounts: [Int]
+    private var actualNonWhitespaceScalarCount: Int
+    private var canonicalNonWhitespaceScalarCount: Int
     let usesActualFullText: Bool
 
-    var hasIndeterminateEmptySegments: Bool {
-        usesActualFullText && !emptySegmentsAreDeterminate
-    }
-
     init(transcript: Transcript) {
-        let segmentTexts = transcript.segments.map(\.text)
-        hasNonWhitespace = segmentTexts.map { containsNonWhitespaceScalar($0) }
+        segmentTexts = transcript.segments.map(\.text)
+        segmentNonWhitespaceScalarCounts = segmentTexts.map(nonWhitespaceScalarCount)
+        canonicalNonWhitespaceScalarCount = segmentNonWhitespaceScalarCounts.reduce(0, +)
         let canonical = Transcript.canonicalSegmentTextAndLocations(for: segmentTexts)
         canonicalText = canonical.text
         canonicalStartOffsets = canonical.locations.map(\.startUTF8Offset)
         if let lookup = transcript.locateSegmentTextOffsetsForEditing() {
             baseText = transcript.fullText
             usesActualFullText = true
-            emptySegmentsAreDeterminate = lookup.emptySegmentsAreDeterminate
+            locationIsDeterminate = lookup.locationIsDeterminate
             startOffsets = lookup.locations.map(\.startUTF8Offset)
             utf8Lengths = lookup.locations.map(\.utf8Length)
+            actualNonWhitespaceScalarCount = nonWhitespaceScalarCount(transcript.fullText)
         } else {
             baseText = canonical.text
             usesActualFullText = false
-            emptySegmentsAreDeterminate = false
+            locationIsDeterminate = Array(repeating: false, count: segmentTexts.count)
             startOffsets = canonical.locations.map(\.startUTF8Offset)
             utf8Lengths = canonical.locations.map(\.utf8Length)
+            actualNonWhitespaceScalarCount = canonicalNonWhitespaceScalarCount
         }
-        var counts = [Int](repeating: 0, count: hasNonWhitespace.count + 1)
-        for index in hasNonWhitespace.indices {
-            counts[index + 1] = counts[index] + (hasNonWhitespace[index] ? 1 : 0)
-        }
-        nonWhitespacePrefixCounts = counts
     }
 
     var count: Int { startOffsets.count }
 
     func editingContext(
         for index: Int
-    ) -> (prefix: Substring, suffix: Substring, replacementLocation: Transcript.SegmentTextLocation?) {
-        // 非正規形では空セグメントの位置は仮置きなので、空セグメントの編集だけは
-        // 正規形へフォールバックする。空でないセグメントは実際の本文中の位置を保持する。
-        let canUseActualLocation = usesActualFullText && (emptySegmentsAreDeterminate || utf8Lengths[index] > 0)
-        let text = canUseActualLocation ? baseText : canonicalText
-        let offsets = canUseActualLocation ? startOffsets : canonicalStartOffsets
+    ) -> (
+        prefix: Substring,
+        suffix: Substring,
+        outsideHasNonWhitespace: Bool,
+        replacementLocation: Transcript.SegmentTextLocation?
+    ) {
+        // 位置が分かっているセグメントは実際の本文を範囲置換し、プレースホルダの
+        // 空セグメントだけは最新のセグメント本文から正規形を組み立て直す。
+        let canUseActualLocation = usesActualFullText && locationIsDeterminate[index]
+        let text: String
+        let offsets: [Int]
+        if canUseActualLocation {
+            text = baseText
+            offsets = startOffsets
+        } else {
+            text = canonicalText
+            offsets = canonicalStartOffsets
+        }
         let lowerBound = stringIndex(atUTF8Offset: offsets[index], in: text)
         let upperBound = stringIndex(atUTF8Offset: offsets[index] + utf8Lengths[index], in: text)
         let location =
@@ -182,36 +193,41 @@ private struct SegmentBoundaryCache: Sendable {
                 utf8Length: utf8Lengths[index]
             )
             : nil
-        return (text[..<lowerBound], text[upperBound...], location)
-    }
-
-    func prefixHasNonWhitespace(before index: Int) -> Bool {
-        nonWhitespacePrefixCounts[index] > 0
-    }
-
-    func suffixHasNonWhitespace(after index: Int) -> Bool {
-        nonWhitespacePrefixCounts[nonWhitespacePrefixCounts.count - 1] - nonWhitespacePrefixCounts[index + 1] > 0
+        let totalNonWhitespaceScalarCount =
+            canUseActualLocation ? actualNonWhitespaceScalarCount : canonicalNonWhitespaceScalarCount
+        let outsideHasNonWhitespace =
+            totalNonWhitespaceScalarCount - segmentNonWhitespaceScalarCounts[index] > 0
+        return (text[..<lowerBound], text[upperBound...], outsideHasNonWhitespace, location)
     }
 
     mutating func replaceSegment(
         at index: Int,
-        utf8Length: Int,
-        hasNonWhitespace segmentHasNonWhitespace: Bool,
+        text newSegmentText: String,
         fullText newFullText: String
     ) {
-        let delta = utf8Length - utf8Lengths[index]
+        let oldUTF8Length = utf8Lengths[index]
+        let utf8Length = newSegmentText.utf8.count
+        let delta = utf8Length - oldUTF8Length
+        let canonicalLowerBound = stringIndex(atUTF8Offset: canonicalStartOffsets[index], in: canonicalText)
+        let canonicalUpperBound = stringIndex(
+            atUTF8Offset: canonicalStartOffsets[index] + oldUTF8Length,
+            in: canonicalText
+        )
+        canonicalText.replaceSubrange(canonicalLowerBound..<canonicalUpperBound, with: newSegmentText)
+        let newNonWhitespaceScalarCount = nonWhitespaceScalarCount(newSegmentText)
+        let nonWhitespaceDelta = newNonWhitespaceScalarCount - segmentNonWhitespaceScalarCounts[index]
+        segmentNonWhitespaceScalarCounts[index] = newNonWhitespaceScalarCount
+        actualNonWhitespaceScalarCount += nonWhitespaceDelta
+        canonicalNonWhitespaceScalarCount += nonWhitespaceDelta
         utf8Lengths[index] = utf8Length
+        segmentTexts[index] = newSegmentText
+        // 範囲置換できた位置は、空になった後も確定済みのまま扱える。
+        locationIsDeterminate[index] = true
         if delta != 0 {
             for following in (index + 1)..<startOffsets.count {
                 startOffsets[following] += delta
+                canonicalStartOffsets[following] += delta
             }
-        }
-        if hasNonWhitespace[index] != segmentHasNonWhitespace {
-            let countDelta = segmentHasNonWhitespace ? 1 : -1
-            for countIndex in (index + 1)..<nonWhitespacePrefixCounts.count {
-                nonWhitespacePrefixCounts[countIndex] += countDelta
-            }
-            hasNonWhitespace[index] = segmentHasNonWhitespace
         }
         baseText = newFullText
     }
@@ -315,9 +331,7 @@ enum DocumentReducer {
             state.activeSegmentDraft = draft
             state.hasSegmentTextEdits = true
             state.hasNonEmptyTranscriptText =
-                draft.prefixHasNonWhitespace
-                || draft.suffixHasNonWhitespace
-                || containsNonWhitespaceScalar(text)
+                draft.outsideHasNonWhitespace || containsNonWhitespaceScalar(text)
             return .changed
         }
 
@@ -340,16 +354,13 @@ enum DocumentReducer {
             text: text,
             prefix: editingContext.prefix,
             suffix: editingContext.suffix,
-            prefixHasNonWhitespace: cache.prefixHasNonWhitespace(before: index),
-            suffixHasNonWhitespace: cache.suffixHasNonWhitespace(after: index),
+            outsideHasNonWhitespace: editingContext.outsideHasNonWhitespace,
             replacementLocation: editingContext.replacementLocation
         )
         state.activeSegmentDraft = draft
         state.hasSegmentTextEdits = true
         state.hasNonEmptyTranscriptText =
-            draft.prefixHasNonWhitespace
-            || draft.suffixHasNonWhitespace
-            || containsNonWhitespaceScalar(text)
+            draft.outsideHasNonWhitespace || containsNonWhitespaceScalar(text)
         return .changed
     }
 
@@ -361,11 +372,10 @@ enum DocumentReducer {
             preservingLocation: draft.replacementLocation
         )
         state.storedTranscript = storedTranscript
-        if preservedFullTextRange, state.segmentBoundaryCache?.hasIndeterminateEmptySegments == false {
+        if preservedFullTextRange {
             state.segmentBoundaryCache?.replaceSegment(
                 at: draft.index,
-                utf8Length: draft.text.utf8.count,
-                hasNonWhitespace: containsNonWhitespaceScalar(draft.text),
+                text: draft.text,
                 fullText: storedTranscript.fullText
             )
         } else {

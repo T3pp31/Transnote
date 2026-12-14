@@ -111,47 +111,49 @@ struct Transcript: Codable, Identifiable, Sendable {
 
     /// セグメント編集用の位置情報。非正規形では空セグメントに仮の幅 0 位置を入れ、
     /// 空でないセグメントの位置だけでも本文側の範囲置換へ使えるようにする。
-    /// `emptySegmentsAreDeterminate` が false のとき、空セグメントの位置はプレースホルダなので
-    /// 編集対象が空なら改行結合の正規形側へフォールバックしなければならない。
+    /// `locationIsDeterminate` が false の位置はプレースホルダなので、編集対象が空なら
+    /// 改行結合の正規形側へフォールバックしなければならない。
+    /// 非正規形で空でないセグメントの順序付き対応付けが一意でないときは nil を返す。
     func locateSegmentTextOffsetsForEditing()
-        -> (locations: [SegmentTextLocation], emptySegmentsAreDeterminate: Bool)?
+        -> (locations: [SegmentTextLocation], locationIsDeterminate: [Bool])?
     {
         locateSegmentTextOffsets(allowingPlaceholderEmptySegments: true)
     }
 
     private func locateSegmentTextOffsets(
         allowingPlaceholderEmptySegments: Bool
-    ) -> (locations: [SegmentTextLocation], emptySegmentsAreDeterminate: Bool)? {
-        guard !segments.isEmpty else { return ([], true) }
+    ) -> (locations: [SegmentTextLocation], locationIsDeterminate: [Bool])? {
+        guard !segments.isEmpty else { return ([], []) }
 
         let canonical = Self.canonicalSegmentTextAndLocations(for: segments.map(\.text))
         if Self.isUTF8Identical(fullText, canonical.text) {
-            return (canonical.locations, true)
+            return (canonical.locations, Array(repeating: true, count: segments.count))
         }
 
-        var locations: [SegmentTextLocation] = []
-        locations.reserveCapacity(segments.count)
-        var searchStart = fullText.startIndex
-        var currentUTF8Offset = 0
-        var sawEmptySegment = false
-        for segment in segments {
+        guard let nonemptyMatches = uniqueOrderedNonemptySegmentMatches() else { return nil }
+        let matchesBySegmentIndex = Dictionary(
+            uniqueKeysWithValues: nonemptyMatches.map { ($0.segmentIndex, $0.range) }
+        )
+        var locations = Array(
+            repeating: SegmentTextLocation(startUTF8Offset: 0, utf8Length: 0),
+            count: segments.count
+        )
+        var locationIsDeterminate = Array(repeating: false, count: segments.count)
+        var placeholderUTF8Offset = 0
+        for index in segments.indices {
+            let segment = segments[index]
             let length = segment.text.utf8.count
             if segment.text.isEmpty {
                 guard allowingPlaceholderEmptySegments else { return nil }
-                sawEmptySegment = true
-                locations.append(SegmentTextLocation(startUTF8Offset: currentUTF8Offset, utf8Length: 0))
+                locations[index] = SegmentTextLocation(startUTF8Offset: placeholderUTF8Offset, utf8Length: 0)
                 continue
             }
-            guard let range = exactUTF8Range(of: segment.text, in: fullText, from: searchStart) else {
-                return nil
-            }
-            let gap = fullText.utf8.distance(from: searchStart, to: range.lowerBound)
-            let startOffset = currentUTF8Offset + gap
-            locations.append(SegmentTextLocation(startUTF8Offset: startOffset, utf8Length: length))
-            currentUTF8Offset = startOffset + length
-            searchStart = range.upperBound
+            guard let range = matchesBySegmentIndex[index] else { return nil }
+            locations[index] = SegmentTextLocation(startUTF8Offset: range.lowerBound, utf8Length: length)
+            locationIsDeterminate[index] = true
+            placeholderUTF8Offset = range.upperBound
         }
-        return (locations, !sawEmptySegment)
+        return (locations, locationIsDeterminate)
     }
 
     /// セグメント編集を `segments` と `fullText` の両方へ一度に適用する。
@@ -377,24 +379,81 @@ struct Transcript: Codable, Identifiable, Sendable {
         lhs.utf8.count == rhs.utf8.count && lhs.utf8.elementsEqual(rhs.utf8)
     }
 
-    private func exactUTF8Range(
-        of needle: String,
-        in text: String,
-        from startIndex: String.Index
-    ) -> Range<String.Index>? {
-        guard !needle.isEmpty else { return nil }
-        var searchStart = startIndex
-        while searchStart < text.endIndex {
-            guard let candidate = text.range(of: needle, range: searchStart..<text.endIndex) else {
+    private struct OrderedSegmentMatch {
+        let segmentIndex: Int
+        let range: Range<Int>
+    }
+
+    /// 空でないセグメントを順序どおり重ならずに `fullText` へ対応付け、その配置が 1 通りだけのとき返す。
+    /// 先頭から選ぶ最小配置と末尾から選ぶ最大配置が一致するときだけ一意であり、
+    /// 2 通り以上あれば先頭一致を選ぶ探索が本文だけの重複箇所を誤って編集対象にし得るため拒否する。
+    private func uniqueOrderedNonemptySegmentMatches() -> [OrderedSegmentMatch]? {
+        let fullTextData = Data(fullText.utf8)
+        let needles = segments.enumerated().compactMap { index, segment -> (segmentIndex: Int, data: Data)? in
+            guard !segment.text.isEmpty else { return nil }
+            return (index, Data(segment.text.utf8))
+        }
+        guard !needles.isEmpty else { return [] }
+
+        var characterBoundaryOffsets = [Bool](repeating: false, count: fullText.utf8.count + 1)
+        var characterBoundaryOffset = 0
+        for character in fullText {
+            characterBoundaryOffsets[characterBoundaryOffset] = true
+            characterBoundaryOffset += character.utf8.count
+        }
+        characterBoundaryOffsets[characterBoundaryOffset] = true
+
+        func hasCharacterBoundaries(_ range: Range<Int>) -> Bool {
+            characterBoundaryOffsets[range.lowerBound] && characterBoundaryOffsets[range.upperBound]
+        }
+
+        func forwardRange(of needle: Data, from lowerBound: Int) -> Range<Int>? {
+            var searchStart = lowerBound
+            while searchStart <= fullTextData.count,
+                let candidate = fullTextData.range(of: needle, in: searchStart..<fullTextData.count)
+            {
+                if hasCharacterBoundaries(candidate) { return candidate }
+                searchStart = candidate.lowerBound + 1
+            }
+            return nil
+        }
+
+        func backwardRange(of needle: Data, before upperBound: Int) -> Range<Int>? {
+            var searchEnd = upperBound
+            while searchEnd >= needle.count,
+                let candidate = fullTextData.range(of: needle, options: [.backwards], in: 0..<searchEnd)
+            {
+                if hasCharacterBoundaries(candidate) { return candidate }
+                searchEnd = candidate.upperBound - 1
+            }
+            return nil
+        }
+
+        var forwardRanges: [Range<Int>] = []
+        forwardRanges.reserveCapacity(needles.count)
+        var lowerBound = 0
+        for needle in needles {
+            guard let range = forwardRange(of: needle.data, from: lowerBound) else { return nil }
+            forwardRanges.append(range)
+            lowerBound = range.upperBound
+        }
+
+        var backwardOffsets = Array(repeating: 0, count: needles.count)
+        var upperBound = fullTextData.count
+        for index in needles.indices.reversed() {
+            let needle = needles[index]
+            guard needle.data.count <= upperBound,
+                let range = backwardRange(of: needle.data, before: upperBound)
+            else {
                 return nil
             }
-            let matched = text[candidate]
-            if Self.isUTF8Identical(String(matched), needle) {
-                return candidate
-            }
-            searchStart = text.index(after: candidate.lowerBound)
+            backwardOffsets[index] = range.lowerBound
+            upperBound = range.lowerBound
         }
-        return nil
+        guard zip(forwardRanges, backwardOffsets).allSatisfy({ $0.lowerBound == $1 }) else { return nil }
+        return zip(needles, forwardRanges).map { needle, range in
+            OrderedSegmentMatch(segmentIndex: needle.segmentIndex, range: range)
+        }
     }
 
     private func nearestWhitespaceBoundary(
