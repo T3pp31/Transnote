@@ -371,34 +371,40 @@ extension ExportServiceTests {
     }
 
     func testTimestampsAreZeroPaddedAcrossBoundaries() throws {
-        let cases: [(TimeInterval, String)] = [
-            (0, "00:00:00.000"),
-            (0.001, "00:00:00.001"),
-            (0.01, "00:00:00.010"),
-            (0.1, "00:00:00.100"),
-            (0.999, "00:00:00.999"),
-            (1.0, "00:00:01.000"),
-            (59.999, "00:00:59.999"),
-            (60.0, "00:01:00.000"),
-            (3599.999, "00:59:59.999"),
-            (3600.0, "01:00:00.000"),
-            (359_999.999, "99:59:59.999"),
-            (360_000.0, "100:00:00.000"),
+        let cases: [(TimeInterval, String, String)] = [
+            (0, "00:00:00.000", "00:16:40.000"),
+            (0.001, "00:00:00.001", "00:16:40.001"),
+            (0.01, "00:00:00.010", "00:16:40.010"),
+            (0.1, "00:00:00.100", "00:16:40.100"),
+            (0.999, "00:00:00.999", "00:16:40.999"),
+            (1.0, "00:00:01.000", "00:16:41.000"),
+            (59.999, "00:00:59.999", "00:17:39.999"),
+            (60.0, "00:01:00.000", "00:17:40.000"),
+            (3599.999, "00:59:59.999", "01:16:39.999"),
+            (3600.0, "01:00:00.000", "01:16:40.000"),
+            (359_999.999, "99:59:59.999", "100:16:39.999"),
+            (360_000.0, "100:00:00.000", "100:16:40.000"),
         ]
 
-        for (startTime, expected) in cases {
+        for (startTime, expectedStart, expectedEnd) in cases {
             let transcript = Transcript(
                 sourceFileName: "time.wav",
                 fullText: "text",
-                segments: [TranscriptSegment(startTime: startTime, endTime: startTime + 0.001, text: "text")]
+                segments: [TranscriptSegment(startTime: startTime, endTime: startTime + 1000, text: "text")]
             )
-            let expectedSRT = expected.replacingOccurrences(of: ".", with: ",")
+            let expectedSRTStart = expectedStart.replacingOccurrences(of: ".", with: ",")
+            let expectedSRTEnd = expectedEnd.replacingOccurrences(of: ".", with: ",")
             let srt = try exportService.content(for: transcript, format: .srt)
-            XCTAssertTrue(srt.contains("\(expectedSRT) -->"), "SRT \(startTime): \(srt)")
+            XCTAssertEqual(srt, "1\n\(expectedSRTStart) --> \(expectedSRTEnd)\ntext", "SRT \(startTime)")
             let vtt = try exportService.content(for: transcript, format: .vtt)
-            XCTAssertTrue(vtt.contains("\(expected) -->"), "VTT \(startTime): \(vtt)")
+            XCTAssertEqual(vtt, "WEBVTT\n\n\(expectedStart) --> \(expectedEnd)\ntext", "VTT \(startTime)")
             let markdown = try exportService.content(for: transcript, format: .markdown)
-            XCTAssertTrue(markdown.contains("[\(expected) -->"), "Markdown \(startTime): \(markdown)")
+            XCTAssertEqual(
+                markdown,
+                [
+                    "# Transcript: time.wav", "", "## Full Text", "", "text", "", "## Segments", "",
+                    "- [\(expectedStart) --> \(expectedEnd)] text",
+                ].joined(separator: "\n"), "Markdown \(startTime)")
         }
     }
 

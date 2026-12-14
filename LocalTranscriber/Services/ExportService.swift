@@ -95,13 +95,14 @@ struct ExportService {
         for byte in utf8 {
             switch byte {
             case 0x0A, 0x0D,  // \n, \r
-                0x5C, 0x2A, 0x5F, 0x5B, 0x5D, 0x23, 0x60, 0x7E, 0x7C,  // \ * _ [ ] # ` ~ |
-                0x26, 0x3C, 0x3E, 0x22, 0x27:  // & < > " '
+                0x5C, 0x2A, 0x5F, 0x5B, 0x5D, 0x23, 0x60, 0x7E, 0x7C:  // \ * _ [ ] # ` ~ |
                 needsTransform = true
             default:
-                continue
+                if htmlEntity(for: byte) != nil {
+                    needsTransform = true
+                }
             }
-            break
+            if needsTransform { break }
         }
         guard needsTransform else { return text }
 
@@ -132,10 +133,10 @@ struct ExportService {
             case 0x5C, 0x2A, 0x5F, 0x5B, 0x5D, 0x23, 0x60, 0x7E, 0x7C:
                 output.append(0x5C)  // '\'
                 output.append(byte)
-            case 0x26, 0x3C, 0x3E, 0x22, 0x27:
-                appendHTMLEscapedByte(byte, to: &output)
             default:
-                output.append(byte)
+                if !appendHTMLEscapedByte(byte, to: &output) {
+                    output.append(byte)
+                }
             }
         }
 
@@ -222,15 +223,7 @@ struct ExportService {
     }
 
     private func containsHTMLSpecialByte<S: StringProtocol>(_ text: S) -> Bool {
-        for byte in text.utf8 {
-            switch byte {
-            case 0x26, 0x3C, 0x3E, 0x22, 0x27:  // & < > " '
-                return true
-            default:
-                continue
-            }
-        }
-        return false
+        text.utf8.contains { htmlEntity(for: $0) != nil }
     }
 
     private func escapeHTML<S: StringProtocol>(_ text: S) -> String {
@@ -246,25 +239,29 @@ struct ExportService {
         return String(decoding: output, as: UTF8.self)
     }
 
-    @discardableResult
     private func appendHTMLEscapedByte(
         _ byte: UInt8, to output: inout [UInt8], escapingQuotes: Bool = true
     ) -> Bool {
+        guard let entity = htmlEntity(for: byte, escapingQuotes: escapingQuotes) else { return false }
+        output.append(contentsOf: entity.utf8)
+        return true
+    }
+
+    private func htmlEntity(for byte: UInt8, escapingQuotes: Bool = true) -> String? {
         switch byte {
         case 0x26:  // &
-            output.append(contentsOf: "&amp;".utf8)
+            return "&amp;"
         case 0x3C:  // <
-            output.append(contentsOf: "&lt;".utf8)
+            return "&lt;"
         case 0x3E:  // >
-            output.append(contentsOf: "&gt;".utf8)
+            return "&gt;"
         case 0x22 where escapingQuotes:  // "
-            output.append(contentsOf: "&quot;".utf8)
+            return "&quot;"
         case 0x27 where escapingQuotes:  // '
-            output.append(contentsOf: "&#39;".utf8)
+            return "&#39;"
         default:
-            return false
+            return nil
         }
-        return true
     }
 
     private func exportJSON(_ transcript: Transcript) throws -> String {
@@ -300,8 +297,23 @@ struct ExportService {
             }
         }
 
-        var includeIndex: Bool { self == .srt }
-        var escapeVTTEntities: Bool { self == .vtt }
+        var includeIndex: Bool {
+            switch self {
+            case .srt:
+                return true
+            case .vtt:
+                return false
+            }
+        }
+
+        var escapesHTMLEntities: Bool {
+            switch self {
+            case .srt:
+                return false
+            case .vtt:
+                return true
+            }
+        }
     }
 
     private func exportSRT(_ transcript: Transcript) -> String {
@@ -328,7 +340,7 @@ struct ExportService {
                 lines.append("\(index + 1)")
             }
             lines.append("\(start) --> \(end)")
-            lines.append(sanitizeSubtitleText(segment.text, escapeVTTEntities: format.escapeVTTEntities))
+            lines.append(sanitizeSubtitleText(segment.text, format: format))
             lines.append("")
         }
 
@@ -337,7 +349,7 @@ struct ExportService {
 
     /// SRT/VTT のキュー境界（空行）とタイムスタンプ区切り（`-->`）・制御文字を無害化し、
     /// 1 セグメント = 1 キューを保証する。VTT では WebVTT のタグ・実体記号もエスケープする。
-    private func sanitizeSubtitleText(_ text: String, escapeVTTEntities: Bool) -> String {
+    private func sanitizeSubtitleText(_ text: String, format: SubtitleFormat) -> String {
         let utf8 = text.utf8
         // 改行・制御文字・対象エスケープ文字を一切含まない典型行の高速パス。
         var isSimple = true
@@ -347,7 +359,7 @@ struct ExportService {
                     isSimple = false
                     break
                 }
-            } else if escapeVTTEntities {
+            } else if format.escapesHTMLEntities {
                 if byte == 0x26 || byte == 0x3C || byte == 0x3E {
                     isSimple = false
                     break
@@ -380,7 +392,7 @@ struct ExportService {
                 output.append(0x0A)
             }
             hasEmittedLine = true
-            appendSanitizedSubtitleLine(lineString, escapeVTTEntities: escapeVTTEntities, to: &output)
+            appendSanitizedSubtitleLine(lineString, format: format, to: &output)
         }
 
         var iterator = utf8.makeIterator()
@@ -413,9 +425,9 @@ struct ExportService {
     }
 
     private func appendSanitizedSubtitleLine(
-        _ line: String, escapeVTTEntities: Bool, to output: inout [UInt8]
+        _ line: String, format: SubtitleFormat, to output: inout [UInt8]
     ) {
-        if escapeVTTEntities {
+        if format.escapesHTMLEntities {
             for byte in line.utf8 {
                 if !appendHTMLEscapedByte(byte, to: &output, escapingQuotes: false) {
                     output.append(byte)
