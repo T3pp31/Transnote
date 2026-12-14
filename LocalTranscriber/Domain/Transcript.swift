@@ -403,46 +403,42 @@ struct Transcript: Codable, Identifiable, Sendable {
     }
 
     /// 空でないセグメントを順序どおり重ならずに `fullText` へ対応付ける方法が 1 通りだけか調べる。
-    /// 2 通り以上あれば先頭一致を選ぶ貪欲探索が本文だけの重複箇所を誤って編集対象にし得るため拒否する。
+    /// 先頭から選ぶ最小配置と末尾から選ぶ最大配置が一致するときだけ一意であり、
+    /// 2 通り以上あれば先頭一致を選ぶ探索が本文だけの重複箇所を誤って編集対象にし得るため拒否する。
     private func hasUniqueOrderedNonemptySegmentAssignment() -> Bool {
-        var previous: [(startOffset: Int, endOffset: Int, count: Int)] = []
-        var sawNonemptySegment = false
-        for segment in segments where !segment.text.isEmpty {
-            sawNonemptySegment = true
-            let occurrences = exactUTF8Occurrences(of: segment.text, in: fullText)
-            guard !occurrences.isEmpty else { return false }
-            if previous.isEmpty {
-                previous = occurrences.map { ($0.startOffset, $0.endOffset, 1) }
-                continue
-            }
-            var current: [(startOffset: Int, endOffset: Int, count: Int)] = []
-            var previousIndex = 0
-            var prefixCount = 0
-            for occurrence in occurrences {
-                while previousIndex < previous.count, previous[previousIndex].endOffset <= occurrence.startOffset {
-                    prefixCount = min(2, prefixCount + previous[previousIndex].count)
-                    previousIndex += 1
-                }
-                current.append((occurrence.startOffset, occurrence.endOffset, prefixCount))
-            }
-            previous = current
-        }
-        guard sawNonemptySegment else { return true }
-        return previous.reduce(0) { min(2, $0 + $1.count) } == 1
-    }
+        let fullTextData = Data(fullText.utf8)
+        let needles = segments.filter { !$0.text.isEmpty }.map { Data($0.text.utf8) }
+        guard !needles.isEmpty else { return true }
 
-    private func exactUTF8Occurrences(of needle: String, in text: String) -> [(startOffset: Int, endOffset: Int)] {
-        var occurrences: [(startOffset: Int, endOffset: Int)] = []
-        var searchStart = text.startIndex
-        var searchStartUTF8Offset = 0
-        while let range = exactUTF8Range(of: needle, in: text, from: searchStart) {
-            let startOffset = searchStartUTF8Offset + text.utf8.distance(from: searchStart, to: range.lowerBound)
-            occurrences.append((startOffset, startOffset + needle.utf8.count))
-            let nextSearchStart = text.index(after: range.lowerBound)
-            searchStartUTF8Offset += text.utf8.distance(from: searchStart, to: nextSearchStart)
-            searchStart = nextSearchStart
+        var forwardOffsets: [Int] = []
+        forwardOffsets.reserveCapacity(needles.count)
+        var lowerBound = 0
+        for needle in needles {
+            guard let range = fullTextData.range(of: needle, in: lowerBound..<fullTextData.count) else {
+                return false
+            }
+            forwardOffsets.append(range.lowerBound)
+            lowerBound = range.upperBound
         }
-        return occurrences
+
+        var backwardOffsets = Array(repeating: 0, count: needles.count)
+        var upperBound = fullTextData.count
+        for index in needles.indices.reversed() {
+            let needle = needles[index]
+            guard needle.count <= upperBound else { return false }
+            guard
+                let range = fullTextData.range(
+                    of: needle,
+                    options: [.backwards],
+                    in: 0..<upperBound
+                )
+            else {
+                return false
+            }
+            backwardOffsets[index] = range.lowerBound
+            upperBound = range.lowerBound
+        }
+        return forwardOffsets == backwardOffsets
     }
 
     private func nearestWhitespaceBoundary(
