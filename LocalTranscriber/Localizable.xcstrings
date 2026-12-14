@@ -1039,6 +1039,16 @@
         }
       }
     },
+    "履歴": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History"
+          }
+        }
+      }
+    },
     "履歴はまだありません。": {
       "localizations": {
         "en": {
