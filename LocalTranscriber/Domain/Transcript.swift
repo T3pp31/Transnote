@@ -109,7 +109,7 @@ struct Transcript: Codable, Identifiable, Sendable {
         guard !segments.isEmpty else { return [] }
 
         let canonical = Self.canonicalSegmentTextAndLocations(for: segments.map(\.text))
-        if fullText == canonical.text {
+        if Self.isUTF8Identical(fullText, canonical.text) {
             return canonical.locations
         }
 
@@ -120,7 +120,7 @@ struct Transcript: Codable, Identifiable, Sendable {
         for segment in segments {
             let length = segment.text.utf8.count
             guard !segment.text.isEmpty,
-                let range = fullText.range(of: segment.text, range: searchStart..<fullText.endIndex)
+                let range = exactUTF8Range(of: segment.text, in: fullText, from: searchStart)
             else {
                 return nil
             }
@@ -153,7 +153,8 @@ struct Transcript: Codable, Identifiable, Sendable {
                 let lowerBound = fullText.utf8.index(fullText.utf8.startIndex, offsetBy: startOffset)
                 let upperBound = fullText.utf8.index(lowerBound, offsetBy: length)
                 let replacementRange = lowerBound..<upperBound
-                if fullText[replacementRange] == oldText {
+                let currentText = fullText[replacementRange]
+                if currentText.utf8.count == oldText.utf8.count, currentText.utf8.elementsEqual(oldText.utf8) {
                     fullText.replaceSubrange(replacementRange, with: newText)
                     return true
                 }
@@ -195,7 +196,7 @@ struct Transcript: Codable, Identifiable, Sendable {
     /// 本文が変わるセグメントだけを書き戻す。同じ値の代入でも `segments` の共有バッファが
     /// 複製（COW）されるため、全件同期の経路でも未変更セグメントには代入しない。
     private mutating func setSegmentText(_ text: String, at index: Int) {
-        guard segments[index].text != text else { return }
+        guard !Self.isUTF8Identical(segments[index].text, text) else { return }
         segments[index].text = text
     }
 
@@ -212,12 +213,12 @@ struct Transcript: Codable, Identifiable, Sendable {
 
         // 変更されていない前後行をアンカーし、編集された中央区間のみを更新する。
         var prefix = 0
-        while prefix < oldCount && prefix < newCount && segments[prefix].text == lines[prefix] {
+        while prefix < oldCount && prefix < newCount && Self.isUTF8Identical(segments[prefix].text, lines[prefix]) {
             prefix += 1
         }
         var suffix = 0
         while suffix < (oldCount - prefix) && suffix < (newCount - prefix)
-            && segments[oldCount - 1 - suffix].text == lines[newCount - 1 - suffix]
+            && Self.isUTF8Identical(segments[oldCount - 1 - suffix].text, lines[newCount - 1 - suffix])
         {
             suffix += 1
         }
@@ -339,6 +340,30 @@ struct Transcript: Codable, Identifiable, Sendable {
         }
         guard scaled.isFinite else { return 0 }
         return Int(min(max(scaled, 0), Double(totalCount)).rounded())
+    }
+
+    private static func isUTF8Identical(_ lhs: String, _ rhs: String) -> Bool {
+        lhs.utf8.count == rhs.utf8.count && lhs.utf8.elementsEqual(rhs.utf8)
+    }
+
+    private func exactUTF8Range(
+        of needle: String,
+        in text: String,
+        from startIndex: String.Index
+    ) -> Range<String.Index>? {
+        guard !needle.isEmpty else { return nil }
+        var searchStart = startIndex
+        while searchStart < text.endIndex {
+            guard let candidate = text.range(of: needle, range: searchStart..<text.endIndex) else {
+                return nil
+            }
+            let matched = text[candidate]
+            if matched.utf8.count == needle.utf8.count, matched.utf8.elementsEqual(needle.utf8) {
+                return candidate
+            }
+            searchStart = text.index(after: candidate.lowerBound)
+        }
+        return nil
     }
 
     private func nearestWhitespaceBoundary(

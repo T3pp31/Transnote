@@ -232,6 +232,47 @@ extension TranscriptModelTests {
         XCTAssertEqual(heldSegments.map(\.text), ["一行目", "二行目", "三行目"], "保持中のスナップショットは変更しない")
     }
 
+    func testFullTextEditTracksByteDistinctUnicodeNormalizationForSegmentLocations() {
+        let composed = "\u{00E9}"
+        let decomposed = "e\u{0301}"
+        var transcript = Transcript(
+            sourceFileName: "unicode.wav",
+            fullText: "\(composed)\nend",
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 1, text: composed),
+                TranscriptSegment(startTime: 1, endTime: 2, text: "end"),
+            ]
+        )
+
+        transcript.applyFullTextEdit("\(decomposed)\ninserted\nend")
+
+        let expectedFirstSegment = "\(decomposed)\ninserted"
+        XCTAssertEqual(Array(transcript.segments[0].text.utf8), Array(expectedFirstSegment.utf8))
+        XCTAssertEqual(transcript.segments[1].text, "end")
+
+        let locations = transcript.locateSegmentTextOffsets()
+        let canonical = Transcript.canonicalSegmentTextAndLocations(for: transcript.segments.map(\.text))
+        XCTAssertEqual(locations?.map(\.startUTF8Offset), canonical.locations.map(\.startUTF8Offset))
+        XCTAssertEqual(locations?.map(\.utf8Length), canonical.locations.map(\.utf8Length))
+        XCTAssertTrue(transcript.applySegmentTextEdit(at: 1, newText: "edited", preservingLocation: locations?[1]))
+        XCTAssertEqual(Array(transcript.fullText.utf8), Array("\(decomposed)\ninserted\nedited".utf8))
+    }
+
+    func testSegmentLocationLookupRejectsByteDistinctUnicodeFallbackMatch() {
+        let composed = "\u{00E9}"
+        let decomposed = "e\u{0301}"
+        let transcript = Transcript(
+            sourceFileName: "unicode-mismatch.wav",
+            fullText: "\(composed)\nend",
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 1, text: decomposed),
+                TranscriptSegment(startTime: 1, endTime: 2, text: "end"),
+            ]
+        )
+
+        XCTAssertNil(transcript.locateSegmentTextOffsets())
+    }
+
     func testSegmentEditOnEmptySegmentOfNonCanonicalFullTextRebuildsCanonicalText() {
         var transcript = Transcript(
             sourceFileName: "gap.wav",
