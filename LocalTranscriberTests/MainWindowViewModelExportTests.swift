@@ -355,7 +355,7 @@ final class MainWindowViewModelExportTests: XCTestCase {
         line: UInt = #line
     ) {
         XCTAssertEqual(viewModel.currentTranscript?.id, originalTranscript.id, file: file, line: line)
-        XCTAssertEqual(viewModel.currentTranscript?.fullText, originalTranscript.fullText, file: file, line: line)
+        XCTAssertEqual(viewModel.currentTranscript?.fullText, editedText, file: file, line: line)
         XCTAssertEqual(viewModel.currentTranscript?.updatedAt, originalTranscript.updatedAt, file: file, line: line)
         XCTAssertEqual(viewModel.baselineTranscriptText, originalTranscript.fullText, file: file, line: line)
         XCTAssertEqual(viewModel.transcriptText, editedText, file: file, line: line)

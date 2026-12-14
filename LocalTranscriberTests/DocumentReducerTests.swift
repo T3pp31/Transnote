@@ -9,7 +9,7 @@ final class DocumentReducerTests: XCTestCase {
 
         let effect = DocumentReducer.reduce(
             &state,
-            event: .completeTranscription(synchronized(transcript, to: "presented"), presentedText: "presented")
+            event: .completeTranscription(synchronized(transcript, to: "presented"))
         )
 
         XCTAssertEqual(effect, .changed)
@@ -27,7 +27,7 @@ final class DocumentReducerTests: XCTestCase {
 
         _ = DocumentReducer.reduce(
             &state,
-            event: .completeTranscription(makeTranscript(segmentTexts: []), presentedText: "")
+            event: .completeTranscription(makeTranscript(segmentTexts: []))
         )
 
         XCTAssertEqual(state.displaySegments?.count, 0)
@@ -37,19 +37,19 @@ final class DocumentReducerTests: XCTestCase {
     func testUpdateFullTextSynchronizesTranscriptSegments() {
         var state = DocumentState()
         let transcript = makeTranscript(segmentTexts: ["first", "second"])
-        _ = DocumentReducer.reduce(&state, event: .completeTranscription(transcript, presentedText: "first\nsecond"))
+        _ = DocumentReducer.reduce(&state, event: .completeTranscription(transcript))
 
-        _ = DocumentReducer.reduce(&state, event: .updateFullText("first edited\nsecond"))
+        _ = DocumentReducer.reduce(&state, event: .updateTranscriptText("first edited\nsecond"))
 
         XCTAssertEqual(state.transcriptText, "first edited\nsecond")
         XCTAssertEqual(state.currentTranscript?.fullText, "first edited\nsecond")
         XCTAssertEqual(state.currentTranscript?.segments.map(\.text), ["first edited", "second"])
     }
 
-    func testSegmentDraftEditsFullTextWithoutCopyingTranscriptUntilCommit() throws {
+    func testFullTextEditCommitsDraftAndSynchronizesTranscript() throws {
         var state = DocumentState()
         let transcript = makeTranscript(segmentTexts: ["first", "second"])
-        _ = DocumentReducer.reduce(&state, event: .completeTranscription(transcript, presentedText: "first\nsecond"))
+        _ = DocumentReducer.reduce(&state, event: .completeTranscription(transcript))
         let segmentID = try XCTUnwrap(state.currentTranscript?.segments[0].id)
 
         _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: segmentID, text: "first edit"))
@@ -60,18 +60,18 @@ final class DocumentReducerTests: XCTestCase {
         XCTAssertEqual(state.currentTranscript?.fullText, "first edit\nsecond")
         XCTAssertTrue(state.hasSegmentTextEdits)
 
-        _ = DocumentReducer.reduce(&state, event: .setTranscriptText("replacement"))
+        _ = DocumentReducer.reduce(&state, event: .updateTranscriptText("replacement"))
 
         XCTAssertNil(state.activeSegmentDraftID)
         XCTAssertEqual(state.transcriptText, "replacement")
-        XCTAssertEqual(state.currentTranscript?.segments[0].text, "first edit")
-        XCTAssertEqual(state.currentTranscript?.fullText, "first edit\nsecond")
+        XCTAssertEqual(state.currentTranscript?.segments[0].text, "replace")
+        XCTAssertEqual(state.currentTranscript?.fullText, "replacement")
     }
 
     func testSwitchingSegmentCommitsPreviousDraft() throws {
         var state = DocumentState()
         let transcript = makeTranscript(segmentTexts: ["first", "second"])
-        _ = DocumentReducer.reduce(&state, event: .completeTranscription(transcript, presentedText: "first\nsecond"))
+        _ = DocumentReducer.reduce(&state, event: .completeTranscription(transcript))
         let firstID = try XCTUnwrap(state.currentTranscript?.segments[0].id)
         let secondID = try XCTUnwrap(state.currentTranscript?.segments[1].id)
 
@@ -101,7 +101,7 @@ final class DocumentReducerTests: XCTestCase {
     func testPrepareTranscriptionClearsTranscriptAndEditingStateWhilePreservingBaseline() throws {
         var state = DocumentState()
         let transcript = makeTranscript(segmentTexts: ["first", "second"])
-        _ = DocumentReducer.reduce(&state, event: .completeTranscription(transcript, presentedText: "first\nsecond"))
+        _ = DocumentReducer.reduce(&state, event: .completeTranscription(transcript))
         let firstID = try XCTUnwrap(state.currentTranscript?.segments[0].id)
         _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: firstID, text: "first edit"))
 
@@ -119,13 +119,13 @@ final class DocumentReducerTests: XCTestCase {
     func testCompleteTranscriptionResetsSegmentEditFlag() throws {
         var state = DocumentState()
         let firstTranscript = makeTranscript(segmentTexts: ["first"])
-        _ = DocumentReducer.reduce(&state, event: .completeTranscription(firstTranscript, presentedText: "first"))
+        _ = DocumentReducer.reduce(&state, event: .completeTranscription(firstTranscript))
         let segmentID = try XCTUnwrap(state.currentTranscript?.segments[0].id)
         _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: segmentID, text: "edited"))
         XCTAssertTrue(state.hasSegmentTextEdits)
 
         let nextTranscript = makeTranscript(segmentTexts: ["next"])
-        _ = DocumentReducer.reduce(&state, event: .completeTranscription(nextTranscript, presentedText: "next"))
+        _ = DocumentReducer.reduce(&state, event: .completeTranscription(nextTranscript))
 
         XCTAssertFalse(state.hasSegmentTextEdits)
         XCTAssertNil(state.activeSegmentDraftID)
@@ -144,7 +144,7 @@ final class DocumentReducerTests: XCTestCase {
         _ = DocumentReducer.reduce(
             &state,
             event: .completeTranscription(
-                synchronized(transcript, to: "sanitized text"), presentedText: "sanitized text")
+                synchronized(transcript, to: "sanitized text"))
         )
 
         XCTAssertEqual(state.currentTranscript?.fullText, "sanitized text")
@@ -160,7 +160,7 @@ final class DocumentReducerTests: XCTestCase {
         _ = DocumentReducer.reduce(
             &state,
             event: .completeTranscription(
-                synchronized(transcript, to: "Hello world today"), presentedText: "Hello world today")
+                synchronized(transcript, to: "Hello world today"))
         )
         let secondID = try XCTUnwrap(state.currentTranscript?.segments[1].id)
 
@@ -181,7 +181,7 @@ final class DocumentReducerTests: XCTestCase {
 
         _ = DocumentReducer.reduce(
             &state,
-            event: .completeTranscription(transcript, presentedText: "a b c d e f g h")
+            event: .completeTranscription(transcript)
         )
 
         XCTAssertEqual(state.currentTranscript?.segments.map(\.text), expectedSegments)
@@ -194,11 +194,11 @@ final class DocumentReducerTests: XCTestCase {
 
         _ = DocumentReducer.reduce(
             &state,
-            event: .completeTranscription(transcript, presentedText: "")
+            event: .completeTranscription(transcript)
         )
 
         XCTAssertEqual(state.currentTranscript?.fullText, "")
-        XCTAssertEqual(state.currentTranscript?.segments.map(\.text), ["", ""])
+        XCTAssertEqual(state.currentTranscript?.segments.map(\.text), [])
         XCTAssertTrue(state.isEditingTranscript)
         XCTAssertFalse(state.hasNonEmptyTranscriptText)
     }
@@ -211,13 +211,13 @@ final class DocumentReducerTests: XCTestCase {
         )
         _ = DocumentReducer.reduce(
             &state,
-            event: .completeTranscription(transcript, presentedText: "Hello world")
+            event: .completeTranscription(transcript)
         )
-        _ = DocumentReducer.reduce(&state, event: .updateFullText("Hello\nworld"))
+        _ = DocumentReducer.reduce(&state, event: .updateTranscriptText("Hello\nworld"))
         let secondID = try XCTUnwrap(state.currentTranscript?.segments[1].id)
 
         _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: secondID, text: "Swift"))
-        _ = DocumentReducer.reduce(&state, event: .updateFullText("Hello\nSwift"))
+        _ = DocumentReducer.reduce(&state, event: .updateTranscriptText("Hello\nSwift"))
 
         XCTAssertEqual(state.currentTranscript?.fullText, "Hello\nSwift")
         XCTAssertEqual(state.currentTranscript?.segments.map(\.text), ["Hello", "Swift"])
@@ -227,7 +227,7 @@ final class DocumentReducerTests: XCTestCase {
     func testWhitespaceOnlyTranscriptIsNotExportableContent() {
         var state = DocumentState()
 
-        _ = DocumentReducer.reduce(&state, event: .setTranscriptText("  \n\t"))
+        _ = DocumentReducer.reduce(&state, event: .updateTranscriptText("  \n\t"))
 
         XCTAssertEqual(state.transcriptText, "  \n\t")
         XCTAssertFalse(state.hasNonEmptyTranscriptText)
@@ -236,11 +236,11 @@ final class DocumentReducerTests: XCTestCase {
     func testUpdateFullTextCommitsActiveSegmentDraftEvenWhenVisibleTextIsUnchanged() throws {
         var state = DocumentState()
         let transcript = makeTranscript(segmentTexts: ["first", "second"])
-        _ = DocumentReducer.reduce(&state, event: .completeTranscription(transcript, presentedText: "first\nsecond"))
+        _ = DocumentReducer.reduce(&state, event: .completeTranscription(transcript))
         let firstID = try XCTUnwrap(state.currentTranscript?.segments[0].id)
         _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: firstID, text: "first edit"))
 
-        _ = DocumentReducer.reduce(&state, event: .updateFullText("first edit\nsecond"))
+        _ = DocumentReducer.reduce(&state, event: .updateTranscriptText("first edit\nsecond"))
 
         XCTAssertNil(state.activeSegmentDraftID)
         XCTAssertEqual(state.transcriptText, "first edit\nsecond")
@@ -251,7 +251,7 @@ final class DocumentReducerTests: XCTestCase {
     func testSegmentEditsUpdateNonEmptyContentFlagAcrossPrefixAndSuffix() throws {
         var state = DocumentState()
         let transcript = makeTranscript(segmentTexts: ["first", "second"])
-        _ = DocumentReducer.reduce(&state, event: .completeTranscription(transcript, presentedText: "first\nsecond"))
+        _ = DocumentReducer.reduce(&state, event: .completeTranscription(transcript))
         let firstID = try XCTUnwrap(state.currentTranscript?.segments[0].id)
         let secondID = try XCTUnwrap(state.currentTranscript?.segments[1].id)
 
@@ -267,9 +267,9 @@ final class DocumentReducerTests: XCTestCase {
     func testFullTextEditDoesNotUpdateBaseline() {
         var state = DocumentState()
         let transcript = makeTranscript(segmentTexts: ["first", "second"])
-        _ = DocumentReducer.reduce(&state, event: .completeTranscription(transcript, presentedText: "first\nsecond"))
+        _ = DocumentReducer.reduce(&state, event: .completeTranscription(transcript))
 
-        _ = DocumentReducer.reduce(&state, event: .updateFullText("first edited\nsecond"))
+        _ = DocumentReducer.reduce(&state, event: .updateTranscriptText("first edited\nsecond"))
 
         XCTAssertEqual(state.baselineTranscriptText, "first\nsecond")
     }
@@ -277,7 +277,7 @@ final class DocumentReducerTests: XCTestCase {
     func testCommitExportUpdatesBaselineAndClearsActiveDraft() throws {
         var state = DocumentState()
         let transcript = makeTranscript(segmentTexts: ["first", "second"])
-        _ = DocumentReducer.reduce(&state, event: .completeTranscription(transcript, presentedText: "first\nsecond"))
+        _ = DocumentReducer.reduce(&state, event: .completeTranscription(transcript))
         let firstID = try XCTUnwrap(state.currentTranscript?.segments[0].id)
         _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: firstID, text: "first edit"))
         let exportedTranscript = try XCTUnwrap(state.currentTranscript)
@@ -293,8 +293,8 @@ final class DocumentReducerTests: XCTestCase {
     func testCommitExportSynchronizesStoredTextWithExportedTranscript() throws {
         var state = DocumentState()
         let transcript = makeTranscript(segmentTexts: ["first", "second"])
-        _ = DocumentReducer.reduce(&state, event: .completeTranscription(transcript, presentedText: "first\nsecond"))
-        _ = DocumentReducer.reduce(&state, event: .updateFullText("first edited\nsecond"))
+        _ = DocumentReducer.reduce(&state, event: .completeTranscription(transcript))
+        _ = DocumentReducer.reduce(&state, event: .updateTranscriptText("first edited\nsecond"))
         var exportedTranscript = try XCTUnwrap(state.currentTranscript)
         exportedTranscript.applyFullTextEdit("exported\nsecond")
 
@@ -324,10 +324,30 @@ final class DocumentReducerTests: XCTestCase {
         XCTAssertTrue(playableState.hasNonEmptyTranscriptText)
     }
 
+    func testRestoreDiscardsActiveSegmentDraftAndUsesRestoredTranscript() throws {
+        var state = DocumentState()
+        let original = makeTranscript(segmentTexts: ["original first", "original second"])
+        _ = DocumentReducer.reduce(&state, event: .completeTranscription(original))
+        let draftID = try XCTUnwrap(state.currentTranscript?.segments[0].id)
+        _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: draftID, text: "draft edit"))
+        XCTAssertNotNil(state.activeSegmentDraftID)
+
+        let restored = makeTranscript(segmentTexts: ["restored first", "restored second"])
+        _ = DocumentReducer.reduce(&state, event: .restore(restored))
+
+        XCTAssertNil(state.activeSegmentDraftID)
+        XCTAssertNil(state.activeSegmentDraftText)
+        XCTAssertEqual(state.transcriptText, restored.fullText)
+        XCTAssertEqual(state.baselineTranscriptText, restored.fullText)
+        XCTAssertEqual(state.currentTranscript?.id, restored.id)
+        XCTAssertEqual(state.currentTranscript?.fullText, restored.fullText)
+        XCTAssertEqual(state.currentTranscript?.segments.map(\.text), restored.segments.map(\.text))
+    }
+
     func testJapaneseSegmentEditsKeepUTF8BoundariesAfterCommit() throws {
         var state = DocumentState()
         let transcript = makeTranscript(segmentTexts: ["あいう", "えお"])
-        _ = DocumentReducer.reduce(&state, event: .completeTranscription(transcript, presentedText: "あいう\nえお"))
+        _ = DocumentReducer.reduce(&state, event: .completeTranscription(transcript))
         let firstID = try XCTUnwrap(state.currentTranscript?.segments[0].id)
         let secondID = try XCTUnwrap(state.currentTranscript?.segments[1].id)
 

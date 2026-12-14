@@ -104,6 +104,7 @@ TEST_SOURCES = [
     "LocalTranscriberTests/FeedbackReducerTests.swift",
     "LocalTranscriberTests/ExportServiceTests.swift",
     "LocalTranscriberTests/ExportServiceTests+Format.swift",
+    "LocalTranscriberTests/ExportServiceTests+EmptySegments.swift",
     "LocalTranscriberTests/ExportServiceTests+Validation.swift",
     "LocalTranscriberTests/MainWindowViewModelExportTests.swift",
     "LocalTranscriberTests/TranscriptModelTests.swift",

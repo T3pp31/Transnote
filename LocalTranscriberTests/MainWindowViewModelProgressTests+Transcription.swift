@@ -182,7 +182,7 @@ extension MainWindowViewModelProgressTests {
         try await waitUntil { self.viewModel.uiState == .done }
         XCTAssertEqual(viewModel.transcriptText, "")
         XCTAssertEqual(viewModel.currentTranscript?.fullText, "")
-        XCTAssertEqual(viewModel.currentTranscript?.segments.map(\.text), ["", ""])
+        XCTAssertEqual(viewModel.currentTranscript?.segments.map(\.text), [])
         XCTAssertTrue(viewModel.isEditingTranscript)
     }
 
@@ -356,7 +356,7 @@ extension MainWindowViewModelProgressTests {
             fullText: "完了済み",
             segments: [TranscriptSegment(startTime: 0, endTime: 1, text: "完了済み")]
         )
-        viewModel.applyDocumentEvent(.completeTranscription(transcript, presentedText: "完了済み"))
+        viewModel.applyDocumentEvent(.completeTranscription(transcript))
 
         viewModel.cancelTranscription()
 

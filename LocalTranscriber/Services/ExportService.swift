@@ -77,7 +77,7 @@ struct ExportService {
         lines.append("## Segments")
         lines.append("")
 
-        for segment in transcript.segments {
+        for segment in transcript.segments where containsNonWhitespaceScalar(segment.text) {
             let start = formatTimestamp(segment.startTime, separator: UInt8(ascii: "."))
             let end = formatTimestamp(segment.endTime, separator: UInt8(ascii: "."))
             // 続き行が別のリスト・引用・コードブロックを開始しないよう、本文を 1 行に収める。
@@ -325,10 +325,11 @@ struct ExportService {
     }
 
     private func exportSubtitles(_ transcript: Transcript, format: SubtitleFormat) -> String {
-        let segments =
+        let candidateSegments =
             transcript.segments.isEmpty
             ? [fallbackSegment(for: transcript)]
             : transcript.segments
+        let segments = candidateSegments.filter { containsNonWhitespaceScalar($0.text) }
 
         var lines: [String] = format.header ?? []
         lines.reserveCapacity(lines.count + segments.count * (format.includeIndex ? 4 : 3))

@@ -192,4 +192,61 @@ extension TranscriptModelTests {
         whitespaceOnly.applyFullTextEdit("     ")
         XCTAssertEqual(whitespaceOnly.segments.map(\.text), ["", ""])
     }
+
+    func testApplyFullTextEditToEmptyRemovesEmptySegments() {
+        var transcript = Transcript(
+            sourceFileName: "empty.wav",
+            fullText: "first\nsecond",
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 1, text: "first"),
+                TranscriptSegment(startTime: 1, endTime: 2, text: "second"),
+            ]
+        )
+
+        transcript.applyFullTextEdit("")
+
+        XCTAssertEqual(transcript.fullText, "")
+        XCTAssertTrue(transcript.segments.isEmpty)
+        XCTAssertEqual(
+            Transcript.canonicalSegmentTextAndLocations(for: transcript.segments.map(\.text)).text,
+            transcript.fullText
+        )
+    }
+
+    func testLocateSegmentTextOffsetsRejectsAmbiguousEmptySegmentInNonCanonicalText() {
+        var transcript = Transcript(
+            sourceFileName: "ambiguous.wav",
+            fullText: "a\nb",
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 1, text: "a"),
+                TranscriptSegment(startTime: 1, endTime: 2, text: "b"),
+                TranscriptSegment(startTime: 2, endTime: 3, text: ""),
+            ]
+        )
+
+        XCTAssertNil(transcript.locateSegmentTextOffsets())
+
+        let preserved = transcript.applySegmentTextEdit(at: 2, newText: "c", preservingLocation: nil)
+        XCTAssertFalse(preserved)
+        XCTAssertEqual(transcript.segments.map(\.text), ["a", "b", "c"])
+        XCTAssertEqual(transcript.fullText, "a\nb\nc")
+    }
+
+    func testApplyFullTextEditSingleLineHandlesExtremeTimeWeights() {
+        var transcript = Transcript(
+            sourceFileName: "extreme.wav",
+            fullText: "",
+            segments: [
+                TranscriptSegment(startTime: -1e308, endTime: 1e308, text: ""),
+                TranscriptSegment(startTime: -1e308, endTime: 1e308, text: ""),
+            ]
+        )
+
+        transcript.applyFullTextEdit("hello world")
+
+        XCTAssertEqual(transcript.fullText, "hello world")
+        XCTAssertEqual(transcript.segments.map(\.text).joined(), "helloworld")
+        XCTAssertFalse(transcript.segments[0].text.isEmpty)
+        XCTAssertFalse(transcript.segments[1].text.isEmpty)
+    }
 }

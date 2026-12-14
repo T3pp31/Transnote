@@ -3,7 +3,7 @@ import SwiftUI
 extension MainWindowViewModel {
     /// Full Text 編集内容を currentTranscript の fullText と segments の両方に同期する。
     func updateTranscriptText(_ newText: String) {
-        applyDocumentEvent(.updateFullText(newText))
+        applyDocumentEvent(.updateTranscriptText(newText))
     }
 
     /// セグメントのテキストを更新し、currentTranscript と全文に同期する。

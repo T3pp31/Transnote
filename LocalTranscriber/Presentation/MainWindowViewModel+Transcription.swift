@@ -119,11 +119,14 @@ extension MainWindowViewModel {
                 )
 
                 guard isActiveWorkflowOperation(.transcription, id: job.id) else { return }
-                let presentedText =
-                    TranscriptTextSanitizer.presentableText(from: transcript.fullText)
-                    ?? TranscriptTextSanitizer.sanitize(transcript.fullText)
-                var presentedTranscript = transcript
-                presentedTranscript.applyFullTextEdit(presentedText)
+                let presentedTranscript = await offMainActor { () -> Transcript in
+                    let text =
+                        TranscriptTextSanitizer.presentableText(from: transcript.fullText)
+                        ?? TranscriptTextSanitizer.sanitize(transcript.fullText)
+                    var presentedTranscript = transcript
+                    presentedTranscript.applyFullTextEdit(text)
+                    return presentedTranscript
+                }
                 // エンコードと書き込みは MainActor 外で行うが、完了表示より前に
                 // 保存完了を待つ（完了直後の終了で履歴・復旧データが失われないように）。
                 let store = historyStore
@@ -137,7 +140,7 @@ extension MainWindowViewModel {
                 }
                 guard isActiveWorkflowOperation(.transcription, id: job.id) else { return }
                 // 未編集の完了直後を dirty と誤判定しないよう、表示する本文を基準にする。
-                applyDocumentEvent(.completeTranscription(presentedTranscript, presentedText: presentedText))
+                applyDocumentEvent(.completeTranscription(presentedTranscript))
                 audioPlayer.load(url: file.url)
                 if case .failure(let saveError) = historySaveResult {
                     presentHistorySaveError(saveError)
@@ -226,7 +229,7 @@ extension MainWindowViewModel {
         announcePhaseIfNeeded(update.phase)
     }
 
-    private static func transcriptWithPlaybackSegments(
+    nonisolated private static func transcriptWithPlaybackSegments(
         _ transcript: Transcript,
         audioURL: URL,
         durationLoader: any AudioDurationLoading

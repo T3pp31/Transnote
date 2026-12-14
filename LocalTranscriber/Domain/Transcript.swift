@@ -118,8 +118,7 @@ struct Transcript: Codable, Identifiable, Sendable {
         for segment in segments {
             let length = segment.text.utf8.count
             if segment.text.isEmpty {
-                locations.append(SegmentTextLocation(startUTF8Offset: currentUTF8Offset, utf8Length: 0))
-                continue
+                return nil
             }
             guard let range = fullText.range(of: segment.text, range: searchStart..<fullText.endIndex) else {
                 return nil
@@ -178,9 +177,7 @@ struct Transcript: Codable, Identifiable, Sendable {
         }
 
         if normalized.isEmpty {
-            for index in segments.indices {
-                segments[index].text = ""
-            }
+            segments.removeAll()
             return
         }
 
@@ -243,15 +240,24 @@ struct Transcript: Codable, Identifiable, Sendable {
 
         if newMidCount >= oldMidCount {
             for offset in 0..<(oldMidCount - 1) {
-                segments[oldMidStart + offset].text = lines[newMidStart + offset]
+                let replacement = lines[newMidStart + offset]
+                if segments[oldMidStart + offset].text != replacement {
+                    segments[oldMidStart + offset].text = replacement
+                }
             }
             let remainingStart = newMidStart + oldMidCount - 1
-            segments[oldMidEnd - 1].text = lines[remainingStart..<newMidEnd].joined(separator: "\n")
+            let replacement = lines[remainingStart..<newMidEnd].joined(separator: "\n")
+            if segments[oldMidEnd - 1].text != replacement {
+                segments[oldMidEnd - 1].text = replacement
+            }
         } else {
             for offset in 0..<newMidCount {
-                segments[oldMidStart + offset].text = lines[newMidStart + offset]
+                let replacement = lines[newMidStart + offset]
+                if segments[oldMidStart + offset].text != replacement {
+                    segments[oldMidStart + offset].text = replacement
+                }
             }
-            for index in (oldMidStart + newMidCount)..<oldMidEnd {
+            for index in (oldMidStart + newMidCount)..<oldMidEnd where !segments[index].text.isEmpty {
                 segments[index].text = ""
             }
         }
@@ -263,13 +269,21 @@ struct Transcript: Codable, Identifiable, Sendable {
         var weights: [Double] = []
         weights.reserveCapacity(segments.count)
         var totalWeight = 0.0
+        let maximumElementWeight = Double.greatestFiniteMagnitude / Double(max(segments.count, 1)) / 2
         for segment in segments {
-            let weight =
-                useTextWeights
-                ? max(Double(segment.text.count), 1.0)
-                : max(segment.endTime - segment.startTime, 0.001)
+            let weight: Double
+            if useTextWeights {
+                weight = max(Double(segment.text.count), 1.0)
+            } else {
+                let duration = segment.endTime - segment.startTime
+                weight = duration.isFinite ? min(max(duration, 0.001), maximumElementWeight) : 0.001
+            }
             weights.append(weight)
             totalWeight += weight
+        }
+        if !totalWeight.isFinite || totalWeight <= 0 {
+            weights = [Double](repeating: 1, count: segments.count)
+            totalWeight = Double(segments.count)
         }
 
         var cursorIndex = text.startIndex
@@ -283,9 +297,11 @@ struct Transcript: Codable, Identifiable, Sendable {
             }
 
             cumulativeWeight += weights[index]
+            let ratio = Double(totalCount) * cumulativeWeight / totalWeight
+            let proportionalOffset = ratio.isFinite ? Int(ratio.rounded()) : cursorOffset
             let idealOffset = min(
                 totalCount,
-                max(cursorOffset, Int((Double(totalCount) * cumulativeWeight / totalWeight).rounded()))
+                max(cursorOffset, proportionalOffset)
             )
             let idealIndex = text.index(cursorIndex, offsetBy: idealOffset - cursorOffset)
             let boundary = nearestWhitespaceBoundary(
@@ -299,7 +315,10 @@ struct Transcript: Codable, Identifiable, Sendable {
             let splitOffset = boundary?.offset ?? idealOffset
 
             let slice = splitIndex > cursorIndex ? text[cursorIndex..<splitIndex] : Substring()
-            segments[index].text = slice.trimmingCharacters(in: .whitespaces)
+            let replacement = slice.trimmingCharacters(in: .whitespaces)
+            if segments[index].text != replacement {
+                segments[index].text = replacement
+            }
             cursorIndex = splitIndex
             cursorOffset = splitOffset
             while cursorIndex < text.endIndex && text[cursorIndex].isWhitespace {
@@ -340,4 +359,8 @@ struct Transcript: Codable, Identifiable, Sendable {
         }
         return nil
     }
+}
+
+func containsNonWhitespaceScalar(_ text: String) -> Bool {
+    text.unicodeScalars.contains { !CharacterSet.whitespacesAndNewlines.contains($0) }
 }

@@ -423,7 +423,7 @@ extension ExportServiceTests {
         XCTAssertEqual(try srt("a\r\nb"), header + "a\nb")
         XCTAssertEqual(try srt("a\n\nb"), header + "a\nb")
         XCTAssertEqual(try srt("a\tb"), header + "a\tb")
-        XCTAssertEqual(try srt("\t"), String(header.dropLast()))
+        XCTAssertEqual(try srt("\t"), "")
 
         let vttTranscript = Transcript(
             sourceFileName: "sanitize.wav",

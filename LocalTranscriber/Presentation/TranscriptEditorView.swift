@@ -1,5 +1,27 @@
 import SwiftUI
 
+private struct InnerContentSurface: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        content
+            .background(
+                RoundedRectangle(cornerRadius: DesignTokens.Corner.inner, style: .continuous)
+                    .fill(Color(NSColor.textBackgroundColor).opacity(0.6))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: DesignTokens.Corner.inner, style: .continuous)
+                    .strokeBorder(DesignTokens.Colors.border(colorScheme), lineWidth: 1)
+            )
+    }
+}
+
+extension View {
+    fileprivate func innerContentSurface() -> some View {
+        modifier(InnerContentSurface())
+    }
+}
+
 struct TranscriptEditorView: View {
     @Binding var text: String
     let isEditable: Bool
@@ -16,7 +38,6 @@ struct TranscriptEditorView: View {
     let isSegmentPaused: Bool
     let onStopPlayback: () -> Void
     var needsModelDownload: Bool = false
-    var onTranscriptTextChange: ((String) -> Void)? = nil
     var isTextEmpty: Bool? = nil
     var editingSegmentID: UUID? = nil
     var editingSegmentText: String? = nil
@@ -94,19 +115,9 @@ struct TranscriptEditorView: View {
                         .scrollContentBackground(.hidden)
                         .padding(DesignTokens.Spacing.compactSpacing)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                        .background(
-                            RoundedRectangle(cornerRadius: DesignTokens.Corner.inner, style: .continuous)
-                                .fill(Color(NSColor.textBackgroundColor).opacity(0.6))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: DesignTokens.Corner.inner, style: .continuous)
-                                .strokeBorder(DesignTokens.Colors.border(colorScheme), lineWidth: 1)
-                        )
+                        .innerContentSurface()
                         .focused($isEditorFocused)
                         .accessibilityIdentifier(AccessibilityID.transcriptTextEditor)
-                        .onChange(of: text) { newValue in
-                            onTranscriptTextChange?(newValue)
-                        }
                 } else if hasPlayableSegments, let segments {
                     segmentPlaybackView(segments: segments)
                 } else {
@@ -176,15 +187,9 @@ struct TranscriptEditorView: View {
                 )
                 .accessibilityIdentifier(AccessibilityID.displayModePicker)
             }
-            if isEditing {
-                copyButton
-                    .keyboardShortcut("c", modifiers: [.command, .shift])
-                    .help("文字起こし結果全体をコピー（⌘⇧C）")
-            } else {
-                copyButton
-                    .keyboardShortcut("c", modifiers: [.command, .shift])
-                    .help("文字起こし結果全体をコピー（⌘⇧C）")
-            }
+            copyButton
+                .keyboardShortcut("c", modifiers: [.command, .shift])
+                .help("文字起こし結果全体をコピー（⌘⇧C）")
         }
     }
 
@@ -213,14 +218,7 @@ struct TranscriptEditorView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(
-            RoundedRectangle(cornerRadius: DesignTokens.Corner.inner, style: .continuous)
-                .fill(Color(NSColor.textBackgroundColor).opacity(0.6))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: DesignTokens.Corner.inner, style: .continuous)
-                .strokeBorder(DesignTokens.Colors.border(colorScheme), lineWidth: 1)
-        )
+        .innerContentSurface()
     }
 
     private var emptyStateMessage: String {
@@ -262,13 +260,6 @@ struct TranscriptEditorView: View {
         }
         .accessibilityIdentifier(AccessibilityID.segmentPlaybackContainer)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(
-            RoundedRectangle(cornerRadius: DesignTokens.Corner.inner, style: .continuous)
-                .fill(Color(NSColor.textBackgroundColor).opacity(0.6))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: DesignTokens.Corner.inner, style: .continuous)
-                .strokeBorder(DesignTokens.Colors.border(colorScheme), lineWidth: 1)
-        )
+        .innerContentSurface()
     }
 }

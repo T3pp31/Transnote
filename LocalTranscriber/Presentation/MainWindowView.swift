@@ -252,7 +252,6 @@ struct MainWindowView: View {
             isSegmentPaused: viewModel.isSegmentPaused,
             onStopPlayback: viewModel.stopPlayback,
             needsModelDownload: viewModel.shouldShowModelDownloadButton,
-            onTranscriptTextChange: viewModel.updateTranscriptText,
             isTextEmpty: viewModel.isTranscriptTextEmpty,
             editingSegmentID: viewModel.activeSegmentDraftID,
             editingSegmentText: viewModel.activeSegmentDraftText,

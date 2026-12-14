@@ -99,7 +99,7 @@ extension MainWindowViewModelImportTests {
 
         XCTAssertNil(viewModel.transcriptionTask, "インポート失敗後に旧ファイルの文字起こしを開始しないこと")
         XCTAssertEqual(viewModel.selectedFile, selectedFile)
-        XCTAssertEqual(viewModel.currentTranscript?.fullText, "existing text")
+        XCTAssertEqual(viewModel.currentTranscript?.fullText, "edited text")
         XCTAssertEqual(viewModel.transcriptText, "edited text", "未保存の編集を保持すること")
         XCTAssertTrue(
             FileManager.default.fileExists(atPath: selectedFile.url.path),

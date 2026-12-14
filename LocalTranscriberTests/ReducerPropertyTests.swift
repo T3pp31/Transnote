@@ -88,18 +88,18 @@ final class ReducerPropertyTests: XCTestCase {
         for trial in 0..<20 {
             var state = DocumentState()
             for step in 0..<60 {
-                let action = rng.int(in: 0..<8)
+                let action = rng.int(in: 0..<9)
                 switch action {
                 case 0:
                     let text = samples[rng.int(in: 0..<samples.count)]
-                    _ = DocumentReducer.reduce(&state, event: .setTranscriptText(text))
+                    _ = DocumentReducer.reduce(&state, event: .updateTranscriptText(text))
                 case 1:
                     let count = rng.int(in: 1..<4)
                     let texts = (0..<count).map { _ in samples[rng.int(in: 0..<samples.count)] }
                     let transcript = makeTranscript(segmentTexts: texts)
                     _ = DocumentReducer.reduce(
                         &state,
-                        event: .completeTranscription(transcript, presentedText: transcript.fullText)
+                        event: .completeTranscription(transcript)
                     )
                 case 2:
                     if let segments = state.displaySegments, !segments.isEmpty {
@@ -111,13 +111,17 @@ final class ReducerPropertyTests: XCTestCase {
                     }
                 case 3:
                     let newText = samples[rng.int(in: 0..<samples.count)]
-                    _ = DocumentReducer.reduce(&state, event: .updateFullText(newText))
+                    _ = DocumentReducer.reduce(&state, event: .updateTranscriptText(newText))
                 case 4:
                     _ = DocumentReducer.reduce(&state, event: .setEditingTranscript(rng.bool()))
                 case 5:
                     _ = DocumentReducer.reduce(&state, event: .prepareTranscription)
                 case 6:
                     _ = DocumentReducer.reduce(&state, event: .resetForNewContent)
+                case 7:
+                    let count = rng.int(in: 1..<4)
+                    let texts = (0..<count).map { _ in samples[rng.int(in: 0..<samples.count)] }
+                    _ = DocumentReducer.reduce(&state, event: .restore(makeTranscript(segmentTexts: texts)))
                 default:
                     if let current = state.currentTranscript {
                         _ = DocumentReducer.reduce(&state, event: .commitExport(current))

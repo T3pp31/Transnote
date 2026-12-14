@@ -12,14 +12,31 @@ struct DocumentState: Sendable {
     fileprivate var activeSegmentDraft: ActiveSegmentDraft?
     fileprivate var segmentBoundaryCache: SegmentBoundaryCache?
 
-    var transcriptText: String {
+    private enum EffectiveTranscriptContent: Sendable {
+        case standaloneText(String)
+        case transcriptFullText(String)
+        case segmentDraft(ActiveSegmentDraft)
+    }
+
+    private var effectiveTranscriptContent: EffectiveTranscriptContent {
         if isTranscriptTextSyncedToStoredTranscript {
             if let draft = activeSegmentDraft {
-                return draft.fullText
+                return .segmentDraft(draft)
             }
-            return storedTranscript?.fullText ?? storedTranscriptText
+            if let transcript = storedTranscript {
+                return .transcriptFullText(transcript.fullText)
+            }
         }
-        return storedTranscriptText
+        return .standaloneText(storedTranscriptText)
+    }
+
+    var transcriptText: String {
+        switch effectiveTranscriptContent {
+        case .standaloneText(let text), .transcriptFullText(let text):
+            return text
+        case .segmentDraft(let draft):
+            return draft.fullText
+        }
     }
 
     var currentTranscript: Transcript? {
@@ -48,26 +65,25 @@ struct DocumentState: Sendable {
     }
 
     var isTranscriptTextEmpty: Bool {
-        if isTranscriptTextSyncedToStoredTranscript {
-            if let draft = activeSegmentDraft {
-                return draft.prefix.isEmpty && draft.text.isEmpty && draft.suffix.isEmpty
-            }
-            return storedTranscript?.fullText.isEmpty ?? storedTranscriptText.isEmpty
+        switch effectiveTranscriptContent {
+        case .standaloneText(let text), .transcriptFullText(let text):
+            return text.isEmpty
+        case .segmentDraft(let draft):
+            return draft.prefix.isEmpty && draft.text.isEmpty && draft.suffix.isEmpty
         }
-        return storedTranscriptText.isEmpty
     }
 }
 
 enum DocumentEvent: Sendable {
-    case setTranscriptText(String)
     case setBaselineTranscriptText(String)
     case setEditingTranscript(Bool)
     case restore(Transcript)
     case resetForNewContent
     case prepareTranscription
-    /// `Transcript` は `presentedText` を適用済みであること。同期を二重に行わないよう、このイベントでは再適用しない。
-    case completeTranscription(Transcript, presentedText: String)
-    case updateFullText(String)
+    /// 完了時の `Transcript.fullText` を表示本文と baseline の正本として使う。
+    case completeTranscription(Transcript)
+    /// 表示中本文を更新し、保存済み `Transcript` がある場合は同じ内容へ同期する。
+    case updateTranscriptText(String)
     case updateSegmentText(id: UUID, text: String)
     case commitExport(Transcript)
 }
@@ -95,10 +111,6 @@ private struct ActiveSegmentDraft: Sendable {
         combined.append(contentsOf: suffix)
         return combined
     }
-}
-
-private func containsNonWhitespaceScalar(_ text: String) -> Bool {
-    text.unicodeScalars.contains { !CharacterSet.whitespacesAndNewlines.contains($0) }
 }
 
 private struct SegmentBoundaryCache: Sendable {
@@ -187,8 +199,6 @@ private struct SegmentBoundaryCache: Sendable {
 enum DocumentReducer {
     static func reduce(_ state: inout DocumentState, event: DocumentEvent) -> DocumentEffect {
         switch event {
-        case .setTranscriptText(let text):
-            return setTranscriptText(&state, text: text)
         case .setBaselineTranscriptText(let text):
             guard state.baselineTranscriptText != text else { return .unchanged }
             state.baselineTranscriptText = text
@@ -200,7 +210,7 @@ enum DocumentReducer {
         case .restore(let transcript):
             setTranscript(&state, transcript: transcript)
             state.baselineTranscriptText = transcript.fullText
-            _ = setTranscriptText(&state, text: transcript.fullText)
+            _ = setStandaloneTranscriptText(&state, text: transcript.fullText)
             state.isEditingTranscript = !hasPlayableSegments(in: transcript)
             state.hasSegmentTextEdits = false
             return .changed
@@ -209,25 +219,25 @@ enum DocumentReducer {
             state.hasSegmentTextEdits = false
             setTranscript(&state, transcript: nil)
             state.baselineTranscriptText = ""
-            _ = setTranscriptText(&state, text: "")
+            _ = setStandaloneTranscriptText(&state, text: "")
             return .changed
         case .prepareTranscription:
             state.isEditingTranscript = false
             state.hasSegmentTextEdits = false
-            _ = setTranscriptText(&state, text: "")
+            _ = setStandaloneTranscriptText(&state, text: "")
             setTranscript(&state, transcript: nil)
             return .changed
-        case .completeTranscription(let transcript, let presentedText):
+        case .completeTranscription(let transcript):
             setTranscript(&state, transcript: transcript)
-            state.baselineTranscriptText = presentedText
-            _ = setTranscriptText(&state, text: presentedText)
+            state.baselineTranscriptText = transcript.fullText
+            _ = setStandaloneTranscriptText(&state, text: transcript.fullText)
             state.isEditingTranscript = !hasPlayableSegments(in: transcript)
             state.hasSegmentTextEdits = false
             return .changed
-        case .updateFullText(let text):
+        case .updateTranscriptText(let text):
             commitActiveSegmentDraftIfNeeded(&state)
-            _ = setTranscriptText(&state, text: text)
-            guard state.storedTranscript != nil else { return .changed }
+            let textEffect = setStandaloneTranscriptText(&state, text: text)
+            guard state.storedTranscript != nil else { return textEffect }
             state.storedTranscript?.applyFullTextEdit(text)
             state.segmentBoundaryCache = nil
             return .changed
@@ -236,7 +246,7 @@ enum DocumentReducer {
         case .commitExport(let transcript):
             setTranscript(&state, transcript: transcript)
             state.baselineTranscriptText = transcript.fullText
-            _ = setTranscriptText(&state, text: transcript.fullText)
+            _ = setStandaloneTranscriptText(&state, text: transcript.fullText)
             state.hasNonEmptyTranscriptText = containsNonWhitespaceScalar(transcript.fullText)
             return .changed
         }
@@ -248,7 +258,7 @@ enum DocumentReducer {
         }
     }
 
-    private static func setTranscriptText(_ state: inout DocumentState, text: String) -> DocumentEffect {
+    private static func setStandaloneTranscriptText(_ state: inout DocumentState, text: String) -> DocumentEffect {
         let currentText = state.transcriptText
         if text == currentText {
             return .unchanged

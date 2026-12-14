@@ -29,7 +29,7 @@ final class MainWindowViewModel: ObservableObject {
             documentState.transcriptText
         }
         set {
-            applyDocumentEvent(.setTranscriptText(newValue))
+            applyDocumentEvent(.updateTranscriptText(newValue))
         }
     }
 
