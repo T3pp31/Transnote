@@ -111,35 +111,45 @@ struct Transcript: Codable, Identifiable, Sendable {
 
     /// セグメント編集用の位置情報。非正規形では空セグメントに仮の幅 0 位置を入れ、
     /// 空でないセグメントの位置だけでも本文側の範囲置換へ使えるようにする。
-    /// `emptySegmentsAreDeterminate` が false のとき、空セグメントの位置はプレースホルダなので
-    /// 編集対象が空なら改行結合の正規形側へフォールバックしなければならない。
+    /// `locationIsDeterminate` が false の位置はプレースホルダなので、編集対象が空なら
+    /// 改行結合の正規形側へフォールバックしなければならない。
+    /// 空セグメントを含む非正規形で同じ本文が複数あるときは、位置を一意に決められないため nil を返す。
     func locateSegmentTextOffsetsForEditing()
-        -> (locations: [SegmentTextLocation], emptySegmentsAreDeterminate: Bool)?
+        -> (locations: [SegmentTextLocation], locationIsDeterminate: [Bool])?
     {
         locateSegmentTextOffsets(allowingPlaceholderEmptySegments: true)
     }
 
     private func locateSegmentTextOffsets(
         allowingPlaceholderEmptySegments: Bool
-    ) -> (locations: [SegmentTextLocation], emptySegmentsAreDeterminate: Bool)? {
-        guard !segments.isEmpty else { return ([], true) }
+    ) -> (locations: [SegmentTextLocation], locationIsDeterminate: [Bool])? {
+        guard !segments.isEmpty else { return ([], []) }
 
         let canonical = Self.canonicalSegmentTextAndLocations(for: segments.map(\.text))
         if Self.isUTF8Identical(fullText, canonical.text) {
-            return (canonical.locations, true)
+            return (canonical.locations, Array(repeating: true, count: segments.count))
+        }
+
+        if allowingPlaceholderEmptySegments, segments.contains(where: { $0.text.isEmpty }) {
+            for segment in segments where !segment.text.isEmpty {
+                guard exactUTF8OccurrenceCount(of: segment.text, in: fullText, limit: 2) == 1 else {
+                    return nil
+                }
+            }
         }
 
         var locations: [SegmentTextLocation] = []
+        var locationIsDeterminate: [Bool] = []
         locations.reserveCapacity(segments.count)
+        locationIsDeterminate.reserveCapacity(segments.count)
         var searchStart = fullText.startIndex
         var currentUTF8Offset = 0
-        var sawEmptySegment = false
         for segment in segments {
             let length = segment.text.utf8.count
             if segment.text.isEmpty {
                 guard allowingPlaceholderEmptySegments else { return nil }
-                sawEmptySegment = true
                 locations.append(SegmentTextLocation(startUTF8Offset: currentUTF8Offset, utf8Length: 0))
+                locationIsDeterminate.append(false)
                 continue
             }
             guard let range = exactUTF8Range(of: segment.text, in: fullText, from: searchStart) else {
@@ -148,10 +158,11 @@ struct Transcript: Codable, Identifiable, Sendable {
             let gap = fullText.utf8.distance(from: searchStart, to: range.lowerBound)
             let startOffset = currentUTF8Offset + gap
             locations.append(SegmentTextLocation(startUTF8Offset: startOffset, utf8Length: length))
+            locationIsDeterminate.append(true)
             currentUTF8Offset = startOffset + length
             searchStart = range.upperBound
         }
-        return (locations, !sawEmptySegment)
+        return (locations, locationIsDeterminate)
     }
 
     /// セグメント編集を `segments` と `fullText` の両方へ一度に適用する。
@@ -395,6 +406,19 @@ struct Transcript: Codable, Identifiable, Sendable {
             searchStart = text.index(after: candidate.lowerBound)
         }
         return nil
+    }
+
+    /// 位置を一意に決められるかだけを調べるため、重複は limit 件まで数えたら打ち切る。
+    private func exactUTF8OccurrenceCount(of needle: String, in text: String, limit: Int) -> Int {
+        guard !needle.isEmpty else { return 0 }
+        var count = 0
+        var searchStart = text.startIndex
+        while count < limit, searchStart < text.endIndex {
+            guard let range = exactUTF8Range(of: needle, in: text, from: searchStart) else { break }
+            count += 1
+            searchStart = text.index(after: range.lowerBound)
+        }
+        return count
     }
 
     private func nearestWhitespaceBoundary(

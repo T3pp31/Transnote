@@ -1,0 +1,75 @@
+import XCTest
+
+@testable import LocalTranscriber
+
+extension DocumentReducerTests {
+    func testNonEmptySegmentEditPreservesExtraFullTextLinesWhenEmptySegmentExists() throws {
+        var state = DocumentState()
+        let transcript = Transcript(
+            sourceFileName: "audio.wav",
+            fullText: "a\nEXTRA\nb",
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 10, text: "a"),
+                TranscriptSegment(startTime: 10, endTime: 20, text: ""),
+                TranscriptSegment(startTime: 20, endTime: 30, text: "b"),
+            ]
+        )
+        _ = DocumentReducer.reduce(&state, event: .restore(transcript))
+        let firstID = try XCTUnwrap(state.currentTranscript?.segments[0].id)
+        let lastID = try XCTUnwrap(state.currentTranscript?.segments[2].id)
+
+        _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: firstID, text: "A"))
+        XCTAssertEqual(state.transcriptText, "A\nEXTRA\nb")
+
+        // 別セグメントへ移って確定しても、Full Text 側だけにある EXTRA 行を失わない。
+        _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: lastID, text: "b"))
+
+        XCTAssertEqual(state.currentTranscript?.segments.map(\.text), ["A", "", "b"])
+        XCTAssertEqual(state.currentTranscript?.fullText, "A\nEXTRA\nb")
+    }
+
+    func testSegmentLocationsRemainCachedWhenEditIntroducesDuplicateText() throws {
+        var state = DocumentState()
+        let transcript = Transcript(
+            sourceFileName: "audio.wav",
+            fullText: "a\nx\nEXTRA\nb",
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 10, text: "a"),
+                TranscriptSegment(startTime: 10, endTime: 20, text: "x"),
+                TranscriptSegment(startTime: 20, endTime: 30, text: "b"),
+            ]
+        )
+        _ = DocumentReducer.reduce(&state, event: .restore(transcript))
+        let firstID = try XCTUnwrap(state.currentTranscript?.segments[0].id)
+        let middleID = try XCTUnwrap(state.currentTranscript?.segments[1].id)
+        let lastID = try XCTUnwrap(state.currentTranscript?.segments[2].id)
+
+        _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: middleID, text: "b"))
+        _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: lastID, text: "B"))
+        _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: firstID, text: "a"))
+
+        // 位置は編集前に確定しているため、編集で b が重複しても後続 b を再検索せず、EXTRA 行を保持する。
+        XCTAssertEqual(state.currentTranscript?.segments.map(\.text), ["a", "b", "B"])
+        XCTAssertEqual(state.currentTranscript?.fullText, "a\nb\nEXTRA\nB")
+    }
+
+    func testClearingLastNonemptySegmentStillCountsExtraFullTextLineAsNonempty() throws {
+        var state = DocumentState()
+        let transcript = Transcript(
+            sourceFileName: "audio.wav",
+            fullText: "EXTRA\nb",
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 10, text: ""),
+                TranscriptSegment(startTime: 10, endTime: 20, text: ""),
+                TranscriptSegment(startTime: 20, endTime: 30, text: "b"),
+            ]
+        )
+        _ = DocumentReducer.reduce(&state, event: .restore(transcript))
+        let lastID = try XCTUnwrap(state.currentTranscript?.segments[2].id)
+
+        _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: lastID, text: ""))
+
+        XCTAssertEqual(state.transcriptText, "EXTRA\n")
+        XCTAssertTrue(state.hasNonEmptyTranscriptText)
+    }
+}
