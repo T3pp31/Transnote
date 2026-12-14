@@ -30,6 +30,10 @@ env:
 jobs:
   release:
     runs-on: macos-15
+    # タグ push ではタグ先の workflow 定義が使われ、下記の祖先検証を削除した改変定義も実行され得る。
+    # 署名・公証の秘密情報は environment secrets に置き、required reviewers と deployment
+    # branch/tag ルールで保護した environment を固定名で参照するこのジョブだけに渡す（docs/distribution.md）。
+    environment: release
     env:
       # Share only availability flags; raw credentials belong to their consuming steps.
       HAS_SIGNING_SECRETS: ${{ secrets.MACOS_CERTIFICATE != '' && secrets.MACOS_CERTIFICATE_PWD != '' && secrets.MACOS_CERTIFICATE_IDENTITY != '' }}

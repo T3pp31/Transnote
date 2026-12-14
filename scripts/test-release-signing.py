@@ -170,9 +170,27 @@ class ReleaseSecretScopeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         workflow = (ROOT / ".github/workflows/release.yml").read_text()
+        cls.workflow = workflow
         cls.header, *steps = re.split(r"^      - (?=name: |uses: )", workflow, flags=re.MULTILINE)
         cls.steps = {step.splitlines()[0]: step for step in steps}
         cls.job_env = env_values(cls.header, 4)
+
+    def test_secret_consuming_jobs_use_protected_release_environment(self):
+        # environment secrets は environment を参照するジョブにしか渡らない。改変 workflow が
+        # 別の environment を選べないよう、式ではなく固定名で job 直下に指定する。
+        jobs_section = self.workflow.split("\njobs:\n", 1)[1]
+        jobs = dict(
+            re.findall(r"(?ms)^  ([A-Za-z0-9_-]+):\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)", jobs_section)
+        )
+        secret_jobs = {name: body for name, body in jobs.items() if "secrets." in body}
+        self.assertEqual(set(secret_jobs), {"release"})
+        for name, body in secret_jobs.items():
+            with self.subTest(job=name):
+                job_header = body.split("\n    steps:\n", 1)[0]
+                self.assertEqual(
+                    re.findall(r"(?m)^    environment:.*$", job_header), ["    environment: release"]
+                )
+        self.assertNotRegex(self.workflow, r"(?m)^\s*environment:.*\$\{\{")
 
     def test_shared_scopes_expose_only_boolean_presence_flags(self):
         remaining = self.header

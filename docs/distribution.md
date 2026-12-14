@@ -1,11 +1,13 @@
 # 配布運用
 
-Transnote の Release ビルド、DMG 作成、GitHub Releases 公開は GitHub Actions で自動化しています。通常のリリースは **Developer ID 署名・公証を必須** とし、未署名リリースは明示的な opt-in がある場合のみ作成できます。
+Transnote の Release ビルド、DMG 作成、GitHub Releases 公開は GitHub Actions で自動化しています。通常のリリースは **Developer ID 署名・公証を必須** とし、未署名リリースは明示的な opt-in がある場合のみ作成できます。署名・公証の秘密情報は保護された GitHub Environment `release` に置き、承認を経た Release ジョブだけが読めるようにします（[リリース保護](#リリース保護リポジトリ設定)）。
 
 ## 配布フロー概要
 
 ```text
 vX.Y.Z タグ push または workflow_dispatch
+  → Environment `release` の承認（required reviewers・deployment branch/tag ルール）
+  → バージョン検証・main の祖先検証
   → 署名・公証用 Secrets の検証（明示的な未署名 opt-in 時を除く）
   → テスト
   → 実モデル取得・検出・ロードの必須テスト
@@ -35,7 +37,7 @@ python3 scripts/read-xcode-version.py
 
 ## GitHub Secrets
 
-Developer ID 署名と Notarization には、[Apple Developer Program](https://developer.apple.com/programs/) への加入後、以下の GitHub Secrets が必要です。タグリリース、および明示的な未署名 opt-in のない `workflow_dispatch` では、これらの secrets が揃っていない場合はビルド前に失敗します。Release workflow は `Transnote.app` および配布用 DMG（`Transnote-<version>.dmg` / `Transnote.dmg`）の署名・検証・公証・Staple を自動実行します（明示的な未署名 opt-in 時を除く）。
+Developer ID 署名と Notarization には、[Apple Developer Program](https://developer.apple.com/programs/) への加入後、以下の GitHub Secrets が必要です。これらは Repository secrets ではなく、Environment `release` の **Environment secrets** として登録してください（理由と手順は [リリース保護](#リリース保護リポジトリ設定)）。workflow の `HAS_SIGNING_SECRETS` / `HAS_NOTARIZATION_SECRETS` 判定は `secrets` コンテキストを参照するため、Environment secrets でも同じように機能します。タグリリース、および明示的な未署名 opt-in のない `workflow_dispatch` では、これらの secrets が揃っていない場合はビルド前に失敗します。Release workflow は `Transnote.app` および配布用 DMG（`Transnote-<version>.dmg` / `Transnote.dmg`）の署名・検証・公証・Staple を自動実行します（明示的な未署名 opt-in 時を除く）。
 
 | Secret 名 | 用途 |
 | --- | --- |
@@ -48,7 +50,31 @@ Developer ID 署名と Notarization には、[Apple Developer Program](https://d
 
 公証には Apple ID の App 用パスワードではなく App Store Connect API key を使います。これは、パスワードを `notarytool` のプロセス引数へ渡さないためです。workflow は `.p8` の内容を runner 上の権限 600 の一時ファイルへ書き出し、`notarytool` 終了後に削除します。
 
-開発・緊急時などで未署名ビルドを意図的に配布する場合のみ、`workflow_dispatch` の `allow_unsigned_release=true` を明示的に有効化してください。タグ push からはこの例外を有効化できません。未署名ビルドとして配布する場合でも、SHA256 チェックサムおよび GitHub Build Provenance Attestation で整合性・出所確認を提供しますが、Gatekeeper による信頼検証は受けられません。
+開発・緊急時などで未署名ビルドを意図的に配布する場合のみ、`workflow_dispatch` の `allow_unsigned_release=true` を明示的に有効化してください。タグ push からはこの例外を有効化できません。この場合も Environment `release` の承認は必要です。未署名ビルドとして配布する場合でも、SHA256 チェックサムおよび GitHub Build Provenance Attestation で整合性・出所確認を提供しますが、Gatekeeper による信頼検証は受けられません。
+
+## リリース保護（リポジトリ設定）
+
+Release workflow は次の防御を workflow 内で行います。
+
+- checkout 前に、バージョン入力を `v` 接頭辞付きの正当なタグ名だけに正規化・検証する（`Resolve release version` ステップ）。
+- checkout したコミットが `main` の祖先であることを `git merge-base --is-ancestor` で検証し、未マージのコミットをビルドしない（`Verify release commit is on main` ステップ）。
+- 生の secrets は署名・公証を行うステップの `env` にだけ渡し、ジョブ全体には有無を表す真偽値だけを共有する。
+
+ただし、タグ push では **タグが指すコミットの workflow 定義** が使われます。上記の検証を削除した改変 workflow を含むコミットにタグを付ければ、検証は実行されません。そのため、秘密情報を守る最終的な境界は workflow の外、つまりリポジトリ設定に置きます。Release ジョブは `environment: release` を固定名で参照しており、Environment secrets はこの environment を参照するジョブにしか渡りません。以下は PR では変更できないため、リポジトリ管理者が設定してください。
+
+1. **Environment `release` を作成し、保護ルールを設定する**（Settings → Environments → New environment）。未作成のまま workflow が実行されると保護ルールのない environment が自動作成されるため、先に作成してください。
+   - **Required reviewers**: リリース承認者を登録する。承認されるまでジョブは開始せず、secrets も渡されません。可能なら **Prevent self-review** も有効にします。
+   - **Deployment branches and tags**: **Selected branches and tags** を選び、タグ `v*.*.*` とブランチ `main` だけを許可する。`main` は「手動リリース」を `main` の workflow 定義から実行するためのもので、それ以外のブランチから `workflow_dispatch` した実行は environment に入れず失敗します。
+   - **Allow administrators to bypass configured protection rules** は無効にします。
+2. **署名・公証 secrets を Environment secrets へ移す**: 上記 [GitHub Secrets](#github-secrets) の 6 件を Environment `release` の Environment secrets に登録し、**Repository secrets と Organization secrets から同名の値を削除** します。environment を参照しない改変 workflow は Environment secrets を読めませんが、リポジトリや Organization に残した secrets は読めてしまいます。
+3. **リリースタグを tag ruleset で保護する**（Settings → Rules → Rulesets → New tag ruleset）。Target tags に `v*.*.*` を指定し、**Restrict creations**・**Restrict updates**・**Restrict deletions**・**Block force pushes** を有効にして、Bypass list にはリリース担当（Repository admin など）だけを入れます。write 権限のユーザーやトークンが `main` 未マージのコミットへリリースタグを付けて workflow を起動することを防ぎます。
+4. **`main` のブランチ保護** で PR レビューを必須にし、`main` 上の workflow 定義がレビュー済みであることを保証します。
+
+設定後の確認:
+
+- Settings → Environments → `release` に Required reviewers と Deployment branches and tags のルールが表示される。
+- Settings → Secrets and variables → Actions の Repository secrets（および Organization secrets）に `MACOS_CERTIFICATE` などの 6 件が残っていない。
+- 許可していないブランチから Release を `workflow_dispatch` すると、environment の保護ルールで拒否される。
 
 ## リリース手順
 
@@ -59,13 +85,14 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-`v*.*.*` 形式のタグ push で `.github/workflows/release.yml` が起動します。
+`v*.*.*` 形式のタグ push で `.github/workflows/release.yml` が起動します。ジョブは Environment `release` の承認待ちになるため、承認者が Actions の実行画面の **Review deployments** から承認してください。タグの作成は tag ruleset の bypass 権限を持つリリース担当が行います。
 
 ### 手動リリース
 
-1. GitHub の **Actions → Release → Run workflow** を開く
-2. `version` に `v0.1.0` 形式のタグ名を入力する
-3. workflow 完了後、GitHub Releases に `Transnote-<version>.dmg` が添付される
+1. GitHub の **Actions → Release → Run workflow** を開き、**Use workflow from** で `main` を選ぶ
+2. `version` に `v0.1.0` 形式のタグ名を入力する（タグが指すコミットは `main` の祖先である必要があります）
+3. 承認者が **Review deployments** から Environment `release` への実行を承認する
+4. workflow 完了後、GitHub Releases に `Transnote-<version>.dmg` が添付される
 
 ## ローカル補助スクリプト
 
