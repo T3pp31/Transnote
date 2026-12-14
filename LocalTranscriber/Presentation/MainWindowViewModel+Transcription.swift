@@ -105,25 +105,20 @@ extension MainWindowViewModel {
             do {
                 await startupCleanup()
                 try Task.checkCancellation()
-                var transcript = try await transcriber.transcribe(job) { update in
+                let transcript = try await transcriber.transcribe(job) { update in
                     Task { @MainActor in
                         guard self.isActiveWorkflowOperation(.transcription, id: job.id) else { return }
                         self.applyProgressUpdate(update)
                     }
                 }
 
-                transcript = await Self.transcriptWithPlaybackSegments(
-                    transcript,
+                let presentedTranscript = await Self.presentedTranscript(
+                    from: transcript,
                     audioURL: file.url,
                     durationLoader: audioDurationLoader
                 )
 
                 guard isActiveWorkflowOperation(.transcription, id: job.id) else { return }
-                let presentedText =
-                    TranscriptTextSanitizer.presentableText(from: transcript.fullText)
-                    ?? TranscriptTextSanitizer.sanitize(transcript.fullText)
-                var presentedTranscript = transcript
-                presentedTranscript.applyFullTextEdit(presentedText)
                 // エンコードと書き込みは MainActor 外で行うが、完了表示より前に
                 // 保存完了を待つ（完了直後の終了で履歴・復旧データが失われないように）。
                 let store = historyStore
@@ -226,7 +221,27 @@ extension MainWindowViewModel {
         announcePhaseIfNeeded(update.phase)
     }
 
-    private static func transcriptWithPlaybackSegments(
+    /// 完了した文字起こしを表示・保存用に整える（空白セグメント除去・再生用セグメント補完・全文サニタイズ）。
+    /// 全セグメント走査と全文サニタイズはセグメント数・文字数に比例するため、nonisolated async として
+    /// MainActor 外で実行し、Sendable な `Transcript` だけを呼び出し元へ返す。
+    nonisolated static func presentedTranscript(
+        from transcript: Transcript,
+        audioURL: URL,
+        durationLoader: any AudioDurationLoading
+    ) async -> Transcript {
+        var presented = await transcriptWithPlaybackSegments(
+            transcript,
+            audioURL: audioURL,
+            durationLoader: durationLoader
+        )
+        let presentedText =
+            TranscriptTextSanitizer.presentableText(from: presented.fullText)
+            ?? TranscriptTextSanitizer.sanitize(presented.fullText)
+        presented.applyFullTextEdit(presentedText)
+        return presented
+    }
+
+    nonisolated private static func transcriptWithPlaybackSegments(
         _ transcript: Transcript,
         audioURL: URL,
         durationLoader: any AudioDurationLoading

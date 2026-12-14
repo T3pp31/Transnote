@@ -164,6 +164,31 @@ extension MainWindowViewModelProgressTests {
         XCTAssertFalse(viewModel.isEditingTranscript)
     }
 
+    func testPresentedTranscriptDropsBlankSegmentsFillsWholeAudioSegmentAndSanitizes() async {
+        let loader = FixedDurationLoader(fixedDuration: 12)
+        let segmented = Transcript(
+            sourceFileName: "test.wav",
+            fullText: "<|ja|>こんにちは  世界<|endoftext|>",
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 1, text: " \n"),
+                TranscriptSegment(startTime: 1, endTime: 2, text: "こんにちは  世界"),
+            ]
+        )
+        let presented = await MainWindowViewModel.presentedTranscript(
+            from: segmented, audioURL: audioURL, durationLoader: loader)
+        XCTAssertEqual(presented.fullText, "こんにちは 世界")
+        XCTAssertEqual(presented.segments.map(\.text), ["こんにちは 世界"])
+        XCTAssertEqual(presented.segments.map(\.startTime), [1])
+
+        // タイムスタンプのない結果は音声全体の 1 セグメントを補ってから全文を整形する。
+        let unsegmented = Transcript(sourceFileName: "test.wav", fullText: "<|ja|>全体<|endoftext|>", segments: [])
+        let whole = await MainWindowViewModel.presentedTranscript(
+            from: unsegmented, audioURL: audioURL, durationLoader: loader)
+        XCTAssertEqual(whole.fullText, "全体")
+        XCTAssertEqual(whole.segments.map(\.text), ["全体"])
+        XCTAssertEqual(whole.segments.map(\.endTime), [12])
+    }
+
     func testCompletedTranscriptWithEmptySanitizedTextStartsEditing() async throws {
         let tokenOnlyText = "<|startoftranscript|><|endoftext|>"
         let transcript = Transcript(
@@ -435,4 +460,12 @@ private struct FixedTranscriptTranscriber: Transcriber {
     }
 
     func cancel(jobID _: UUID) async {}
+}
+
+private struct FixedDurationLoader: AudioDurationLoading {
+    let fixedDuration: TimeInterval
+
+    func duration(of _: URL) async throws -> TimeInterval {
+        fixedDuration
+    }
 }
