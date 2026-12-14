@@ -113,7 +113,7 @@ struct Transcript: Codable, Identifiable, Sendable {
     /// 空でないセグメントの位置だけでも本文側の範囲置換へ使えるようにする。
     /// `locationIsDeterminate` が false の位置はプレースホルダなので、編集対象が空なら
     /// 改行結合の正規形側へフォールバックしなければならない。
-    /// 空セグメントを含む非正規形で同じ本文が複数あるときは、位置を一意に決められないため nil を返す。
+    /// 非正規形で空でないセグメントの順序付き対応付けが一意でないときは nil を返す。
     func locateSegmentTextOffsetsForEditing()
         -> (locations: [SegmentTextLocation], locationIsDeterminate: [Bool])?
     {
@@ -130,13 +130,7 @@ struct Transcript: Codable, Identifiable, Sendable {
             return (canonical.locations, Array(repeating: true, count: segments.count))
         }
 
-        if allowingPlaceholderEmptySegments, segments.contains(where: { $0.text.isEmpty }) {
-            for segment in segments where !segment.text.isEmpty {
-                guard exactUTF8OccurrenceCount(of: segment.text, in: fullText, limit: 2) == 1 else {
-                    return nil
-                }
-            }
-        }
+        guard hasUniqueOrderedNonemptySegmentAssignment() else { return nil }
 
         var locations: [SegmentTextLocation] = []
         var locationIsDeterminate: [Bool] = []
@@ -408,17 +402,47 @@ struct Transcript: Codable, Identifiable, Sendable {
         return nil
     }
 
-    /// 位置を一意に決められるかだけを調べるため、重複は limit 件まで数えたら打ち切る。
-    private func exactUTF8OccurrenceCount(of needle: String, in text: String, limit: Int) -> Int {
-        guard !needle.isEmpty else { return 0 }
-        var count = 0
-        var searchStart = text.startIndex
-        while count < limit, searchStart < text.endIndex {
-            guard let range = exactUTF8Range(of: needle, in: text, from: searchStart) else { break }
-            count += 1
-            searchStart = text.index(after: range.lowerBound)
+    /// 空でないセグメントを順序どおり重ならずに `fullText` へ対応付ける方法が 1 通りだけか調べる。
+    /// 2 通り以上あれば先頭一致を選ぶ貪欲探索が本文だけの重複箇所を誤って編集対象にし得るため拒否する。
+    private func hasUniqueOrderedNonemptySegmentAssignment() -> Bool {
+        var previous: [(startOffset: Int, endOffset: Int, count: Int)] = []
+        var sawNonemptySegment = false
+        for segment in segments where !segment.text.isEmpty {
+            sawNonemptySegment = true
+            let occurrences = exactUTF8Occurrences(of: segment.text, in: fullText)
+            guard !occurrences.isEmpty else { return false }
+            if previous.isEmpty {
+                previous = occurrences.map { ($0.startOffset, $0.endOffset, 1) }
+                continue
+            }
+            var current: [(startOffset: Int, endOffset: Int, count: Int)] = []
+            var previousIndex = 0
+            var prefixCount = 0
+            for occurrence in occurrences {
+                while previousIndex < previous.count, previous[previousIndex].endOffset <= occurrence.startOffset {
+                    prefixCount = min(2, prefixCount + previous[previousIndex].count)
+                    previousIndex += 1
+                }
+                current.append((occurrence.startOffset, occurrence.endOffset, prefixCount))
+            }
+            previous = current
         }
-        return count
+        guard sawNonemptySegment else { return true }
+        return previous.reduce(0) { min(2, $0 + $1.count) } == 1
+    }
+
+    private func exactUTF8Occurrences(of needle: String, in text: String) -> [(startOffset: Int, endOffset: Int)] {
+        var occurrences: [(startOffset: Int, endOffset: Int)] = []
+        var searchStart = text.startIndex
+        var searchStartUTF8Offset = 0
+        while let range = exactUTF8Range(of: needle, in: text, from: searchStart) {
+            let startOffset = searchStartUTF8Offset + text.utf8.distance(from: searchStart, to: range.lowerBound)
+            occurrences.append((startOffset, startOffset + needle.utf8.count))
+            let nextSearchStart = text.index(after: range.lowerBound)
+            searchStartUTF8Offset += text.utf8.distance(from: searchStart, to: nextSearchStart)
+            searchStart = nextSearchStart
+        }
+        return occurrences
     }
 
     private func nearestWhitespaceBoundary(
