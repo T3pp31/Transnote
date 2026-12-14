@@ -213,14 +213,23 @@ struct Transcript: Codable, Identifiable, Sendable {
 
         // 変更されていない前後行をアンカーし、編集された中央区間のみを更新する。
         var prefix = 0
-        while prefix < oldCount && prefix < newCount && Self.isUTF8Identical(segments[prefix].text, lines[prefix]) {
+        while prefix < oldCount && prefix < newCount && segments[prefix].text == lines[prefix] {
             prefix += 1
         }
         var suffix = 0
         while suffix < (oldCount - prefix) && suffix < (newCount - prefix)
-            && Self.isUTF8Identical(segments[oldCount - 1 - suffix].text, lines[newCount - 1 - suffix])
+            && segments[oldCount - 1 - suffix].text == lines[newCount - 1 - suffix]
         {
             suffix += 1
+        }
+
+        // 正規化形式だけが変わったアンカー行も、セグメント本文は編集後のバイト列へ揃える。
+        // 位置の確定には Unicode 上等価な行を使い、保存する表現は UTF-8 完全一致で管理する。
+        for offset in 0..<prefix {
+            setSegmentText(lines[offset], at: offset)
+        }
+        for offset in 0..<suffix {
+            setSegmentText(lines[newCount - suffix + offset], at: oldCount - suffix + offset)
         }
 
         let oldMidStart = prefix

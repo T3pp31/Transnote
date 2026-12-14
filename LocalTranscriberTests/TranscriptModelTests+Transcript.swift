@@ -258,6 +258,27 @@ extension TranscriptModelTests {
         XCTAssertEqual(Array(transcript.fullText.utf8), Array("\(decomposed)\ninserted\nedited".utf8))
     }
 
+    func testFullTextEditPreservesTimingOfByteDistinctUnicodeSuffixAnchorWhenDeletingLine() {
+        let composed = "\u{00E9}"
+        let decomposed = "e\u{0301}"
+        var transcript = Transcript(
+            sourceFileName: "unicode-delete.wav",
+            fullText: "keep\ndelete\n\(composed)",
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 1, text: "keep"),
+                TranscriptSegment(startTime: 1, endTime: 2, text: "delete"),
+                TranscriptSegment(startTime: 2, endTime: 3, text: composed),
+            ]
+        )
+
+        transcript.applyFullTextEdit("keep\n\(decomposed)")
+
+        XCTAssertEqual(transcript.segments.map(\.text), ["keep", "", decomposed])
+        XCTAssertEqual(Array(transcript.segments[2].text.utf8), Array(decomposed.utf8))
+        XCTAssertEqual(transcript.segments[2].startTime, 2)
+        XCTAssertEqual(transcript.segments[2].endTime, 3)
+    }
+
     func testSegmentLocationLookupRejectsByteDistinctUnicodeFallbackMatch() {
         let composed = "\u{00E9}"
         let decomposed = "e\u{0301}"
