@@ -78,8 +78,8 @@ struct ExportService {
         lines.append("")
 
         for segment in transcript.segments {
-            let start = formatTimestamp(segment.startTime, separator: 0x2E)  // '.'
-            let end = formatTimestamp(segment.endTime, separator: 0x2E)
+            let start = formatTimestamp(segment.startTime, separator: UInt8(ascii: "."))
+            let end = formatTimestamp(segment.endTime, separator: UInt8(ascii: "."))
             // 続き行が別のリスト・引用・コードブロックを開始しないよう、本文を 1 行に収める。
             lines.append("- [\(start) --> \(end)] \(escapeMarkdownSingleLine(segment.text))")
         }
@@ -132,16 +132,8 @@ struct ExportService {
             case 0x5C, 0x2A, 0x5F, 0x5B, 0x5D, 0x23, 0x60, 0x7E, 0x7C:
                 output.append(0x5C)  // '\'
                 output.append(byte)
-            case 0x26:  // &
-                output.append(contentsOf: "&amp;".utf8)
-            case 0x3C:  // <
-                output.append(contentsOf: "&lt;".utf8)
-            case 0x3E:  // >
-                output.append(contentsOf: "&gt;".utf8)
-            case 0x22:  // "
-                output.append(contentsOf: "&quot;".utf8)
-            case 0x27:  // '
-                output.append(contentsOf: "&#39;".utf8)
+            case 0x26, 0x3C, 0x3E, 0x22, 0x27:
+                appendHTMLEscapedByte(byte, to: &output)
             default:
                 output.append(byte)
             }
@@ -247,22 +239,32 @@ struct ExportService {
         var output: [UInt8] = []
         output.reserveCapacity(utf8.count + 16)
         for byte in utf8 {
-            switch byte {
-            case 0x26:  // &
-                output.append(contentsOf: "&amp;".utf8)
-            case 0x3C:  // <
-                output.append(contentsOf: "&lt;".utf8)
-            case 0x3E:  // >
-                output.append(contentsOf: "&gt;".utf8)
-            case 0x22:  // "
-                output.append(contentsOf: "&quot;".utf8)
-            case 0x27:  // '
-                output.append(contentsOf: "&#39;".utf8)
-            default:
+            if !appendHTMLEscapedByte(byte, to: &output) {
                 output.append(byte)
             }
         }
         return String(decoding: output, as: UTF8.self)
+    }
+
+    @discardableResult
+    private func appendHTMLEscapedByte(
+        _ byte: UInt8, to output: inout [UInt8], escapingQuotes: Bool = true
+    ) -> Bool {
+        switch byte {
+        case 0x26:  // &
+            output.append(contentsOf: "&amp;".utf8)
+        case 0x3C:  // <
+            output.append(contentsOf: "&lt;".utf8)
+        case 0x3E:  // >
+            output.append(contentsOf: "&gt;".utf8)
+        case 0x22 where escapingQuotes:  // "
+            output.append(contentsOf: "&quot;".utf8)
+        case 0x27 where escapingQuotes:  // '
+            output.append(contentsOf: "&#39;".utf8)
+        default:
+            return false
+        }
+        return true
     }
 
     private func exportJSON(_ transcript: Transcript) throws -> String {
@@ -276,49 +278,57 @@ struct ExportService {
         return string
     }
 
+    private enum SubtitleFormat {
+        case srt
+        case vtt
+
+        var header: [String]? {
+            switch self {
+            case .srt:
+                return nil
+            case .vtt:
+                return ["WEBVTT", ""]
+            }
+        }
+
+        var timestampSeparator: UInt8 {
+            switch self {
+            case .srt:
+                return UInt8(ascii: ",")
+            case .vtt:
+                return UInt8(ascii: ".")
+            }
+        }
+
+        var includeIndex: Bool { self == .srt }
+        var escapeVTTEntities: Bool { self == .vtt }
+    }
+
     private func exportSRT(_ transcript: Transcript) -> String {
-        exportSubtitles(
-            transcript,
-            header: nil,
-            timestampSeparator: 0x2C,  // ','
-            includeIndex: true,
-            escapeVTTEntities: false
-        )
+        exportSubtitles(transcript, format: .srt)
     }
 
     private func exportVTT(_ transcript: Transcript) -> String {
-        exportSubtitles(
-            transcript,
-            header: ["WEBVTT", ""],
-            timestampSeparator: 0x2E,  // '.'
-            includeIndex: false,
-            escapeVTTEntities: true
-        )
+        exportSubtitles(transcript, format: .vtt)
     }
 
-    private func exportSubtitles(
-        _ transcript: Transcript,
-        header: [String]?,
-        timestampSeparator: UInt8,
-        includeIndex: Bool,
-        escapeVTTEntities: Bool
-    ) -> String {
+    private func exportSubtitles(_ transcript: Transcript, format: SubtitleFormat) -> String {
         let segments =
             transcript.segments.isEmpty
             ? [fallbackSegment(for: transcript)]
             : transcript.segments
 
-        var lines: [String] = header ?? []
-        lines.reserveCapacity(lines.count + segments.count * (includeIndex ? 4 : 3))
+        var lines: [String] = format.header ?? []
+        lines.reserveCapacity(lines.count + segments.count * (format.includeIndex ? 4 : 3))
 
         for (index, segment) in segments.enumerated() {
-            let start = formatTimestamp(segment.startTime, separator: timestampSeparator)
-            let end = formatTimestamp(segment.endTime, separator: timestampSeparator)
-            if includeIndex {
+            let start = formatTimestamp(segment.startTime, separator: format.timestampSeparator)
+            let end = formatTimestamp(segment.endTime, separator: format.timestampSeparator)
+            if format.includeIndex {
                 lines.append("\(index + 1)")
             }
             lines.append("\(start) --> \(end)")
-            lines.append(sanitizeSubtitleText(segment.text, escapeVTTEntities: escapeVTTEntities))
+            lines.append(sanitizeSubtitleText(segment.text, escapeVTTEntities: format.escapeVTTEntities))
             lines.append("")
         }
 
@@ -370,24 +380,7 @@ struct ExportService {
                 output.append(0x0A)
             }
             hasEmittedLine = true
-            if escapeVTTEntities {
-                for byte in lineString.utf8 {
-                    switch byte {
-                    case 0x26:
-                        output.append(contentsOf: "&amp;".utf8)
-                    case 0x3C:
-                        output.append(contentsOf: "&lt;".utf8)
-                    case 0x3E:
-                        output.append(contentsOf: "&gt;".utf8)
-                    default:
-                        output.append(byte)
-                    }
-                }
-            } else if lineString.contains("-->") {
-                output.append(contentsOf: lineString.replacingOccurrences(of: "-->", with: "-- >").utf8)
-            } else {
-                output.append(contentsOf: lineString.utf8)
-            }
+            appendSanitizedSubtitleLine(lineString, escapeVTTEntities: escapeVTTEntities, to: &output)
         }
 
         var iterator = utf8.makeIterator()
@@ -419,6 +412,22 @@ struct ExportService {
         return String(decoding: output, as: UTF8.self)
     }
 
+    private func appendSanitizedSubtitleLine(
+        _ line: String, escapeVTTEntities: Bool, to output: inout [UInt8]
+    ) {
+        if escapeVTTEntities {
+            for byte in line.utf8 {
+                if !appendHTMLEscapedByte(byte, to: &output, escapingQuotes: false) {
+                    output.append(byte)
+                }
+            }
+        } else if line.contains("-->") {
+            output.append(contentsOf: line.replacingOccurrences(of: "-->", with: "-- >").utf8)
+        } else {
+            output.append(contentsOf: line.utf8)
+        }
+    }
+
     /// segment が無い場合の字幕用フォールバック。
     /// 00:00:00 -> 00:00:00 の無効な区間ではなく、テキスト全体を
     /// 0 秒からざっくり 1 秒の区間として表示する（実時間が不明なため）。
@@ -436,22 +445,28 @@ struct ExportService {
         var bytes: [UInt8] = []
         bytes.reserveCapacity(12)
         if hours < 100 {
-            bytes.append(0x30 &+ UInt8(hours / 10))
-            bytes.append(0x30 &+ UInt8(hours % 10))
+            appendTwoDigits(hours, to: &bytes)
         } else {
             bytes.append(contentsOf: String(hours).utf8)
         }
-        bytes.append(0x3A)  // ':'
-        bytes.append(0x30 &+ UInt8(minutes / 10))
-        bytes.append(0x30 &+ UInt8(minutes % 10))
-        bytes.append(0x3A)  // ':'
-        bytes.append(0x30 &+ UInt8(seconds / 10))
-        bytes.append(0x30 &+ UInt8(seconds % 10))
+        bytes.append(UInt8(ascii: ":"))
+        appendTwoDigits(minutes, to: &bytes)
+        bytes.append(UInt8(ascii: ":"))
+        appendTwoDigits(seconds, to: &bytes)
         bytes.append(separator)
-        bytes.append(0x30 &+ UInt8(milliseconds / 100))
-        bytes.append(0x30 &+ UInt8((milliseconds / 10) % 10))
-        bytes.append(0x30 &+ UInt8(milliseconds % 10))
+        appendThreeDigits(milliseconds, to: &bytes)
         return String(decoding: bytes, as: UTF8.self)
+    }
+
+    private func appendTwoDigits(_ value: Int, to bytes: inout [UInt8]) {
+        bytes.append(UInt8(ascii: "0") &+ UInt8(value / 10))
+        bytes.append(UInt8(ascii: "0") &+ UInt8(value % 10))
+    }
+
+    private func appendThreeDigits(_ value: Int, to bytes: inout [UInt8]) {
+        bytes.append(UInt8(ascii: "0") &+ UInt8(value / 100))
+        bytes.append(UInt8(ascii: "0") &+ UInt8((value / 10) % 10))
+        bytes.append(UInt8(ascii: "0") &+ UInt8(value % 10))
     }
 }
 

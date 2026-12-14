@@ -369,4 +369,106 @@ extension ExportServiceTests {
         XCTAssertTrue(vtt.contains("00:01:00.000 --&gt; 00:02:00.000"))
         XCTAssertTrue(vtt.contains("&lt;v Speaker&gt;&lt;00:00:01.000&gt;spoof"))
     }
+
+    func testTimestampsAreZeroPaddedAcrossBoundaries() throws {
+        let cases: [(TimeInterval, String)] = [
+            (0, "00:00:00.000"),
+            (0.001, "00:00:00.001"),
+            (0.01, "00:00:00.010"),
+            (0.1, "00:00:00.100"),
+            (0.999, "00:00:00.999"),
+            (1.0, "00:00:01.000"),
+            (59.999, "00:00:59.999"),
+            (60.0, "00:01:00.000"),
+            (3599.999, "00:59:59.999"),
+            (3600.0, "01:00:00.000"),
+            (359_999.999, "99:59:59.999"),
+            (360_000.0, "100:00:00.000"),
+        ]
+
+        for (startTime, expected) in cases {
+            let transcript = Transcript(
+                sourceFileName: "time.wav",
+                fullText: "text",
+                segments: [TranscriptSegment(startTime: startTime, endTime: startTime + 0.001, text: "text")]
+            )
+            let expectedSRT = expected.replacingOccurrences(of: ".", with: ",")
+            let srt = try exportService.content(for: transcript, format: .srt)
+            XCTAssertTrue(srt.contains("\(expectedSRT) -->"), "SRT \(startTime): \(srt)")
+            let vtt = try exportService.content(for: transcript, format: .vtt)
+            XCTAssertTrue(vtt.contains("\(expected) -->"), "VTT \(startTime): \(vtt)")
+            let markdown = try exportService.content(for: transcript, format: .markdown)
+            XCTAssertTrue(markdown.contains("[\(expected) -->"), "Markdown \(startTime): \(markdown)")
+        }
+    }
+
+    func testSubtitleSanitizeDetailedPathsExactly() throws {
+        func srt(_ text: String) throws -> String {
+            let transcript = Transcript(
+                sourceFileName: "sanitize.wav",
+                fullText: text,
+                segments: [TranscriptSegment(startTime: 0, endTime: 1, text: text)]
+            )
+            return try exportService.content(for: transcript, format: .srt)
+        }
+
+        let header = "1\n00:00:00,000 --> 00:00:01,000\n"
+        XCTAssertEqual(try srt("a --> b"), header + "a -- > b")
+        XCTAssertEqual(try srt("a\r\nb"), header + "a\nb")
+        XCTAssertEqual(try srt("a\n\nb"), header + "a\nb")
+        XCTAssertEqual(try srt("a\tb"), header + "a\tb")
+        XCTAssertEqual(try srt("\t"), String(header.dropLast()))
+
+        let vttTranscript = Transcript(
+            sourceFileName: "sanitize.wav",
+            fullText: "a & b <c> --> d",
+            segments: [TranscriptSegment(startTime: 0, endTime: 1, text: "a & b <c> --> d")]
+        )
+        XCTAssertEqual(
+            try exportService.content(for: vttTranscript, format: .vtt),
+            "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\na &amp; b &lt;c&gt; --&gt; d"
+        )
+    }
+
+    func testMarkdownSingleLineCombinesCRLFHTMLAndMarkdownEscapesExactly() throws {
+        let transcript = Transcript(
+            sourceFileName: "a\r\nb & <c>",
+            fullText: "body",
+            segments: [TranscriptSegment(startTime: 0, endTime: 1, text: "a\r\nb & <c> # |")]
+        )
+
+        XCTAssertEqual(
+            try exportService.content(for: transcript, format: .markdown),
+            [
+                "# Transcript: a b &amp; &lt;c&gt;", "", "## Full Text", "", "body", "", "## Segments", "",
+                "- [00:00:00.000 --> 00:00:01.000] a b &amp; &lt;c&gt; \\# \\|",
+            ].joined(separator: "\n")
+        )
+    }
+
+    func testMarkdownEscapesBackslashAndStarTogetherExactly() throws {
+        let transcript = Transcript(
+            sourceFileName: "test.wav",
+            fullText: "body",
+            segments: [TranscriptSegment(startTime: 0, endTime: 1, text: #"\*"#)]
+        )
+
+        XCTAssertTrue(
+            try exportService.content(for: transcript, format: .markdown)
+                .contains(#"- [00:00:00.000 --> 00:00:01.000] \\\*"#)
+        )
+    }
+
+    func testEmptySegmentsUseFallbackExactlyInSRTAndVTT() throws {
+        let transcript = Transcript(sourceFileName: "empty.wav", fullText: "hello", segments: [])
+
+        XCTAssertEqual(
+            try exportService.content(for: transcript, format: .srt),
+            "1\n00:00:00,000 --> 00:00:01,000\nhello"
+        )
+        XCTAssertEqual(
+            try exportService.content(for: transcript, format: .vtt),
+            "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nhello"
+        )
+    }
 }
