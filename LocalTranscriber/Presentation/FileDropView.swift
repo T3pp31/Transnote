@@ -32,7 +32,7 @@ struct FileDropView: View {
             } else {
                 Text("音声ファイルをここにドロップ")
                     .font(.headline)
-                Text("対応形式: \(supportedExtensions.map { $0.uppercased() }.joined(separator: ", "))")
+                Text("対応形式: \(supportedFormatsDescription)")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -163,13 +163,7 @@ struct FileDropView: View {
 
     private func openFilePanel() {
         guard !isBusy else { return }
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
-        panel.allowedContentTypes = contentTypesForPicker()
-
-        if panel.runModal() == .OK, let url = panel.url {
+        if let url = AudioFileOpenPanel.chooseFile(supportedExtensions: supportedExtensions) {
             coordinator.selectFileFromPanel(url: url, onFileSelected: onFileSelected)
         }
     }
@@ -178,10 +172,6 @@ struct FileDropView: View {
         var types: [UTType] = [.fileURL, .audio]
         types.append(contentsOf: SupportedAudioTypes.allowedContentTypes(for: supportedExtensions))
         return Array(Set(types))
-    }
-
-    private func contentTypesForPicker() -> [UTType] {
-        SupportedAudioTypes.allowedContentTypes(for: supportedExtensions)
     }
 
     private func handleDrop(providers: [NSItemProvider]) -> Bool {
@@ -311,5 +301,23 @@ struct FileDropView: View {
                 coordinator.dropErrorMessage = ErrorMapper.userMessage(for: error)
             }
         }
+    }
+}
+
+/// 音声ファイル選択用の NSOpenPanel を生成・表示する共通ヘルパー。
+/// 選択可否と対応 UTType の設定をここに集約し、選択後の処理は呼び出し側の画面に任せる。
+@MainActor
+enum AudioFileOpenPanel {
+    /// 1 つの音声ファイルを選択させ、選択された URL を返す。キャンセル時は nil。
+    static func chooseFile(supportedExtensions: [String]) -> URL? {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = SupportedAudioTypes.allowedContentTypes(for: supportedExtensions)
+        guard panel.runModal() == .OK else {
+            return nil
+        }
+        return panel.url
     }
 }

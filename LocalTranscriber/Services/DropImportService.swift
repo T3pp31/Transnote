@@ -33,9 +33,9 @@ enum DropImportService {
         suggestedName: String?,
         typeIdentifiers: [String]
     ) -> String {
-        DropFileNameResolver.resolve(
+        AudioFileNameResolver.resolve(
+            sourceURL: sourceURL,
             suggestedName: suggestedName,
-            tempURL: sourceURL,
             typeIdentifiers: typeIdentifiers
         )
     }

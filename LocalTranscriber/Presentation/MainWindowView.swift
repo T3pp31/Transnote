@@ -1,6 +1,5 @@
 import Combine
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct MainWindowView: View {
     @StateObject private var viewModel: MainWindowViewModel
@@ -414,18 +413,9 @@ struct MainWindowView: View {
     }
     private func openFilePanel() {
         guard !viewModel.isBusy else { return }
-        let panel = NSOpenPanel()
-        panel.allowsMultipleSelection = false
-        panel.canChooseDirectories = false
-        panel.canChooseFiles = true
-        panel.allowedContentTypes = contentTypesForPicker()
-        if panel.runModal() == .OK, let url = panel.url {
+        if let url = AudioFileOpenPanel.chooseFile(supportedExtensions: settings.supportedExtensions) {
             externalSelectionGeneration += 1
             viewModel.selectFile(url: url, preferredFileName: nil)
         }
-    }
-
-    private func contentTypesForPicker() -> [UTType] {
-        SupportedAudioTypes.allowedContentTypes(for: settings.supportedExtensions)
     }
 }

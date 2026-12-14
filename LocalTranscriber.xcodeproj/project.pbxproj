@@ -44,7 +44,6 @@
 		D09E6B357A0314339ACD21EC /* ModelDownloadService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFEA3FB01F388FF874FA0066 /* ModelDownloadService.swift */; };
 		99B33395256A7A004CA2EA0D /* AudioImportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D1CDAFD3B75CE26218C3177 /* AudioImportService.swift */; };
 		F354F4C42926430858CDAAB7 /* AudioFileService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15D05ECEA2BCA00AEA90F186 /* AudioFileService.swift */; };
-		064E0A15238123C3458838B4 /* DropFileNameResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = D48C65ADE47143911717B714 /* DropFileNameResolver.swift */; };
 		20FAEBD231ABDF2123098385 /* DropImportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A8B81BC77C06927CD8F9D7 /* DropImportService.swift */; };
 		1FB07739B678991DA3CC1036 /* AudioFileNameResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86837DE72964A10F624FB99E /* AudioFileNameResolver.swift */; };
 		B4AA514CBC1E320A1BCF86F2 /* ExportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF11F99EC87A48E5703F57B7 /* ExportService.swift */; };
@@ -216,7 +215,6 @@
 		AFEA3FB01F388FF874FA0066 /* ModelDownloadService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelDownloadService.swift; sourceTree = "<group>"; };
 		2D1CDAFD3B75CE26218C3177 /* AudioImportService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioImportService.swift; sourceTree = "<group>"; };
 		15D05ECEA2BCA00AEA90F186 /* AudioFileService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioFileService.swift; sourceTree = "<group>"; };
-		D48C65ADE47143911717B714 /* DropFileNameResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DropFileNameResolver.swift; sourceTree = "<group>"; };
 		C0A8B81BC77C06927CD8F9D7 /* DropImportService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DropImportService.swift; sourceTree = "<group>"; };
 		86837DE72964A10F624FB99E /* AudioFileNameResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioFileNameResolver.swift; sourceTree = "<group>"; };
 		AF11F99EC87A48E5703F57B7 /* ExportService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportService.swift; sourceTree = "<group>"; };
@@ -428,7 +426,6 @@
 				AFEA3FB01F388FF874FA0066 /* ModelDownloadService.swift */,
 				2D1CDAFD3B75CE26218C3177 /* AudioImportService.swift */,
 				15D05ECEA2BCA00AEA90F186 /* AudioFileService.swift */,
-				D48C65ADE47143911717B714 /* DropFileNameResolver.swift */,
 				C0A8B81BC77C06927CD8F9D7 /* DropImportService.swift */,
 				86837DE72964A10F624FB99E /* AudioFileNameResolver.swift */,
 				AF11F99EC87A48E5703F57B7 /* ExportService.swift */,
@@ -780,7 +777,6 @@
 				D09E6B357A0314339ACD21EC /* ModelDownloadService.swift in Sources */,
 				99B33395256A7A004CA2EA0D /* AudioImportService.swift in Sources */,
 				F354F4C42926430858CDAAB7 /* AudioFileService.swift in Sources */,
-				064E0A15238123C3458838B4 /* DropFileNameResolver.swift in Sources */,
 				20FAEBD231ABDF2123098385 /* DropImportService.swift in Sources */,
 				1FB07739B678991DA3CC1036 /* AudioFileNameResolver.swift in Sources */,
 				B4AA514CBC1E320A1BCF86F2 /* ExportService.swift in Sources */,
