@@ -74,20 +74,8 @@ final class AudioPlayerService {
         currentSegmentEndTime = end
         self.onFinished = onFinished
         pendingStartTime = start
-        // 新しい再生リクエストごとに世代を進める（古い seek コールバックを無効化するため）
-        playbackGeneration += 1
-        let generation = playbackGeneration
-
-        if let item = player.currentItem, item.status == .readyToPlay {
-            beginPlayback(at: start, generation: generation)
-        } else if let item = player.currentItem {
-            pendingPlaybackGeneration = generation
-            statusObservation = item.observe(\.status, options: [.new, .initial]) { [weak self] item, _ in
-                Task { @MainActor in
-                    self?.handlePlayerItemStatusChange(item, generation: generation)
-                }
-            }
-        } else {
+        // 新しい再生リクエストごとに世代を進めてから開始する（古い seek コールバックを無効化するため）
+        if !startPlaybackOrObserveStatus(of: player, at: start) {
             AppLogger.error("Audio playback failed: player item is missing", logger: AppLogger.general)
             onFinished?()
         }
@@ -112,18 +100,7 @@ final class AudioPlayerService {
         if let start = pausedPendingStartTime {
             pausedPendingStartTime = nil
             pendingStartTime = start
-            playbackGeneration += 1
-            let generation = playbackGeneration
-            if let item = player.currentItem, item.status == .readyToPlay {
-                beginPlayback(at: start, generation: generation)
-            } else if let item = player.currentItem {
-                pendingPlaybackGeneration = generation
-                statusObservation = item.observe(\.status, options: [.new, .initial]) { [weak self] item, _ in
-                    Task { @MainActor in
-                        self?.handlePlayerItemStatusChange(item, generation: generation)
-                    }
-                }
-            } else {
+            if !startPlaybackOrObserveStatus(of: player, at: start) {
                 finishSegmentPlayback()
             }
             return
@@ -177,6 +154,26 @@ final class AudioPlayerService {
         @unknown default:
             break
         }
+    }
+
+    /// 再生の世代を進めたうえで、item が準備完了なら seek・再生を開始し、未完了ならステータス監視を登録する。
+    /// - Returns: player に item が無く、開始も監視登録もできなかった場合は false（世代は進めたまま）。
+    private func startPlaybackOrObserveStatus(of player: AVPlayer, at start: TimeInterval) -> Bool {
+        playbackGeneration += 1
+        let generation = playbackGeneration
+
+        guard let item = player.currentItem else { return false }
+        if item.status == .readyToPlay {
+            beginPlayback(at: start, generation: generation)
+        } else {
+            pendingPlaybackGeneration = generation
+            statusObservation = item.observe(\.status, options: [.new, .initial]) { [weak self] item, _ in
+                Task { @MainActor in
+                    self?.handlePlayerItemStatusChange(item, generation: generation)
+                }
+            }
+        }
+        return true
     }
 
     private func beginPlayback(at start: TimeInterval, generation: Int) {
@@ -239,11 +236,6 @@ final class AudioPlayerService {
         let callback = onFinished
         clearSegmentPlayback()
         cancelStatusObservation()
-        pendingStartTime = nil
-        pausedPendingStartTime = nil
-        pendingPlaybackGeneration = 0
-        player?.pause()
-        isPlaying = false
         callback?()
     }
 
