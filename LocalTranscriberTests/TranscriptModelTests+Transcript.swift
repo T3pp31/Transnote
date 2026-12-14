@@ -231,4 +231,50 @@ extension TranscriptModelTests {
         XCTAssertEqual(edited.segments.map(\.id), heldSegments.map(\.id))
         XCTAssertEqual(heldSegments.map(\.text), ["一行目", "二行目", "三行目"], "保持中のスナップショットは変更しない")
     }
+
+    func testSegmentEditOnEmptySegmentOfNonCanonicalFullTextRebuildsCanonicalText() {
+        var transcript = Transcript(
+            sourceFileName: "gap.wav",
+            fullText: "one\ntwo\nthree",
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 1, text: "one"),
+                TranscriptSegment(startTime: 1, endTime: 2, text: "two"),
+                TranscriptSegment(startTime: 2, endTime: 3, text: "three"),
+            ]
+        )
+        transcript.applyFullTextEdit("a\nb")
+        XCTAssertEqual(transcript.fullText, "a\nb")
+        XCTAssertEqual(transcript.segments.map(\.text), ["a", "b", ""])
+
+        // 改行結合と一致しない本文では、空セグメントの挿入位置を確定扱いしない。
+        let locations = transcript.locateSegmentTextOffsets()
+        XCTAssertNil(locations)
+
+        let preservedRange = transcript.applySegmentTextEdit(
+            at: 2, newText: "c", preservingLocation: locations?[2])
+
+        XCTAssertFalse(preservedRange)
+        XCTAssertEqual(transcript.segments.map(\.text), ["a", "b", "c"])
+        XCTAssertEqual(transcript.fullText, "a\nb\nc")
+        XCTAssertEqual(
+            transcript.fullText,
+            Transcript.canonicalSegmentTextAndLocations(for: transcript.segments.map(\.text)).text
+        )
+
+        // 改行結合と一致する本文では、空セグメントも区切り改行の間に配置して範囲を保持する。
+        var canonical = Transcript(
+            sourceFileName: "canonical.wav",
+            fullText: "a\n\nc",
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 1, text: "a"),
+                TranscriptSegment(startTime: 1, endTime: 2, text: ""),
+                TranscriptSegment(startTime: 2, endTime: 3, text: "c"),
+            ]
+        )
+        let canonicalLocations = canonical.locateSegmentTextOffsets()
+        XCTAssertEqual(canonicalLocations?.map(\.startUTF8Offset), [0, 2, 3])
+        XCTAssertTrue(
+            canonical.applySegmentTextEdit(at: 1, newText: "b", preservingLocation: canonicalLocations?[1]))
+        XCTAssertEqual(canonical.fullText, "a\nb\nc")
+    }
 }

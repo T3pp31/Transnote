@@ -74,7 +74,7 @@ struct Transcript: Codable, Identifiable, Sendable {
     }
 
     /// `fullText` 内で各セグメント本文が占有する UTF-8 範囲。
-    /// 空セグメントは直前の確定位置に幅 0 で配置する。
+    /// 改行結合の正規形では、空セグメントも区切り改行の間に幅 0 で配置する。
     struct SegmentTextLocation: Sendable {
         let startUTF8Offset: Int
         let utf8Length: Int
@@ -102,7 +102,9 @@ struct Transcript: Codable, Identifiable, Sendable {
     }
 
     /// セグメント本文を `fullText` 内で順に探索し、編集時に本文側だけを置換できる範囲を返す。
-    /// 改行結合と一致する通常形では空セグメントも確定的に配置し、対応付けられない履歴だけ nil を返す。
+    /// 改行結合と一致する通常形では空セグメントも確定的に配置し、対応付けられない履歴は nil を返す。
+    /// 通常形でない本文の空セグメントは挿入位置が一意に決まらないため、同様に nil を返して
+    /// 呼び出し側に改行結合の正規形を再構築させる。
     func locateSegmentTextOffsets() -> [SegmentTextLocation]? {
         guard !segments.isEmpty else { return [] }
 
@@ -117,11 +119,9 @@ struct Transcript: Codable, Identifiable, Sendable {
         var currentUTF8Offset = 0
         for segment in segments {
             let length = segment.text.utf8.count
-            if segment.text.isEmpty {
-                locations.append(SegmentTextLocation(startUTF8Offset: currentUTF8Offset, utf8Length: 0))
-                continue
-            }
-            guard let range = fullText.range(of: segment.text, range: searchStart..<fullText.endIndex) else {
+            guard !segment.text.isEmpty,
+                let range = fullText.range(of: segment.text, range: searchStart..<fullText.endIndex)
+            else {
                 return nil
             }
             let gap = fullText.utf8.distance(from: searchStart, to: range.lowerBound)
