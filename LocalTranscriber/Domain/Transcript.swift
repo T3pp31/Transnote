@@ -410,13 +410,45 @@ struct Transcript: Codable, Identifiable, Sendable {
         let needles = segments.filter { !$0.text.isEmpty }.map { Data($0.text.utf8) }
         guard !needles.isEmpty else { return true }
 
+        var characterBoundaryOffsets = [Bool](repeating: false, count: fullText.utf8.count + 1)
+        var characterBoundaryOffset = 0
+        for character in fullText {
+            characterBoundaryOffsets[characterBoundaryOffset] = true
+            characterBoundaryOffset += character.utf8.count
+        }
+        characterBoundaryOffsets[characterBoundaryOffset] = true
+
+        func hasCharacterBoundaries(_ range: Range<Int>) -> Bool {
+            characterBoundaryOffsets[range.lowerBound] && characterBoundaryOffsets[range.upperBound]
+        }
+
+        func forwardRange(of needle: Data, from lowerBound: Int) -> Range<Int>? {
+            var searchStart = lowerBound
+            while searchStart <= fullTextData.count,
+                let candidate = fullTextData.range(of: needle, in: searchStart..<fullTextData.count)
+            {
+                if hasCharacterBoundaries(candidate) { return candidate }
+                searchStart = candidate.lowerBound + 1
+            }
+            return nil
+        }
+
+        func backwardRange(of needle: Data, before upperBound: Int) -> Range<Int>? {
+            var searchEnd = upperBound
+            while searchEnd >= needle.count,
+                let candidate = fullTextData.range(of: needle, options: [.backwards], in: 0..<searchEnd)
+            {
+                if hasCharacterBoundaries(candidate) { return candidate }
+                searchEnd = candidate.upperBound - 1
+            }
+            return nil
+        }
+
         var forwardOffsets: [Int] = []
         forwardOffsets.reserveCapacity(needles.count)
         var lowerBound = 0
         for needle in needles {
-            guard let range = fullTextData.range(of: needle, in: lowerBound..<fullTextData.count) else {
-                return false
-            }
+            guard let range = forwardRange(of: needle, from: lowerBound) else { return false }
             forwardOffsets.append(range.lowerBound)
             lowerBound = range.upperBound
         }
@@ -425,14 +457,7 @@ struct Transcript: Codable, Identifiable, Sendable {
         var upperBound = fullTextData.count
         for index in needles.indices.reversed() {
             let needle = needles[index]
-            guard needle.count <= upperBound else { return false }
-            guard
-                let range = fullTextData.range(
-                    of: needle,
-                    options: [.backwards],
-                    in: 0..<upperBound
-                )
-            else {
+            guard needle.count <= upperBound, let range = backwardRange(of: needle, before: upperBound) else {
                 return false
             }
             backwardOffsets[index] = range.lowerBound
