@@ -104,10 +104,29 @@ struct HistoryStore: Sendable {
         if let historyError { throw historyError }
     }
 
-    private func encode(_ transcript: Transcript) throws -> Data {
+    /// 履歴本文・最近の履歴メタデータ・復旧データで同じ日時形式（ISO 8601）を使い、保存済み JSON との互換性を保つ。
+    private static func makeEncoder() -> JSONEncoder {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
-        return try encoder.encode(transcript)
+        return encoder
+    }
+
+    private static func makeDecoder() -> JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
+    }
+
+    private func historyURL(for transcript: Transcript) -> URL {
+        historyRoot.appendingPathComponent("\(transcript.id.uuidString).json")
+    }
+
+    private var recoveryURL: URL {
+        temporaryRoot.appendingPathComponent("recovery.json")
+    }
+
+    private func encode(_ transcript: Transcript) throws -> Data {
+        try Self.makeEncoder().encode(transcript)
     }
 
     private func write(_ data: Data, for transcript: Transcript) throws {
@@ -115,7 +134,7 @@ struct HistoryStore: Sendable {
         defer { Self.metadataLock.unlock() }
 
         try fileManager.createDirectory(at: historyRoot, withIntermediateDirectories: true)
-        let url = historyRoot.appendingPathComponent("\(transcript.id.uuidString).json")
+        let url = historyURL(for: transcript)
         try data.write(to: url, options: .atomic)
         searchCache.invalidate(url)
         if let version = fileVersion(at: url) {
@@ -125,8 +144,7 @@ struct HistoryStore: Sendable {
 
     private func writeTemporary(_ data: Data) throws {
         try fileManager.createDirectory(at: temporaryRoot, withIntermediateDirectories: true)
-        let url = temporaryRoot.appendingPathComponent("recovery.json")
-        try data.write(to: url, options: .atomic)
+        try data.write(to: recoveryURL, options: .atomic)
     }
 
     func recent(
@@ -150,21 +168,30 @@ struct HistoryStore: Sendable {
         }
         candidates.sort { $0.createdAt > $1.createdAt }
 
+        return loadTranscripts(from: candidates.map(\.url), limit: limit, isCancelled: isCancelled)
+            .sorted { $0.createdAt > $1.createdAt }
+    }
+
+    /// 候補を先頭から読み込み、デコードできた上位 limit 件を候補の順で返す。キャンセル時は空配列。
+    private func loadTranscripts(from urls: [URL], limit: Int, isCancelled: () -> Bool) -> [Transcript] {
         var items: [Transcript] = []
-        for candidate in candidates {
+        items.reserveCapacity(min(limit, urls.count))
+        for url in urls {
             guard !isCancelled() else { return [] }
-            guard let transcript = loadTranscript(at: candidate.url) else { continue }
+            guard let transcript = loadTranscript(at: url) else { continue }
             items.append(transcript)
             if items.count == limit { break }
         }
-        return items.sorted { $0.createdAt > $1.createdAt }
+        return items
     }
 
     private func loadTranscript(at url: URL) -> Transcript? {
-        guard let data = try? readTranscriptData(url) else { return nil }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return try? decoder.decode(Transcript.self, from: data)
+        loadTranscript(at: url, using: readTranscriptData)
+    }
+
+    private func loadTranscript(at url: URL, using read: (URL) throws -> Data) -> Transcript? {
+        guard let data = try? read(url) else { return nil }
+        return try? Self.makeDecoder().decode(Transcript.self, from: data)
     }
 
     private func fileVersion(at url: URL) -> FileVersion? {
@@ -185,11 +212,9 @@ struct HistoryStore: Sendable {
     }
 
     private func saveRecentMetadata(createdAt: Date, fileVersion: FileVersion, at url: URL) {
-        let encoder = JSONEncoder()
         // 本文と同じ日時精度にする。ファイル更新日時は小数秒を失わない数値で保存する。
-        encoder.dateEncodingStrategy = .iso8601
         let metadata = RecentMetadata(createdAt: createdAt, fileVersion: fileVersion)
-        guard let data = try? encoder.encode(metadata) else { return }
+        guard let data = try? Self.makeEncoder().encode(metadata) else { return }
         // キャッシュの保存失敗は履歴本文の保存・読み込みを失敗させない。
         try? data.write(to: recentMetadataURL(for: url), options: .atomic)
     }
@@ -199,10 +224,8 @@ struct HistoryStore: Sendable {
         defer { Self.metadataLock.unlock() }
 
         guard let version = fileVersion(at: url) else { return nil }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
         if let data = try? Data(contentsOf: recentMetadataURL(for: url)),
-            let metadata = try? decoder.decode(RecentMetadata.self, from: data),
+            let metadata = try? Self.makeDecoder().decode(RecentMetadata.self, from: data),
             metadata.fileVersion == version
         {
             return metadata.createdAt
@@ -263,8 +286,7 @@ struct HistoryStore: Sendable {
             }
             candidates.sort { $0.modificationDate > $1.modificationDate }
 
-            let decoder = JSONDecoder()
-            decoder.dateDecodingStrategy = .iso8601
+            let decoder = Self.makeDecoder()
             var visited: Set<String> = []
             // 更新日時と createdAt は一致しないため、全候補を軽量検索してから作成日時順で件数を絞る。
             var matches: [(url: URL, createdAt: Date)] = []
@@ -312,22 +334,14 @@ struct HistoryStore: Sendable {
         }()
 
         // 実際に返す上位 limit 件だけ完全な Transcript（segments 含む）を読み込む。
-        var results: [Transcript] = []
-        results.reserveCapacity(min(limit, matchedCandidates.count))
-        for match in matchedCandidates {
-            guard !isCancelled() else { return [] }
-            guard let transcript = loadTranscript(at: match.url) else { continue }
-            results.append(transcript)
-            if results.count == limit { break }
-        }
-        return results
+        return loadTranscripts(from: matchedCandidates.map(\.url), limit: limit, isCancelled: isCancelled)
     }
 
     func delete(_ transcript: Transcript) {
         Self.metadataLock.lock()
         defer { Self.metadataLock.unlock() }
 
-        let url = historyRoot.appendingPathComponent("\(transcript.id.uuidString).json")
+        let url = historyURL(for: transcript)
         try? fileManager.removeItem(at: url)
         searchCache.invalidate(url)
         try? fileManager.removeItem(at: recentMetadataURL(for: url))
@@ -342,17 +356,12 @@ struct HistoryStore: Sendable {
 
     /// クラッシュ復旧用の一時 Transcript を読み込む。なければ nil。
     func loadTemporary() -> Transcript? {
-        let url = temporaryRoot.appendingPathComponent("recovery.json")
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return try? decoder.decode(Transcript.self, from: data)
+        loadTranscript(at: recoveryURL, using: { try Data(contentsOf: $0) })
     }
 
     /// クラッシュ復旧用の一時 Transcript を削除する。
     func clearTemporary() {
-        let url = temporaryRoot.appendingPathComponent("recovery.json")
-        try? fileManager.removeItem(at: url)
+        try? fileManager.removeItem(at: recoveryURL)
     }
 }
 
