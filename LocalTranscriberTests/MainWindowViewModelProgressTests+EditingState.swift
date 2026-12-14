@@ -29,6 +29,25 @@ extension MainWindowViewModelProgressTests {
         XCTAssertFalse(viewModel.canExport)
     }
 
+    func testTranscriptTextSetterKeepsHeldTranscriptInSync() {
+        viewModel = makeIsolatedViewModel()
+        let segments = [
+            TranscriptSegment(startTime: 0, endTime: 1, text: "前半"),
+            TranscriptSegment(startTime: 1, endTime: 2, text: "後半"),
+        ]
+        viewModel.restoreTranscript(Transcript(sourceFileName: "a.wav", fullText: "前半\n後半", segments: segments))
+
+        // TextEditor の Binding 経由の書き込みでも、表示テキストだけが Transcript からずれない。
+        viewModel.transcriptText = "前半\n編集後"
+
+        XCTAssertEqual(viewModel.transcriptText, "前半\n編集後")
+        XCTAssertEqual(viewModel.currentTranscript?.fullText, "前半\n編集後")
+        XCTAssertEqual(viewModel.currentTranscript?.segments.map(\.text), ["前半", "編集後"])
+        XCTAssertEqual(viewModel.currentTranscript?.segments.map(\.id), segments.map(\.id))
+        XCTAssertEqual(viewModel.baselineTranscriptText, "前半\n後半")
+        XCTAssertTrue(viewModel.hasUnsavedChanges)
+    }
+
     func testHasPlayableSegmentsReturnsFalseForEmptySegments() {
         let transcript = Transcript(sourceFileName: "test.wav", fullText: "hello", segments: [])
 

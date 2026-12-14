@@ -136,8 +136,8 @@ extension MainWindowViewModel {
                     }
                 }
                 guard isActiveWorkflowOperation(.transcription, id: job.id) else { return }
-                // 未編集の完了直後を dirty と誤判定しないよう、表示する本文を基準にする。
-                applyDocumentEvent(.completeTranscription(presentedTranscript, presentedText: presentedText))
+                // 未編集の完了直後を dirty と誤判定しないよう、表示用に整えた Transcript の全文を基準にする。
+                applyDocumentEvent(.completeTranscription(presentedTranscript))
                 audioPlayer.load(url: file.url)
                 if case .failure(let saveError) = historySaveResult {
                     presentHistorySaveError(saveError)
@@ -209,7 +209,7 @@ extension MainWindowViewModel {
         progressDisplay = TranscriptionProgressDisplay.from(update: update)
 
         if let presentable = progressDisplay.presentablePartialText {
-            transcriptText = presentable
+            applyDocumentEvent(.setPartialTranscriptText(presentable))
         }
 
         switch update.phase {

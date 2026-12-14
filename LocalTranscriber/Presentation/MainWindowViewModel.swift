@@ -24,12 +24,13 @@ final class MainWindowViewModel: ObservableObject {
 
     var toastAction: ToastAction?
 
+    /// 表示中の本文。書き込みは全文編集として扱い、Transcript 保持中は `fullText` と `segments` へ同期する。
     var transcriptText: String {
         get {
             documentState.transcriptText
         }
         set {
-            applyDocumentEvent(.setTranscriptText(newValue))
+            applyDocumentEvent(.updateFullText(newValue))
         }
     }
 
