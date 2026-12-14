@@ -266,18 +266,7 @@ struct Transcript: Codable, Identifiable, Sendable {
 
     private mutating func syncSingleLineText(_ text: String) {
         let totalCount = text.count
-        let useTextWeights = segments.contains { !$0.text.isEmpty }
-        var weights: [Double] = []
-        weights.reserveCapacity(segments.count)
-        var totalWeight = 0.0
-        for segment in segments {
-            let weight =
-                useTextWeights
-                ? max(Double(segment.text.count), 1.0)
-                : max(segment.endTime - segment.startTime, 0.001)
-            weights.append(weight)
-            totalWeight += weight
-        }
+        let (weights, totalWeight) = singleLineDistributionWeights()
 
         var cursorIndex = text.startIndex
         var cursorOffset = 0
@@ -292,7 +281,11 @@ struct Transcript: Codable, Identifiable, Sendable {
             cumulativeWeight += weights[index]
             let idealOffset = min(
                 totalCount,
-                max(cursorOffset, Int((Double(totalCount) * cumulativeWeight / totalWeight).rounded()))
+                max(
+                    cursorOffset,
+                    Self.idealSplitOffset(
+                        totalCount: totalCount, cumulativeWeight: cumulativeWeight, totalWeight: totalWeight)
+                )
             )
             let idealIndex = text.index(cursorIndex, offsetBy: idealOffset - cursorOffset)
             let boundary = nearestWhitespaceBoundary(
@@ -314,6 +307,38 @@ struct Transcript: Codable, Identifiable, Sendable {
                 cursorOffset += 1
             }
         }
+    }
+
+    /// 単一行テキストを各セグメントへ配分する重み。本文があれば文字数、無ければ発話時間を使う。
+    /// 時刻が NaN・無限大や加算オーバーフローで合計が有限の正数にならない場合は均等配分にする。
+    private func singleLineDistributionWeights() -> (weights: [Double], total: Double) {
+        let useTextWeights = segments.contains { !$0.text.isEmpty }
+        var weights: [Double] = []
+        weights.reserveCapacity(segments.count)
+        var totalWeight = 0.0
+        for segment in segments {
+            let weight =
+                useTextWeights
+                ? max(Double(segment.text.count), 1.0)
+                : max(segment.endTime - segment.startTime, 0.001)
+            weights.append(weight)
+            totalWeight += weight
+        }
+        guard totalWeight.isFinite, totalWeight > 0 else {
+            return (Array(repeating: 1.0, count: segments.count), Double(segments.count))
+        }
+        return (weights, totalWeight)
+    }
+
+    /// 累積重みに対応する理想の分割位置（文字数）。`Int` へ変換する前に有限値かつ `0...totalCount` に収める。
+    private static func idealSplitOffset(totalCount: Int, cumulativeWeight: Double, totalWeight: Double) -> Int {
+        var scaled = Double(totalCount) * cumulativeWeight / totalWeight
+        if !scaled.isFinite {
+            // 文字数との積だけがオーバーフローする極端な重みでは、比率を先に求める。
+            scaled = Double(totalCount) * (cumulativeWeight / totalWeight)
+        }
+        guard scaled.isFinite else { return 0 }
+        return Int(min(max(scaled, 0), Double(totalCount)).rounded())
     }
 
     private func nearestWhitespaceBoundary(

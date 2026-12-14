@@ -277,4 +277,38 @@ extension TranscriptModelTests {
             canonical.applySegmentTextEdit(at: 1, newText: "b", preservingLocation: canonicalLocations?[1]))
         XCTAssertEqual(canonical.fullText, "a\nb\nc")
     }
+
+    func testApplyFullTextEditSingleLineFallsBackToEvenSplitForExtremeSegmentTimes() {
+        let evenSplitCases: [(label: String, times: [(start: TimeInterval, end: TimeInterval)])] = [
+            ("差分が +inf になる", [(-1e308, 1e308), (1, 2)]),
+            ("重みの合計がオーバーフローする", [(-1e308, 0), (0, 1e308)]),
+            ("開始時刻が NaN", [(.nan, 1), (1, 2)]),
+            ("終了時刻が +inf", [(0, .infinity), (1, 2)]),
+            ("最後のセグメントだけ +inf", [(0, 1), (1, .infinity)]),
+        ]
+        for testCase in evenSplitCases {
+            var transcript = Transcript(
+                sourceFileName: "extreme.wav",
+                fullText: "",
+                segments: testCase.times.map { TranscriptSegment(startTime: $0.start, endTime: $0.end, text: "") }
+            )
+
+            transcript.applyFullTextEdit("abc def")
+
+            XCTAssertEqual(transcript.fullText, "abc def", testCase.label)
+            XCTAssertEqual(transcript.segments.map(\.text), ["abc", "def"], testCase.label)
+        }
+
+        // 合計は有限でも文字数との積がオーバーフローする重みでは、比率から分割位置を求める。
+        var hugeDurations = Transcript(
+            sourceFileName: "huge.wav",
+            fullText: "",
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 8e307, text: ""),
+                TranscriptSegment(startTime: 8e307, endTime: 1.6e308, text: ""),
+            ]
+        )
+        hugeDurations.applyFullTextEdit("abcdefghi jklmnopqrs")
+        XCTAssertEqual(hugeDurations.segments.map(\.text), ["abcdefghi", "jklmnopqrs"])
+    }
 }
