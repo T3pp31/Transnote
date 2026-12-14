@@ -117,6 +117,13 @@ struct HistoryStore: Sendable {
         return decoder
     }
 
+    /// 本文とメタデータの対応を保つ区間だけを直列化する。検索キャッシュのロックはこの内側で取らない。
+    private static func withMetadataLock<T>(_ body: () throws -> T) rethrows -> T {
+        metadataLock.lock()
+        defer { metadataLock.unlock() }
+        return try body()
+    }
+
     private func historyURL(for transcript: Transcript) -> URL {
         historyRoot.appendingPathComponent("\(transcript.id.uuidString).json")
     }
@@ -130,16 +137,16 @@ struct HistoryStore: Sendable {
     }
 
     private func write(_ data: Data, for transcript: Transcript) throws {
-        Self.metadataLock.lock()
-        defer { Self.metadataLock.unlock() }
-
-        try fileManager.createDirectory(at: historyRoot, withIntermediateDirectories: true)
         let url = historyURL(for: transcript)
-        try data.write(to: url, options: .atomic)
-        searchCache.invalidate(url)
-        if let version = fileVersion(at: url) {
-            saveRecentMetadata(createdAt: transcript.createdAt, fileVersion: version, at: url)
+        try Self.withMetadataLock {
+            try fileManager.createDirectory(at: historyRoot, withIntermediateDirectories: true)
+            try data.write(to: url, options: .atomic)
+            if let version = fileVersion(at: url) {
+                saveRecentMetadata(createdAt: transcript.createdAt, fileVersion: version, at: url)
+            }
         }
+        // 本文を置き換えた後に無効化する。これより前に読み込みを始めた検索の結果はキャッシュへ登録されない。
+        searchCache.invalidate(url)
     }
 
     private func writeTemporary(_ data: Data) throws {
@@ -250,101 +257,111 @@ struct HistoryStore: Sendable {
         guard limit > 0, !isCancelled() else { return [] }
         let normalized = query.lowercased()
         guard !normalized.isEmpty else { return recent(limit: limit, isCancelled: isCancelled) }
-
-        let matchedCandidates: [(url: URL, createdAt: Date)] = {
-            // detached の検索同士や保存・削除後の無効化が競合しても、キャッシュを壊さない。
-            searchCache.lock.lock()
-            defer { searchCache.lock.unlock() }
-            // ロック待機中に新しい検索へ切り替わった場合は、走査を行わず即座に打ち切る。
-            guard !isCancelled() else { return [] }
-            let resourceKeys: Set<URLResourceKey> = [.isRegularFileKey, .contentModificationDateKey, .fileSizeKey]
-            guard
-                let enumerator = fileManager.enumerator(
-                    at: historyRoot,
-                    includingPropertiesForKeys: Array(resourceKeys),
-                    options: [.skipsHiddenFiles]
-                )
-            else {
-                searchCache.removeAllLocked()
-                return []
-            }
-
-            struct Candidate {
-                let url: URL
-                let modificationDate: Date
-                let fileSize: Int
-            }
-            var candidates: [Candidate] = []
-            for case let url as URL in enumerator {
-                guard !isCancelled() else { return [] }
-                guard let values = try? url.resourceValues(forKeys: resourceKeys),
-                    values.isRegularFile == true,
-                    let modificationDate = values.contentModificationDate,
-                    let fileSize = values.fileSize
-                else { continue }
-                candidates.append(Candidate(url: url, modificationDate: modificationDate, fileSize: fileSize))
-            }
-            candidates.sort { $0.modificationDate > $1.modificationDate }
-
-            let decoder = Self.makeDecoder()
-            var visited: Set<String> = []
-            // 更新日時と createdAt は一致しないため、全候補を軽量検索してから作成日時順で件数を絞る。
-            var matches: [(url: URL, createdAt: Date)] = []
-            for candidate in candidates {
-                // 途中キャンセル時は未訪問エントリを誤って prune しないよう、そのまま終了する。
-                guard !isCancelled() else { return [] }
-                let url = candidate.url
-                let key = HistorySearchCache.key(for: url)
-                visited.insert(key)
-                let entry: HistorySearchCache.Entry
-                if let cached = searchCache.lookupLocked(
-                    key: key,
-                    modificationDate: candidate.modificationDate,
-                    fileSize: candidate.fileSize
-                ) {
-                    entry = cached
-                } else {
-                    // 読み込み失敗は次回再試行する。破損 JSON は変更されるまでデコードし直さない。
-                    guard let data = try? searchDataLoader(url) else {
-                        searchCache.removeLocked(forKey: key)
-                        continue
-                    }
-                    let document = try? decoder.decode(SearchDocument.self, from: data)
-                    entry = HistorySearchCache.Entry(
-                        modificationDate: candidate.modificationDate,
-                        fileSize: candidate.fileSize,
-                        createdAt: document?.createdAt,
-                        normalizedText: document?.fullText.lowercased() ?? "",
-                        normalizedFileName: document?.sourceFileName.lowercased() ?? ""
-                    )
-                    searchCache.storeLocked(entry, forKey: key)
-                }
-
-                guard let createdAt = entry.createdAt,
-                    entry.normalizedText.contains(normalized) || entry.normalizedFileName.contains(normalized)
-                else {
-                    continue
-                }
-                matches.append((url: url, createdAt: createdAt))
-            }
-            // 外部から削除・移動されたファイルのキャッシュエントリを保持し続けない。
-            searchCache.pruneMissingLocked(keeping: visited)
-
-            return matches.sorted { $0.createdAt > $1.createdAt }
-        }()
-
+        guard let matches = searchMatches(normalized, isCancelled: isCancelled) else { return [] }
         // 実際に返す上位 limit 件だけ完全な Transcript（segments 含む）を読み込む。
-        return loadTranscripts(from: matchedCandidates.map(\.url), limit: limit, isCancelled: isCancelled)
+        return loadTranscripts(from: matches.map(\.url), limit: limit, isCancelled: isCancelled)
+    }
+
+    /// 一致した履歴を作成日時の新しい順で返す。キャンセル時は nil。
+    /// 列挙・読み込み・デコードはロック外で行い、保存・削除・一覧や他の検索を走査全体の間待たせない。
+    /// キャッシュの参照・登録・prune だけが HistorySearchCache の短いロック区間で行われる。
+    private func searchMatches(
+        _ normalized: String,
+        isCancelled: () -> Bool
+    ) -> [(url: URL, createdAt: Date)]? {
+        let scan = searchCache.beginScan()
+        let resourceKeys: Set<URLResourceKey> = [.isRegularFileKey, .contentModificationDateKey, .fileSizeKey]
+        guard
+            let enumerator = fileManager.enumerator(
+                at: historyRoot,
+                includingPropertiesForKeys: Array(resourceKeys),
+                options: [.skipsHiddenFiles]
+            )
+        else {
+            searchCache.pruneMissing(keeping: [], since: scan)
+            return []
+        }
+
+        var candidates: [SearchCandidate] = []
+        for case let url as URL in enumerator {
+            guard !isCancelled() else { return nil }
+            guard let values = try? url.resourceValues(forKeys: resourceKeys),
+                values.isRegularFile == true,
+                let modificationDate = values.contentModificationDate,
+                let fileSize = values.fileSize
+            else { continue }
+            candidates.append(SearchCandidate(url: url, modificationDate: modificationDate, fileSize: fileSize))
+        }
+        candidates.sort { $0.modificationDate > $1.modificationDate }
+
+        let decoder = Self.makeDecoder()
+        var visited: Set<String> = []
+        // 更新日時と createdAt は一致しないため、全候補を軽量検索してから作成日時順で件数を絞る。
+        var matches: [(url: URL, createdAt: Date)] = []
+        for candidate in candidates {
+            // 途中キャンセル時は未訪問エントリを誤って prune しないよう、そのまま終了する。
+            guard !isCancelled() else { return nil }
+            let key = HistorySearchCache.key(for: candidate.url)
+            visited.insert(key)
+            let entry: HistorySearchCache.Entry
+            switch searchCache.lookupOrBeginLoad(
+                key: key,
+                modificationDate: candidate.modificationDate,
+                fileSize: candidate.fileSize
+            ) {
+            case .cached(let cached):
+                entry = cached
+            case .load(let ticket):
+                // 読み込み失敗は次回再試行する。破損 JSON は変更されるまでデコードし直さない。
+                let loaded = loadSearchEntry(for: candidate, decoder: decoder)
+                searchCache.finishLoad(ticket, storing: loaded)
+                guard let loaded else { continue }
+                entry = loaded
+            }
+
+            guard let createdAt = entry.createdAt,
+                entry.normalizedText.contains(normalized) || entry.normalizedFileName.contains(normalized)
+            else {
+                continue
+            }
+            matches.append((url: candidate.url, createdAt: createdAt))
+        }
+        // 外部から削除・移動されたファイルのキャッシュエントリを保持し続けない。
+        searchCache.pruneMissing(keeping: visited, since: scan)
+
+        return matches.sorted { $0.createdAt > $1.createdAt }
+    }
+
+    private struct SearchCandidate {
+        let url: URL
+        let modificationDate: Date
+        let fileSize: Int
+    }
+
+    /// 読み込めない場合だけ nil を返す。デコードできない JSON は一致しないエントリとして返し、キャッシュさせる。
+    private func loadSearchEntry(
+        for candidate: SearchCandidate,
+        decoder: JSONDecoder
+    ) -> HistorySearchCache.Entry? {
+        guard let data = try? searchDataLoader(candidate.url) else { return nil }
+        let document = try? decoder.decode(SearchDocument.self, from: data)
+        return HistorySearchCache.Entry(
+            modificationDate: candidate.modificationDate,
+            fileSize: candidate.fileSize,
+            createdAt: document?.createdAt,
+            normalizedText: document?.fullText.lowercased() ?? "",
+            normalizedFileName: document?.sourceFileName.lowercased() ?? ""
+        )
     }
 
     func delete(_ transcript: Transcript) {
-        Self.metadataLock.lock()
-        defer { Self.metadataLock.unlock() }
-
         let url = historyURL(for: transcript)
-        try? fileManager.removeItem(at: url)
+        Self.withMetadataLock {
+            try? fileManager.removeItem(at: url)
+            try? fileManager.removeItem(at: recentMetadataURL(for: url))
+        }
+        // 削除後に無効化する。削除前に読み込みを始めた検索の結果はキャッシュへ登録されない。
         searchCache.invalidate(url)
-        try? fileManager.removeItem(at: recentMetadataURL(for: url))
     }
 
     // MARK: - Crash recovery (temporary transcripts)
