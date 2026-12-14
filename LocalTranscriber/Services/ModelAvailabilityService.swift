@@ -279,8 +279,10 @@ final class ModelAvailabilityService: @unchecked Sendable {
         else { return 0 }
         var total: Int64 = 0
         for case let url as URL in enumerator {
-            guard (try? url.resourceValues(forKeys: keys))?.isRegularFile == true else { continue }
-            total += Int64((try? url.resourceValues(forKeys: keys))?.fileSize ?? 0)
+            guard let values = try? url.resourceValues(forKeys: keys),
+                values.isRegularFile == true
+            else { continue }
+            total += Int64(values.fileSize ?? 0)
         }
         return total
     }
