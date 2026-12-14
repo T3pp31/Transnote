@@ -99,6 +99,7 @@ TEST_SOURCES = [
     "LocalTranscriberTests/OffMainActorTests.swift",
     "LocalTranscriberTests/SpySleepClockTests.swift",
     "LocalTranscriberTests/DocumentReducerTests.swift",
+    "LocalTranscriberTests/DocumentReducerTests+SegmentLocations.swift",
     "LocalTranscriberTests/PlaybackReducerTests.swift",
     "LocalTranscriberTests/FeedbackReducerTests.swift",
     "LocalTranscriberTests/ExportServiceTests.swift",
