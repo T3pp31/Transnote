@@ -843,5 +843,64 @@ class ArchitectureCheckerTests(unittest.TestCase):
             self.assertNotIn("Good.swift", stdout)
 
 
+class RepositoryExceptionPolicyTests(unittest.TestCase):
+    """リポジトリ実設定の例外ポリシーが、空の baseline と exempt マーカー運用に一致することを検証する。"""
+
+    REPOSITORY_ROOT = MODULE_PATH.parent.parent
+    write_fixture = ArchitectureCheckerTests.write_fixture
+    run_checker = ArchitectureCheckerTests.run_checker
+
+    def repository_config(self):
+        return json.loads(
+            (self.REPOSITORY_ROOT / "Config/architecture.json").read_text(encoding="utf-8")
+        )
+
+    def run_force_try_fixture(self, marker):
+        source = (
+            "import Foundation\n"
+            "\n"
+            "enum TimestampPattern {\n"
+            + marker
+            + '    static let regex = try! NSRegularExpression(pattern: "^[0-9]+:[0-9]+$")\n'
+            "}\n"
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            self.write_fixture(
+                root,
+                {"LocalTranscriber/Services/TimestampPattern.swift": source},
+                config=self.repository_config(),
+            )
+            return self.run_checker(root)
+
+    def test_repository_baseline_stays_empty(self):
+        baseline = json.loads(
+            (self.REPOSITORY_ROOT / "Config/architecture-baseline.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(baseline, {"version": 1, "entries": []})
+
+    def test_force_try_fix_guides_to_exempt_marker_instead_of_baseline(self):
+        rule = next(
+            rule for rule in self.repository_config()["rules"] if rule["id"] == "ARCH-CONC-004"
+        )
+        self.assertIn("try!", rule["symbols"])
+        self.assertIn("architecture-exempt: ARCH-CONC-004", rule["fix"])
+        self.assertNotRegex(rule["fix"], r"(?i)(?:stay|keep|remain|add)\w*\s+(?:it\s+)?in\s+the\s+baseline")
+
+    def test_documented_force_try_exemption_passes_with_empty_baseline(self):
+        marker = (
+            "    // architecture-exempt: ARCH-CONC-004 — コンパイル時定数の正規表現で、"
+            "失敗はプログラミングエラーに限られる\n"
+        )
+        status, stdout, stderr = self.run_force_try_fixture(marker)
+        self.assertEqual(status, 0, stdout + stderr)
+
+        # マーカーが無ければ baseline が空なので違反として報告される。
+        status, stdout, _stderr = self.run_force_try_fixture("")
+        self.assertEqual(status, 1)
+        self.assertIn("ARCH-CONC-004", stdout)
+        self.assertIn("architecture-exempt: ARCH-CONC-004", stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

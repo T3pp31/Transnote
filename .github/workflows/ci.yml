@@ -132,48 +132,15 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup Xcode and SPM cache
+      # DerivedData の復元と依存解決は setup-xcode-spm が行う（project / scheme /
+      # DerivedData の定義とキャッシュ鍵はアクション側に集約）。
+      - name: Setup Xcode, caches and Swift packages
         id: xcode_config
         uses: ./.github/actions/setup-xcode-spm
         with:
           spm-cache-prefix: spm
-
-      # The cache whitelists DerivedData subdirectories needed for incremental
-      # builds (paths kept literal; actions/cache inputs are safest without
-      # expression expansion). Measured on the runner (uncompressed):
-      # ModuleCache.noindex ~215MB, SourcePackages ~189MB, Build ~154MB,
-      # Index.noindex ~45MB; the zstd-compressed entry is ~253MB, far below the
-      # 10GB per-repository cache quota. GitHub evicts least-recently-used
-      # entries automatically, so per-run snapshots cannot accumulate without
-      # bound. Excluded from the cache: Logs, TestResults, CompilationCache,
-      # SDKStatCaches (rebuildable, low value).
-      #
-      # restore/save are split (instead of a single actions/cache@v4) because the
-      # cache must be saved even when "Run tests" fails: partially compiled
-      # intermediates still speed up the next run, which retry-fix pushes depend on.
-      # actions/cache@v4 without `save-always` does not save in that case.
-      # The primary key embeds github.run_id because actions/cache cannot overwrite
-      # an existing key; each run saves a new snapshot, and restore-keys (prefix
-      # without run_id) restores the latest snapshot from any previous run.
-      - name: Restore DerivedData cache
-        id: derived_data_cache
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: |
-            DerivedData/Build
-            DerivedData/SourcePackages
-            DerivedData/ModuleCache.noindex
-            DerivedData/Index.noindex
-          key: dd-${{ runner.os }}-xcode-${{ steps.xcode_config.outputs.version }}-${{ hashFiles('LocalTranscriber.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.run_id }}
-          restore-keys: |
-            dd-${{ runner.os }}-xcode-${{ steps.xcode_config.outputs.version }}-${{ hashFiles('LocalTranscriber.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
-
-      - name: Resolve Swift Package dependencies
-        run: |
-          xcodebuild -resolvePackageDependencies \
-            -project LocalTranscriber.xcodeproj \
-            -scheme LocalTranscriber \
-            -derivedDataPath DerivedData
+          derived-data-cache-prefix: dd
+          resolve-package-dependencies: 'true'
 
       - name: Verify Package.resolved is committed
         run: |
@@ -196,15 +163,16 @@ jobs:
         run: |
           bash scripts/run-tests.sh ci
 
-      # Save with the run_id-scoped primary key only when this run did not restore
-      # that exact key (a cache-hit on the primary key means the entry already exists).
       - name: Swift format check
         run: |
           chmod +x ./scripts/check-swift-format.sh
           ./scripts/check-swift-format.sh
 
+      # Save with the run_id-scoped primary key only when this run did not restore
+      # that exact key (a cache-hit on the primary key means the entry already exists).
+      # The paths must match the restore step in .github/actions/setup-xcode-spm.
       - name: Save DerivedData cache
-        if: always() && steps.derived_data_cache.outputs.cache-hit != 'true'
+        if: always() && steps.xcode_config.outputs.derived-data-cache-hit != 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
@@ -212,4 +180,4 @@ jobs:
             DerivedData/SourcePackages
             DerivedData/ModuleCache.noindex
             DerivedData/Index.noindex
-          key: ${{ steps.derived_data_cache.outputs.cache-primary-key }}
+          key: ${{ steps.xcode_config.outputs.derived-data-cache-primary-key }}

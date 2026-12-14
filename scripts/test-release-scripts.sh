@@ -304,6 +304,28 @@ assert not re.search(r"\]\(/tmp/[^\)]+\)", text), "test-audit.md must not contai
 print("PASS: test-audit.md contains no local absolute paths or ephemeral /tmp/ links")
 PY
 
+# 監査台帳・配布手順の文書内リンク（#見出し）が実在する見出しを指すことを確認する。
+python3 - "$ROOT/docs/test-audit.md" "$ROOT/docs/distribution.md" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+
+def github_slug(heading):
+    # GitHub の見出しアンカー: 小文字化し、英数字・空白・ハイフン・下線以外を除いて空白をハイフンにする。
+    return re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
+
+
+for path in map(Path, sys.argv[1:]):
+    text = path.read_text(encoding="utf-8")
+    prose = re.sub(r"(?ms)^```.*?^```", "", text)
+    anchors = {github_slug(m) for m in re.findall(r"(?m)^#{1,6} (.+)$", prose)}
+    links = re.findall(r"\]\(#([^)]+)\)", prose)
+    missing = sorted(set(links) - anchors)
+    assert not missing, f"{path.name}: in-document links without matching heading: {missing}"
+print("PASS: test-audit.md / distribution.md in-document anchors resolve")
+PY
+
 python3 "$ROOT/scripts/test-release-signing.py"
 python3 "$ROOT/scripts/test-release-trust-policy.py"
 python3 "$ROOT/scripts/test-release-action-security.py"
