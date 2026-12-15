@@ -70,7 +70,17 @@ final class UpdateCheckServiceTests: XCTestCase {
     ) async {
         defaults.set("\"previous-etag\"", forKey: "updateETag")
         let cancelled = expectation(description: "本文の受信完了を待たずにリクエストをキャンセルする")
-        MockURLProtocol.stopLoadingHandler = { cancelled.fulfill() }
+        let cancellationLock = NSLock()
+        var didFulfillCancellation = false
+        MockURLProtocol.stopLoadingHandler = {
+            cancellationLock.lock()
+            let shouldFulfill = !didFulfillCancellation
+            didFulfillCancellation = true
+            cancellationLock.unlock()
+            if shouldFulfill {
+                cancelled.fulfill()
+            }
+        }
         MockURLProtocol.loadingHandler = { urlProtocol in
             let response = HTTPURLResponse(
                 url: self.config.githubReleasesAPIURL,

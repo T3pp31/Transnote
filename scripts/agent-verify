@@ -167,8 +167,9 @@ CHECKS = {
     "localization": {
         "command": ["python3", "scripts/test-localization-keys.py"],
         "linux": True,
-        "purpose": "ローカライズキーと xcstrings の整合。",
-        "fix": "UI 文字列を変更したら Localizable.xcstrings を更新する。",
+        "purpose": "ソースのローカライズキーと Localizable.xcstrings の双方向の整合（英語訳の未登録・参照されないエントリ・動的キー）。",
+        "fix": "UI 文字列を追加・変更したら Localizable.xcstrings に英語訳を登録し、参照されなくなったエントリは削除する。"
+        "scripts/test-localization-keys.py の KNOWN_MISSING_KEYS には追加しない。",
     },
     "readme-version": {
         "command": ["python3", "scripts/verify-readme-version.py"],

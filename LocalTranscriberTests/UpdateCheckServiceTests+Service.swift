@@ -274,9 +274,10 @@ extension UpdateCheckServiceTests {
         XCTAssertEqual(MockURLProtocol.requestCount, 2)
     }
 
-    func testCheckForUpdateRejectsOversizedContentLengthBeforeBodyArrives() async {
+    func testCheckForUpdateRejectsOversizedContentLengthBeforeBodyCompletes() async {
         await assertRejectsUnfinishedResponse(
-            headerFields: ["Content-Length": String(8 * 1024 * 1024 + 1)]
+            headerFields: ["Content-Length": String(8 * 1024 * 1024 + 1)],
+            data: Data(repeating: 0, count: 64 * 1024)
         )
     }
 

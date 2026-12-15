@@ -280,24 +280,22 @@ struct MainWindowView: View {
             .padding(.vertical, DesignTokens.Spacing.footerVerticalPadding)
             .frame(minHeight: 44)
 
-            Text(
-                NSLocalizedString(
-                    "音声は端末内で処理されます。通信はモデルダウンロード時のみです。",
-                    comment: "On-device processing privacy notice"
-                )
-            )
-            .font(.caption2)
-            .foregroundStyle(.secondary)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, DesignTokens.Spacing.horizontalPadding)
-            .padding(.bottom, DesignTokens.Spacing.footerVerticalPadding)
-            .accessibilityLabel(
-                NSLocalizedString(
-                    "音声は端末内で処理されます。通信はモデルダウンロード時のみです。",
-                    comment: "On-device processing privacy notice"
-                )
-            )
+            Text(privacyNotice)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, DesignTokens.Spacing.horizontalPadding)
+                .padding(.bottom, DesignTokens.Spacing.footerVerticalPadding)
+                .accessibilityLabel(privacyNotice)
         }
+    }
+
+    /// 表示とアクセシビリティラベルで同じカタログキーを参照し、キーの食い違いで翻訳が外れないようにする。
+    private var privacyNotice: String {
+        NSLocalizedString(
+            "音声は端末内で処理されます。通信はモデルダウンロードおよびアップデート確認時のみです。",
+            comment: "On-device processing privacy notice"
+        )
     }
 
     private var toolbar: some View {

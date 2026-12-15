@@ -27,6 +27,7 @@ APP_SOURCES = [
     "LocalTranscriber/Domain/LanguageOption.swift",
     "LocalTranscriber/Domain/AppConfig.swift",
     "LocalTranscriber/Domain/ExportFormat.swift",
+    "LocalTranscriber/Domain/TranscriptionProgressPhase.swift",
     "LocalTranscriber/Domain/TranscriptionProgressUpdate.swift",
     "LocalTranscriber/Domain/TranscriptTextSanitizer.swift",
     "LocalTranscriber/Domain/TranscriptPartialTextBuilder.swift",
@@ -90,6 +91,7 @@ APP_SOURCES = [
     "LocalTranscriber/Presentation/DesignTokens.swift",
     "LocalTranscriber/Presentation/DomainLocalization.swift",
     "LocalTranscriber/Presentation/TranscriptionProgressDisplay.swift",
+    "LocalTranscriber/Presentation/TranscriptionUIState.swift",
     "LocalTranscriber/Presentation/TranscriptionCommands.swift",
 ]
 
@@ -123,6 +125,7 @@ TEST_SOURCES = [
     "LocalTranscriberTests/TranscriptionSmokeTests.swift",
     "LocalTranscriberTests/ModelAvailabilityServiceTests.swift",
     "LocalTranscriberTests/TranscriptionProgressDisplayTests.swift",
+    "LocalTranscriberTests/TranscriptionProgressDisplayTests+Phase.swift",
     "LocalTranscriberTests/ModelDownloadIntegrationTests.swift",
     "LocalTranscriberTests/ModelAvailabilityPathTests.swift",
     "LocalTranscriberTests/ModelDownloadServiceTests.swift",

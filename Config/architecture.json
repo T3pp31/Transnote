@@ -93,7 +93,8 @@
       "SegmentRemainingTimeLabel",
       "StorageRow",
       "TranscriptionActionsValue",
-      "TranscriptionProgressDisplay"
+      "TranscriptionProgressDisplay",
+      "TranscriptionUIState"
     ],
     "applicationStateTypes": [
       "WorkflowReducer",

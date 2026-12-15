@@ -21,16 +21,6 @@
         }
       }
     },
-    "%@でエクスポートしました": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Exported as %@"
-          }
-        }
-      }
-    },
     "文字起こし処理中です": {
       "localizations": {
         "en": {
@@ -141,16 +131,6 @@
         }
       }
     },
-    "ダウンロード": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Download"
-          }
-        }
-      }
-    },
     "アップデートを入手": {
       "localizations": {
         "en": {
@@ -167,16 +147,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Later"
-          }
-        }
-      }
-    },
-    "バージョン %@ が利用可能です（現在: %@）。\nダウンロード後、DMG 内の「インストール.command」を実行してください。\n旧バージョンは自動的に置き換えられます。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Version %@ is available (current: %@).\nAfter downloading, run “インストール.command” in the DMG.\nThe previous version will be replaced automatically."
           }
         }
       }
@@ -201,16 +171,6 @@
         }
       }
     },
-    "使用するWhisperモデルを選択します": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Select the Whisper model to use"
-          }
-        }
-      }
-    },
     "使用するWhisperモデルを選択します。モデルは別途ダウンロードが必要です。": {
       "localizations": {
         "en": {
@@ -227,16 +187,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Language"
-          }
-        }
-      }
-    },
-    "音声の言語を選択します": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Select the language spoken in the audio"
           }
         }
       }
@@ -491,16 +441,6 @@
         }
       }
     },
-    "モデル「%@」がダウンロードされていません。ツールバーの「ダウンロード」ボタンからダウンロードしてください。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Model “%@” has not been downloaded. Download it using the Download button in the toolbar."
-          }
-        }
-      }
-    },
     "モデル「%@」がダウンロードされていません。ツールバーの「モデルをダウンロード」ボタンからダウンロードしてください。": {
       "localizations": {
         "en": {
@@ -537,16 +477,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "The operation was cancelled."
-          }
-        }
-      }
-    },
-    "モデルの読み込みに失敗しました。モデル管理から再ダウンロードしてください。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Failed to load the model. Download it again from model management."
           }
         }
       }
@@ -701,16 +631,6 @@
         }
       }
     },
-    "ダウンロードをキャンセル（Esc）": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cancel download (Esc)"
-          }
-        }
-      }
-    },
     "コピー": {
       "localizations": {
         "en": {
@@ -737,16 +657,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Settings"
-          }
-        }
-      }
-    },
-    "準備完了": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ready"
           }
         }
       }
@@ -1035,6 +945,144 @@
           "stringUnit": {
             "state": "translated",
             "value": "English"
+          }
+        }
+      }
+    },
+    "language.zh": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中国語"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chinese"
+          }
+        }
+      }
+    },
+    "language.ko": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "韓国語"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Korean"
+          }
+        }
+      }
+    },
+    "language.fr": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フランス語"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "French"
+          }
+        }
+      }
+    },
+    "language.de": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ドイツ語"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "German"
+          }
+        }
+      }
+    },
+    "language.es": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スペイン語"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spanish"
+          }
+        }
+      }
+    },
+    "language.it": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "イタリア語"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Italian"
+          }
+        }
+      }
+    },
+    "language.pt": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ポルトガル語"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portuguese"
+          }
+        }
+      }
+    },
+    "language.ru": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ロシア語"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Russian"
+          }
+        }
+      }
+    },
+    "履歴": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History"
           }
         }
       }
