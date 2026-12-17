@@ -10,6 +10,7 @@
 		0BC654295BEDC8178109104E /* DocumentReducer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3866ADD2BD4E8E2434C3D4BF /* DocumentReducer.swift */; };
 		CC969E983FA23D87E1AA4E75 /* PlaybackReducer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A305F019B7D34A151EB0795 /* PlaybackReducer.swift */; };
 		527CEB1ACC5CA4BF6CBE22F0 /* FeedbackReducer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3107FA2436E7D2BED5753313 /* FeedbackReducer.swift */; };
+		6A7211DA0977ECB78B296420 /* ProgressUpdateThrottler.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C71720AB1F97A5172CBFFA /* ProgressUpdateThrottler.swift */; };
 		EFB9DBEDFF60B4CF3BDF314E /* Ports.swift in Sources */ = {isa = PBXBuildFile; fileRef = A17E7B732BC19943E7DC5634 /* Ports.swift */; };
 		45C6D39C5ED7EABBAB712B8E /* OffMainActor.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8C36411C465B0CDEF56A75D /* OffMainActor.swift */; };
 		F84A0D76EB93FA462D227F70 /* Transcriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = 468F58D44815008149C105DA /* Transcriber.swift */; };
@@ -96,6 +97,9 @@
 		B4BA5E2434FE988D9D00B0CC /* DocumentReducerTests+SegmentLocations.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7845FEA2619EE7AAEC875A52 /* DocumentReducerTests+SegmentLocations.swift */; };
 		3B091B3F888D62DA19BD4B21 /* PlaybackReducerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFE483D305528FDF2AC04707 /* PlaybackReducerTests.swift */; };
 		F7696685AB64E80D17F85267 /* FeedbackReducerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEA110C57F28A6E60829F8DC /* FeedbackReducerTests.swift */; };
+		01C4B85DF3BCDD9A40308F30 /* AppConfigPerformanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D10221A0427A8AEE5F6AAE8 /* AppConfigPerformanceTests.swift */; };
+		74A8D486634D9EC8766B1DEE /* AppSettingsVADTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F75F57059E8690D9E164033 /* AppSettingsVADTests.swift */; };
+		C35C842C54C1674B61160C3B /* ProgressUpdateThrottlerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2EE8233747F36353BC3AC38 /* ProgressUpdateThrottlerTests.swift */; };
 		E67CFCEB5DCE68BA2E93E21A /* ExportServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C46F10003441B023F9B1B5D2 /* ExportServiceTests.swift */; };
 		65A9036D5A1FA95D0BABFB5D /* ExportServiceTests+Format.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10E75BE845B5688D3C50EA1 /* ExportServiceTests+Format.swift */; };
 		DD9B6EAED05BC736FA4CC6B8 /* ExportServiceTests+JSON.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6805CA3FE65409EBB6AE84A1 /* ExportServiceTests+JSON.swift */; };
@@ -129,7 +133,8 @@
 		C93338C1AFC3E4A04299626F /* ModelDownloadServiceTests+Integrity.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0C85756C081A8D32F543068 /* ModelDownloadServiceTests+Integrity.swift */; };
 		EE0F5FBBB4DA75131BECF685 /* ModelDownloadServiceTests+Validation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 887CDF29E0380D3560ABA010 /* ModelDownloadServiceTests+Validation.swift */; };
 		066B62A2BDBD9CD10C570959 /* WhisperKitTranscriberTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFEB84B104E1131BF2509150 /* WhisperKitTranscriberTests.swift */; };
-		AA7341B8DB73DA9D2B082530 /* WhisperKitTranscriberTests+Chunking.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24220B1FD4607C5E19E3FBA0 /* WhisperKitTranscriberTests+Chunking.swift */; };
+		B3A2F350D12D7FEBB7A9D927 /* WhisperKitTranscriberTests+PCMChunking.swift in Sources */ = {isa = PBXBuildFile; fileRef = C75D98D38F8D940D85633916 /* WhisperKitTranscriberTests+PCMChunking.swift */; };
+		EC8D19736ECB0F1A132E4E12 /* WhisperKitTranscriberPerformanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D370332A4C792895AC18BF4 /* WhisperKitTranscriberPerformanceTests.swift */; };
 		D07E3E309BA819A1B6B85D92 /* AudioImportServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97DBCECF9F50872A707193BD /* AudioImportServiceTests.swift */; };
 		3BF524D2E526A6D52FEF7B54 /* AudioImportServiceTests+Copy.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5116657199BF864062DAE93 /* AudioImportServiceTests+Copy.swift */; };
 		8F7E84012921E38543DFC23E /* AudioImportServiceTests+Failure.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9DB582F3EEA0878979F215F /* AudioImportServiceTests+Failure.swift */; };
@@ -187,6 +192,7 @@
 		3866ADD2BD4E8E2434C3D4BF /* DocumentReducer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentReducer.swift; sourceTree = "<group>"; };
 		6A305F019B7D34A151EB0795 /* PlaybackReducer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackReducer.swift; sourceTree = "<group>"; };
 		3107FA2436E7D2BED5753313 /* FeedbackReducer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedbackReducer.swift; sourceTree = "<group>"; };
+		B7C71720AB1F97A5172CBFFA /* ProgressUpdateThrottler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressUpdateThrottler.swift; sourceTree = "<group>"; };
 		A17E7B732BC19943E7DC5634 /* Ports.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Ports.swift; sourceTree = "<group>"; };
 		E8C36411C465B0CDEF56A75D /* OffMainActor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OffMainActor.swift; sourceTree = "<group>"; };
 		468F58D44815008149C105DA /* Transcriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Transcriber.swift; sourceTree = "<group>"; };
@@ -273,6 +279,9 @@
 		7845FEA2619EE7AAEC875A52 /* DocumentReducerTests+SegmentLocations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DocumentReducerTests+SegmentLocations.swift"; sourceTree = "<group>"; };
 		EFE483D305528FDF2AC04707 /* PlaybackReducerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackReducerTests.swift; sourceTree = "<group>"; };
 		FEA110C57F28A6E60829F8DC /* FeedbackReducerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedbackReducerTests.swift; sourceTree = "<group>"; };
+		9D10221A0427A8AEE5F6AAE8 /* AppConfigPerformanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfigPerformanceTests.swift; sourceTree = "<group>"; };
+		7F75F57059E8690D9E164033 /* AppSettingsVADTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettingsVADTests.swift; sourceTree = "<group>"; };
+		A2EE8233747F36353BC3AC38 /* ProgressUpdateThrottlerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressUpdateThrottlerTests.swift; sourceTree = "<group>"; };
 		C46F10003441B023F9B1B5D2 /* ExportServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportServiceTests.swift; sourceTree = "<group>"; };
 		B10E75BE845B5688D3C50EA1 /* ExportServiceTests+Format.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ExportServiceTests+Format.swift"; sourceTree = "<group>"; };
 		6805CA3FE65409EBB6AE84A1 /* ExportServiceTests+JSON.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ExportServiceTests+JSON.swift"; sourceTree = "<group>"; };
@@ -306,7 +315,8 @@
 		B0C85756C081A8D32F543068 /* ModelDownloadServiceTests+Integrity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ModelDownloadServiceTests+Integrity.swift"; sourceTree = "<group>"; };
 		887CDF29E0380D3560ABA010 /* ModelDownloadServiceTests+Validation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ModelDownloadServiceTests+Validation.swift"; sourceTree = "<group>"; };
 		AFEB84B104E1131BF2509150 /* WhisperKitTranscriberTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhisperKitTranscriberTests.swift; sourceTree = "<group>"; };
-		24220B1FD4607C5E19E3FBA0 /* WhisperKitTranscriberTests+Chunking.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WhisperKitTranscriberTests+Chunking.swift"; sourceTree = "<group>"; };
+		C75D98D38F8D940D85633916 /* WhisperKitTranscriberTests+PCMChunking.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WhisperKitTranscriberTests+PCMChunking.swift"; sourceTree = "<group>"; };
+		6D370332A4C792895AC18BF4 /* WhisperKitTranscriberPerformanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhisperKitTranscriberPerformanceTests.swift; sourceTree = "<group>"; };
 		97DBCECF9F50872A707193BD /* AudioImportServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioImportServiceTests.swift; sourceTree = "<group>"; };
 		C5116657199BF864062DAE93 /* AudioImportServiceTests+Copy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AudioImportServiceTests+Copy.swift"; sourceTree = "<group>"; };
 		F9DB582F3EEA0878979F215F /* AudioImportServiceTests+Failure.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AudioImportServiceTests+Failure.swift"; sourceTree = "<group>"; };
@@ -383,6 +393,7 @@
 				3866ADD2BD4E8E2434C3D4BF /* DocumentReducer.swift */,
 				6A305F019B7D34A151EB0795 /* PlaybackReducer.swift */,
 				3107FA2436E7D2BED5753313 /* FeedbackReducer.swift */,
+				B7C71720AB1F97A5172CBFFA /* ProgressUpdateThrottler.swift */,
 				A17E7B732BC19943E7DC5634 /* Ports.swift */,
 				E8C36411C465B0CDEF56A75D /* OffMainActor.swift */,
 				468F58D44815008149C105DA /* Transcriber.swift */,
@@ -522,6 +533,9 @@
 				7845FEA2619EE7AAEC875A52 /* DocumentReducerTests+SegmentLocations.swift */,
 				EFE483D305528FDF2AC04707 /* PlaybackReducerTests.swift */,
 				FEA110C57F28A6E60829F8DC /* FeedbackReducerTests.swift */,
+				9D10221A0427A8AEE5F6AAE8 /* AppConfigPerformanceTests.swift */,
+				7F75F57059E8690D9E164033 /* AppSettingsVADTests.swift */,
+				A2EE8233747F36353BC3AC38 /* ProgressUpdateThrottlerTests.swift */,
 				C46F10003441B023F9B1B5D2 /* ExportServiceTests.swift */,
 				B10E75BE845B5688D3C50EA1 /* ExportServiceTests+Format.swift */,
 				6805CA3FE65409EBB6AE84A1 /* ExportServiceTests+JSON.swift */,
@@ -555,7 +569,8 @@
 				B0C85756C081A8D32F543068 /* ModelDownloadServiceTests+Integrity.swift */,
 				887CDF29E0380D3560ABA010 /* ModelDownloadServiceTests+Validation.swift */,
 				AFEB84B104E1131BF2509150 /* WhisperKitTranscriberTests.swift */,
-				24220B1FD4607C5E19E3FBA0 /* WhisperKitTranscriberTests+Chunking.swift */,
+				C75D98D38F8D940D85633916 /* WhisperKitTranscriberTests+PCMChunking.swift */,
+				6D370332A4C792895AC18BF4 /* WhisperKitTranscriberPerformanceTests.swift */,
 				97DBCECF9F50872A707193BD /* AudioImportServiceTests.swift */,
 				C5116657199BF864062DAE93 /* AudioImportServiceTests+Copy.swift */,
 				F9DB582F3EEA0878979F215F /* AudioImportServiceTests+Failure.swift */,
@@ -761,6 +776,7 @@
 				0BC654295BEDC8178109104E /* DocumentReducer.swift in Sources */,
 				CC969E983FA23D87E1AA4E75 /* PlaybackReducer.swift in Sources */,
 				527CEB1ACC5CA4BF6CBE22F0 /* FeedbackReducer.swift in Sources */,
+				6A7211DA0977ECB78B296420 /* ProgressUpdateThrottler.swift in Sources */,
 				EFB9DBEDFF60B4CF3BDF314E /* Ports.swift in Sources */,
 				45C6D39C5ED7EABBAB712B8E /* OffMainActor.swift in Sources */,
 				F84A0D76EB93FA462D227F70 /* Transcriber.swift in Sources */,
@@ -854,6 +870,9 @@
 				B4BA5E2434FE988D9D00B0CC /* DocumentReducerTests+SegmentLocations.swift in Sources */,
 				3B091B3F888D62DA19BD4B21 /* PlaybackReducerTests.swift in Sources */,
 				F7696685AB64E80D17F85267 /* FeedbackReducerTests.swift in Sources */,
+				01C4B85DF3BCDD9A40308F30 /* AppConfigPerformanceTests.swift in Sources */,
+				74A8D486634D9EC8766B1DEE /* AppSettingsVADTests.swift in Sources */,
+				C35C842C54C1674B61160C3B /* ProgressUpdateThrottlerTests.swift in Sources */,
 				E67CFCEB5DCE68BA2E93E21A /* ExportServiceTests.swift in Sources */,
 				65A9036D5A1FA95D0BABFB5D /* ExportServiceTests+Format.swift in Sources */,
 				DD9B6EAED05BC736FA4CC6B8 /* ExportServiceTests+JSON.swift in Sources */,
@@ -887,7 +906,8 @@
 				C93338C1AFC3E4A04299626F /* ModelDownloadServiceTests+Integrity.swift in Sources */,
 				EE0F5FBBB4DA75131BECF685 /* ModelDownloadServiceTests+Validation.swift in Sources */,
 				066B62A2BDBD9CD10C570959 /* WhisperKitTranscriberTests.swift in Sources */,
-				AA7341B8DB73DA9D2B082530 /* WhisperKitTranscriberTests+Chunking.swift in Sources */,
+				B3A2F350D12D7FEBB7A9D927 /* WhisperKitTranscriberTests+PCMChunking.swift in Sources */,
+				EC8D19736ECB0F1A132E4E12 /* WhisperKitTranscriberPerformanceTests.swift in Sources */,
 				D07E3E309BA819A1B6B85D92 /* AudioImportServiceTests.swift in Sources */,
 				3BF524D2E526A6D52FEF7B54 /* AudioImportServiceTests+Copy.swift in Sources */,
 				8F7E84012921E38543DFC23E /* AudioImportServiceTests+Failure.swift in Sources */,

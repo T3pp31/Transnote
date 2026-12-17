@@ -98,7 +98,12 @@ extension MainWindowViewModel {
             whisperKitModelName: model.whisperKitModelName,
             modelDisplayName: model.localizedDisplayName,
             languageID: settings.selectedLanguageID,
-            vadEnabled: settings.vadEnabled
+            vadEnabled: settings.vadEnabled,
+            concurrentWorkerCount: appConfig.transcriptionConcurrentWorkerCount,
+            temperatureFallbackCount: appConfig.transcriptionTemperatureFallbackCount
+        )
+        let progressThrottler = ProgressUpdateThrottler(
+            intervalNanoseconds: appConfig.progressUpdateThrottleNanoseconds
         )
 
         transcriptionTask = Task {
@@ -106,6 +111,7 @@ extension MainWindowViewModel {
                 await startupCleanup()
                 try Task.checkCancellation()
                 let transcript = try await transcriber.transcribe(job) { update in
+                    guard progressThrottler.shouldForward(update) else { return }
                     Task { @MainActor in
                         guard self.isActiveWorkflowOperation(.transcription, id: job.id) else { return }
                         self.applyProgressUpdate(update)

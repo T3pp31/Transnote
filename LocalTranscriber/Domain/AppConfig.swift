@@ -20,6 +20,16 @@ struct AppConfig {
     let allowedUpdateDownloadHosts: [String]
     let historySearchDebounceNanoseconds: UInt64
     let maxImportFileSizeBytes: Int64
+    let defaultVADEnabled: Bool
+    let transcriptionConcurrentWorkerCount: Int
+    let transcriptionTemperatureFallbackCount: Int
+    let progressUpdateThrottleNanoseconds: UInt64
+    let computeMelUnitName: String
+    let computeAudioEncoderUnitName: String
+    let computeTextDecoderUnitName: String
+    let computePrefillUnitName: String
+
+    static let validComputeUnitNames: Set<String> = ["cpuOnly", "cpuAndGPU", "cpuAndNeuralEngine", "all"]
 
     private static let placeholderURL = URL(string: "about:blank")!
 
@@ -46,6 +56,23 @@ struct AppConfig {
         }
         if maxImportFileSizeBytes <= 0 {
             errors.append("MaxImportFileSizeBytes must be positive")
+        }
+        if transcriptionConcurrentWorkerCount <= 0 {
+            errors.append("TranscriptionConcurrentWorkerCount is missing or invalid")
+        }
+        if transcriptionTemperatureFallbackCount < 0 {
+            errors.append("TranscriptionTemperatureFallbackCount is invalid")
+        }
+        if progressUpdateThrottleNanoseconds == 0 {
+            errors.append("ProgressUpdateThrottleNanoseconds is missing or invalid")
+        }
+        for (key, value) in [
+            "ComputeMelUnit": computeMelUnitName,
+            "ComputeAudioEncoderUnit": computeAudioEncoderUnitName,
+            "ComputeTextDecoderUnit": computeTextDecoderUnitName,
+            "ComputePrefillUnit": computePrefillUnitName,
+        ] where !Self.validComputeUnitNames.contains(value) {
+            errors.append("\(key) is missing or invalid")
         }
         if updateCheckEnabled {
             if expectedGitHubRepository.isEmpty {
@@ -94,7 +121,21 @@ struct AppConfig {
                 fallback: Self.defaultMaxImportFileSizeBytes
             ),
             historySearchDebounceNanoseconds: UInt64(
-                max(0, Self.int64(from: data["HistorySearchDebounceNanoseconds"], fallback: 0)))
+                max(0, Self.int64(from: data["HistorySearchDebounceNanoseconds"], fallback: 0))),
+            defaultVADEnabled: data["VADEnabledByDefault"] as? Bool ?? true,
+            transcriptionConcurrentWorkerCount: Int(
+                Self.int64(from: data["TranscriptionConcurrentWorkerCount"], fallback: 4)
+            ),
+            transcriptionTemperatureFallbackCount: Int(
+                Self.int64(from: data["TranscriptionTemperatureFallbackCount"], fallback: 1)
+            ),
+            progressUpdateThrottleNanoseconds: UInt64(
+                max(0, Self.int64(from: data["ProgressUpdateThrottleNanoseconds"], fallback: 100_000_000))
+            ),
+            computeMelUnitName: data["ComputeMelUnit"] as? String ?? "cpuAndGPU",
+            computeAudioEncoderUnitName: data["ComputeAudioEncoderUnit"] as? String ?? "cpuAndNeuralEngine",
+            computeTextDecoderUnitName: data["ComputeTextDecoderUnit"] as? String ?? "cpuAndNeuralEngine",
+            computePrefillUnitName: data["ComputePrefillUnit"] as? String ?? "cpuOnly"
         )
     }
 
@@ -132,7 +173,15 @@ struct AppConfig {
         updateDMGAssetName: String,
         allowedUpdateDownloadHosts: [String],
         maxImportFileSizeBytes: Int64,
-        historySearchDebounceNanoseconds: UInt64 = 0
+        historySearchDebounceNanoseconds: UInt64 = 0,
+        defaultVADEnabled: Bool = true,
+        transcriptionConcurrentWorkerCount: Int = 4,
+        transcriptionTemperatureFallbackCount: Int = 1,
+        progressUpdateThrottleNanoseconds: UInt64 = 100_000_000,
+        computeMelUnitName: String = "cpuAndGPU",
+        computeAudioEncoderUnitName: String = "cpuAndNeuralEngine",
+        computeTextDecoderUnitName: String = "cpuAndNeuralEngine",
+        computePrefillUnitName: String = "cpuOnly"
     ) {
         self.supportedExtensions = supportedExtensions
         self.defaultModelID = defaultModelID
@@ -148,6 +197,14 @@ struct AppConfig {
         self.allowedUpdateDownloadHosts = allowedUpdateDownloadHosts
         self.maxImportFileSizeBytes = maxImportFileSizeBytes
         self.historySearchDebounceNanoseconds = historySearchDebounceNanoseconds
+        self.defaultVADEnabled = defaultVADEnabled
+        self.transcriptionConcurrentWorkerCount = transcriptionConcurrentWorkerCount
+        self.transcriptionTemperatureFallbackCount = transcriptionTemperatureFallbackCount
+        self.progressUpdateThrottleNanoseconds = progressUpdateThrottleNanoseconds
+        self.computeMelUnitName = computeMelUnitName
+        self.computeAudioEncoderUnitName = computeAudioEncoderUnitName
+        self.computeTextDecoderUnitName = computeTextDecoderUnitName
+        self.computePrefillUnitName = computePrefillUnitName
     }
 
     private static func int64(from value: Any?, fallback: Int64) -> Int64 {

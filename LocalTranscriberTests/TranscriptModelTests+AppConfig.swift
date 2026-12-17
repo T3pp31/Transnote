@@ -78,6 +78,7 @@ extension TranscriptModelTests {
         let expectedModels: [(id: String, displayName: String, variant: String)] = [
             ("large-v3-compressed", "Large v3 (compressed)", "large-v3-v20240930_626MB"),
             ("large-v3-turbo", "Large v3 Turbo", "large-v3-v20240930_turbo"),
+            ("large-v3-turbo-compressed", "Large v3 Turbo (compressed)", "large-v3-v20240930_turbo_632MB"),
         ]
 
         for expected in expectedModels {

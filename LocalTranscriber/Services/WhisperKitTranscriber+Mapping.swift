@@ -7,28 +7,46 @@ extension WhisperKitTranscriber {
         "ja", "en", "zh", "ko", "fr", "de", "es", "it", "pt", "ru",
     ]
 
-    /// 長時間音声を指定チャンク長で分割して一時ファイルを返す。
-    /// 分割不要（既にチャンク長以下）の場合は元ファイルを返す。
-
-    func makeDecodingOptions(languageID: String, vadEnabled: Bool = false) -> DecodingOptions {
-
+    func makeDecodingOptions(
+        languageID: String,
+        vadEnabled: Bool = true,
+        concurrentWorkerCount: Int = 4,
+        temperatureFallbackCount: Int = 1
+    ) -> DecodingOptions {
         if Self.explicitLanguageIDs.contains(languageID) {
-
             return DecodingOptions(
                 language: languageID,
+                temperatureFallbackCount: temperatureFallbackCount,
                 usePrefillPrompt: true,
                 detectLanguage: false,
                 skipSpecialTokens: true,
+                wordTimestamps: false,
+                concurrentWorkerCount: concurrentWorkerCount,
                 chunkingStrategy: vadEnabled ? .vad : nil
             )
         }
         return DecodingOptions(
             language: nil,
+            temperatureFallbackCount: temperatureFallbackCount,
             usePrefillPrompt: false,
             detectLanguage: true,
             skipSpecialTokens: true,
+            wordTimestamps: false,
+            concurrentWorkerCount: concurrentWorkerCount,
             chunkingStrategy: vadEnabled ? .vad : nil
         )
+    }
+
+    func decodingOptionsByReusingDetectedLanguage(
+        _ options: DecodingOptions,
+        detectedLanguage: String?
+    ) -> DecodingOptions {
+        guard let detectedLanguage, !detectedLanguage.isEmpty else { return options }
+        var reused = options
+        reused.language = detectedLanguage
+        reused.usePrefillPrompt = true
+        reused.detectLanguage = false
+        return reused
     }
 
     static func decodeWordTokens(_ tokens: [Int], using tokenizer: WhisperTokenizer) -> String {

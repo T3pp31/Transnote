@@ -13,6 +13,7 @@ final class PerformanceBaselineTests: XCTestCase {
 
     private var fixtureWAVURL: URL?
     private var longAudioURL: URL?
+    private var generatedAudioURLs: [URL] = []
 
     override func setUpWithError() throws {
         // WhisperKit リポジトリ内のテスト用 wav を探す（相対パス優先）
@@ -29,13 +30,14 @@ final class PerformanceBaselineTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
-        if let longAudioURL {
-            try? FileManager.default.removeItem(at: longAudioURL)
+        for url in generatedAudioURLs {
+            try? FileManager.default.removeItem(at: url)
         }
+        generatedAudioURLs.removeAll()
+        longAudioURL = nil
     }
 
-    /// 既存コード（WhisperKitTranscriber + 現在の逐次処理）での速度計測。
-    /// 長い音声ほど VAD 並列化が効かないことによる影響が出る。
+    /// 現在の WhisperKitTranscriber パイプラインでの速度計測。
     func testBaselineTranscriptionSpeed() async throws {
         try XCTSkipUnless(
             ProcessInfo.processInfo.environment["RUN_PERFORMANCE_BASELINE"] == "1",
@@ -47,10 +49,12 @@ final class PerformanceBaselineTests: XCTestCase {
 
         // 約3分の音声に加工（同一クリップの実長から反復数を決める）
         longAudioURL = try await Self.makeLongAudio(from: whisperWAV, targetSeconds: 180)
+        generatedAudioURLs.append(longAudioURL!)
 
         let transcriber = WhisperKitTranscriber()
         let config = AppConfig()
-        let turboModel = try XCTUnwrap(config.models.first { $0.id == "large-v3-turbo" })
+        let benchmarkModelID = ProcessInfo.processInfo.environment["TRANSNOTE_BENCH_MODEL_ID"] ?? "large-v3-turbo"
+        let turboModel = try XCTUnwrap(config.models.first { $0.id == benchmarkModelID })
 
         let job = TranscriptionJob(
             audioFileURL: longAudioURL!,
@@ -73,11 +77,121 @@ final class PerformanceBaselineTests: XCTestCase {
         XCTAssertFalse(transcript.fullText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
+    /// #1066/#1067/#1069 の比較計測用プローブ。実行には RUN_PERFORMANCE_BASELINE=1 と
+    /// 対象モデルの事前ダウンロードが必要。モデルは TRANSNOTE_BENCH_MODEL_ID で切り替えられる。
+    func testDecodePipelinePerformanceComparison() async throws {
+        try XCTSkipUnless(
+            ProcessInfo.processInfo.environment["RUN_PERFORMANCE_BASELINE"] == "1",
+            "Set RUN_PERFORMANCE_BASELINE=1 to run the performance comparison probe."
+        )
+        guard let whisperWAV = fixtureWAVURL else {
+            throw XCTSkip("no whisper test wav")
+        }
+
+        longAudioURL = try await Self.makeLongAudio(from: whisperWAV, targetSeconds: 60)
+        generatedAudioURLs.append(longAudioURL!)
+        var inputURLs = ["wav": longAudioURL!]
+        for (format, codec) in [("m4a", "aac"), ("mp3", "libmp3lame"), ("flac", "flac")] {
+            let converted = FileManager.default.temporaryDirectory
+                .appendingPathComponent("transnote-bench-\(UUID().uuidString).\(format)")
+            try Self.convertAudio(input: longAudioURL!, output: converted, codec: codec)
+            generatedAudioURLs.append(converted)
+            inputURLs[format] = converted
+        }
+
+        let config = AppConfig()
+        let benchmarkModelID = ProcessInfo.processInfo.environment["TRANSNOTE_BENCH_MODEL_ID"] ?? "large-v3-turbo"
+        let turboModel = try XCTUnwrap(config.models.first { $0.id == benchmarkModelID })
+        let variants: [(name: String, vadEnabled: Bool, workers: Int, fallbacks: Int)] = [
+            ("legacy-settings", false, 1, 5),
+            (
+                "optimized-settings", true, config.transcriptionConcurrentWorkerCount,
+                config.transcriptionTemperatureFallbackCount
+            ),
+        ]
+
+        var legacyTranscriptsByFormat: [String: String] = [:]
+        for (format, inputURL) in inputURLs.sorted(by: { $0.key < $1.key }) {
+            for variant in variants {
+                let job = TranscriptionJob(
+                    audioFileURL: inputURL,
+                    sourceFileName: "long-\(format)-\(variant.name).\(format)",
+                    modelID: turboModel.id,
+                    whisperKitModelName: turboModel.whisperKitModelName,
+                    modelDisplayName: turboModel.displayName,
+                    languageID: "auto",
+                    vadEnabled: variant.vadEnabled,
+                    concurrentWorkerCount: variant.workers,
+                    temperatureFallbackCount: variant.fallbacks
+                )
+                let transcriber = WhisperKitTranscriber()
+                let firstPartial = FirstPartialTimestamp()
+                let start = Date()
+                let transcript = try await transcriber.transcribe(job) { update in
+                    if update.partialText != nil {
+                        firstPartial.record()
+                    }
+                }
+                let elapsed = Date().timeIntervalSince(start)
+                let duration = try await AVURLAsset(url: inputURL).load(.duration).seconds
+                let firstPartialElapsed = firstPartial.elapsed(since: start)
+                let firstPartialDescription = firstPartialElapsed.map { String(format: "%.2f", $0) + "s" } ?? "none"
+                print("=== PIPELINE COMPARISON \(format) \(variant.name) ===")
+                print("elapsed: \(String(format: "%.2f", elapsed))s")
+                print("rtf: \(String(format: "%.3f", elapsed / duration))")
+                print("first_partial: \(firstPartialDescription)")
+                print("text_length: \(transcript.fullText.count)")
+                print("segments: \(transcript.segments.count)")
+                if variant.name == "legacy-settings" {
+                    legacyTranscriptsByFormat[format] = transcript.fullText
+                } else if let legacyText = legacyTranscriptsByFormat[format] {
+                    let similarity = Self.bigramSimilarity(legacyText, transcript.fullText)
+                    print("quality_bigram_similarity: \(String(format: "%.3f", similarity))")
+                }
+                XCTAssertFalse(transcript.fullText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+    }
+
+    /// 日本語のように空白分かち書きできない本文でも劣化の有無を記録できるよう、
+    /// 文字 bigram の Jaccard 類似度を簡易指標に使う。
+    static func bigramSimilarity(_ lhs: String, _ rhs: String) -> Double {
+        func bigrams(_ text: String) -> Set<String> {
+            let characters = Array(text)
+            guard characters.count >= 2 else { return text.isEmpty ? [] : [text] }
+            return Set(
+                (0..<(characters.count - 1)).map { index in
+                    String(characters[index]) + String(characters[index + 1])
+                }
+            )
+        }
+        let lhsBigrams = bigrams(lhs)
+        let rhsBigrams = bigrams(rhs)
+        guard !lhsBigrams.isEmpty || !rhsBigrams.isEmpty else { return 1 }
+        let intersection = lhsBigrams.intersection(rhsBigrams).count
+        let union = lhsBigrams.union(rhsBigrams).count
+        return Double(intersection) / Double(union)
+    }
+
     static func requiredRepeats(sourceDuration: TimeInterval, targetSeconds: Int) -> Int {
         guard sourceDuration.isFinite, sourceDuration > 0 else {
             return 1
         }
         return max(1, Int((Double(targetSeconds) / sourceDuration).rounded(.up)))
+    }
+
+    private static func convertAudio(input: URL, output: URL, codec: String) throws {
+        let ffmpegPath = try requiredFFmpegPath()
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: ffmpegPath)
+        process.arguments = ["-y", "-i", input.path, "-c:a", codec, output.path]
+        try process.run()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0,
+            FileManager.default.fileExists(atPath: output.path)
+        else {
+            throw NSError(domain: "bench", code: 2, userInfo: [NSLocalizedDescriptionKey: "ffmpeg conversion failed"])
+        }
     }
 
     private static func requiredFFmpegPath(
@@ -159,5 +273,24 @@ final class PerformanceBaselineTests: XCTestCase {
         XCTAssertEqual(Self.requiredRepeats(sourceDuration: 8, targetSeconds: 180), 23)
         XCTAssertEqual(Self.requiredRepeats(sourceDuration: .infinity, targetSeconds: 180), 1)
         XCTAssertEqual(Self.requiredRepeats(sourceDuration: 0, targetSeconds: 180), 1)
+    }
+}
+
+private final class FirstPartialTimestamp: @unchecked Sendable {
+    private let lock = NSLock()
+    private var date: Date?
+
+    func record() {
+        lock.lock()
+        if date == nil {
+            date = Date()
+        }
+        lock.unlock()
+    }
+
+    func elapsed(since start: Date) -> TimeInterval? {
+        lock.lock()
+        defer { lock.unlock() }
+        return date?.timeIntervalSince(start)
     }
 }

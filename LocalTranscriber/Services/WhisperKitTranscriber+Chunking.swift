@@ -3,26 +3,11 @@ import Foundation
 import WhisperKit
 
 extension WhisperKitTranscriber {
-    struct ChunkExportFailure: LocalizedError {
-        let outputURL: URL
-        let statusText: String
-
-        var errorDescription: String? {
-            "チャンクの書き出しに失敗しました: \(outputURL.lastPathComponent) (\(statusText))"
-        }
-    }
-
-    struct AudioChunk: Sendable {
-        let url: URL
+    struct AudioPCMChunk: Sendable {
         let startSeconds: TimeInterval
+        let endSeconds: TimeInterval
         /// 直前のチャンクと重なる先頭区間の実長（末尾の短いチャンクでは短くなる）。
         let overlapSeconds: TimeInterval
-
-        init(url: URL, startSeconds: TimeInterval, overlapSeconds: TimeInterval = 0) {
-            self.url = url
-            self.startSeconds = startSeconds
-            self.overlapSeconds = overlapSeconds
-        }
 
         func adjustedSegments(_ segments: [TranscriptionSegment]) -> [TranscriptionSegment] {
             segments.compactMap { segment in
@@ -51,31 +36,8 @@ extension WhisperKitTranscriber {
         }
     }
 
-    nonisolated static func exportPreset(for asset: AVAsset) async -> String {
-        guard let tracks = try? await asset.load(.tracks) else {
-            return AVAssetExportPresetAppleM4A
-        }
-        for track in tracks where track.mediaType == .audio {
-            let formatDescriptions = (try? await track.load(.formatDescriptions)) ?? []
-            for formatDescription in formatDescriptions {
-                switch CMFormatDescriptionGetMediaSubType(formatDescription) {
-                case kAudioFormatMPEG4AAC,
-                    kAudioFormatMPEG4AAC_HE,
-                    kAudioFormatMPEG4AAC_HE_V2,
-                    kAudioFormatMPEG4AAC_LD,
-                    kAudioFormatMPEG4AAC_ELD,
-                    kAudioFormatAppleLossless:
-                    return AVAssetExportPresetPassthrough
-                default:
-                    continue
-                }
-            }
-        }
-        return AVAssetExportPresetAppleM4A
-    }
-
-    nonisolated static func normalizedChunkProgress(
-        chunks: [AudioChunk],
+    nonisolated static func normalizedChunkProgress<Chunk>(
+        chunks: [Chunk],
         currentChunkIndex: Int,
         chunkFraction: Double
     ) -> Double {
@@ -87,81 +49,56 @@ extension WhisperKitTranscriber {
         return max(min(0.1, chunkDuration), chunkDuration - overlap)
     }
 
-    nonisolated func splitAudioIntoChunks(
+    /// 長時間音声の PCM デコード範囲を計画する。実際の音声データは推論直前に
+    /// `AudioProcessor.loadAudioAsFloatArray` からメモリへ読み、一時 M4A を作らない。
+    nonisolated func planAudioPCMChunks(
         url: URL,
-        chunkDuration: TimeInterval,
-        outputDirectory: URL = AppDirectories.transientAudioDirectory,
-        makeExportSession: (AVAsset, String) -> AVAssetExportSession? = {
-            AVAssetExportSession(asset: $0, presetName: $1)
-        }
-    ) async throws -> [AudioChunk] {
+        chunkDuration: TimeInterval
+    ) async throws -> [AudioPCMChunk] {
         try Task.checkCancellation()
-        guard chunkDuration >= 0.1 else { return [AudioChunk(url: url, startSeconds: 0)] }
         let asset = AVURLAsset(url: url)
-        guard let duration = try? await asset.load(.duration).seconds, duration > chunkDuration else {
-            return [AudioChunk(url: url, startSeconds: 0)]
+        guard chunkDuration >= 0.1,
+            let duration = try? await asset.load(.duration).seconds,
+            duration > chunkDuration
+        else {
+            let duration = (try? await asset.load(.duration).seconds) ?? 0
+            return [AudioPCMChunk(startSeconds: 0, endSeconds: duration, overlapSeconds: 0)]
         }
 
-        // パススルー可能な AAC/ALAC 入力は再エンコードせず、PCM 等だけ M4A へ変換する。
-        let exportPreset = await Self.exportPreset(for: asset)
-        // チャンク境界をまたぐ発話を失わないよう、隣接チャンクにオーバーラップを持たせる。
-        // stride がチャンク長を超えると未処理区間ができるため、短いチャンクでは上限を chunkDuration に揃える。
         let stride = Self.chunkStride(chunkDuration: chunkDuration)
-        // 同時実行や前回の残留ファイルとの衝突を避ける。
-        let exportID = UUID().uuidString
-        var outputChunks: [AudioChunk] = []
-        var createdURLs: [URL] = []
-        var completed = false
-        defer {
-            if !completed {
-                for outputURL in createdURLs {
-                    try? FileManager.default.removeItem(at: outputURL)
-                }
-            }
-        }
-        try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
+        var chunks: [AudioPCMChunk] = []
         var start: TimeInterval = 0
         var previousEnd: TimeInterval = 0
-        var index = 0
         while start < duration {
             try Task.checkCancellation()
             let end = min(start + chunkDuration, duration)
-            let outputURL = outputDirectory.appendingPathComponent("chunk-\(exportID)-\(index).m4a")
-            createdURLs.append(outputURL)
-
-            guard let export = makeExportSession(asset, exportPreset) else {
-                throw ChunkExportFailure(outputURL: outputURL, statusText: "export session unavailable")
-            }
-            export.outputURL = outputURL
-            export.outputFileType = .m4a
-            export.timeRange = CMTimeRange(
-                start: CMTime(seconds: start, preferredTimescale: 600),
-                end: CMTime(seconds: end, preferredTimescale: 600))
-
-            await withTaskCancellationHandler {
-                await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                    export.exportAsynchronously { continuation.resume() }
-                }
-            } onCancel: {
-                export.cancelExport()
-            }
-            try Task.checkCancellation()
-            guard export.status == .completed else {
-                let statusMessage = export.error?.localizedDescription ?? "unknown error"
-                throw ChunkExportFailure(outputURL: outputURL, statusText: "\(export.status) \(statusMessage)")
-            }
-            outputChunks.append(
-                AudioChunk(
-                    url: outputURL,
+            chunks.append(
+                AudioPCMChunk(
                     startSeconds: start,
+                    endSeconds: end,
                     overlapSeconds: max(0, min(previousEnd, end) - start)
-                ))
+                )
+            )
+            if end >= duration { break }
             previousEnd = end
-            index += 1
             start += stride
         }
-        completed = true
-        return outputChunks.isEmpty ? [AudioChunk(url: url, startSeconds: 0)] : outputChunks
+        return chunks.isEmpty ? [AudioPCMChunk(startSeconds: 0, endSeconds: duration, overlapSeconds: 0)] : chunks
     }
 
+    /// 16kHz モノラル PCM を必要な範囲だけメモリへデコードする。
+    /// WhisperKit へファイルパスを渡さないため、WhisperKit 側の再デコードと一時 AAC 書き出しを両方省く。
+    nonisolated static func loadPCMSamples(
+        url: URL,
+        chunk: AudioPCMChunk
+    ) async throws -> [Float] {
+        try Task.checkCancellation()
+        let samples = try AudioProcessor.loadAudioAsFloatArray(
+            fromPath: url.path,
+            startTime: chunk.startSeconds,
+            endTime: chunk.endSeconds > chunk.startSeconds ? chunk.endSeconds : nil
+        )
+        try Task.checkCancellation()
+        return samples
+    }
 }

@@ -901,6 +901,22 @@
         }
       }
     },
+    "model.large-v3-turbo-compressed": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large v3 Turbo (compressed)"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Large v3 Turbo (compressed)"
+          }
+        }
+      }
+    },
     "language.auto": {
       "localizations": {
         "ja": {

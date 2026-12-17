@@ -102,7 +102,14 @@ def print_swift(revision, manifest):
     for variant, files in manifest.items():
         print(f"        {swift_string_literal(variant)}: [")
         for path, sha256 in files.items():
-            print(f"            {swift_string_literal(path)}: {swift_string_literal(sha256)},")
+            path_literal = swift_string_literal(path)
+            sha256_literal = swift_string_literal(sha256)
+            entry = f"            {path_literal}: {sha256_literal},"
+            if len(entry) <= 120:
+                print(entry)
+            else:
+                print(f"            {path_literal}:")
+                print(f"                {sha256_literal},")
         print('        ],')
     print('    ]')
     print('}')
