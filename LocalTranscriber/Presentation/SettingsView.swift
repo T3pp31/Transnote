@@ -197,22 +197,25 @@ struct SettingsView: View {
 
                     if let selected = settings.selectedModel {
                         if let license = selected.license {
-                            Text("ライセンス: \(license)")
+                            Text(String(format: NSLocalizedString("ライセンス: %@", comment: "Model license"), license))
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
                         if let source = selected.distributionSource {
-                            Text("配布元: \(source)")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
+                            Text(
+                                String(
+                                    format: NSLocalizedString("配布元: %@", comment: "Model distribution source"), source)
+                            )
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
                         }
                         if let version = selected.modelVersion {
-                            Text("モデルバージョン: \(version)")
+                            Text(String(format: NSLocalizedString("モデルバージョン: %@", comment: "Model version"), version))
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
                         if let usage = onDiskUsage(selected) {
-                            Text("使用中ディスク: \(usage)")
+                            Text(String(format: NSLocalizedString("使用中ディスク: %@", comment: "Model disk usage"), usage))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -289,7 +292,7 @@ struct SettingsView: View {
                     onCleared: onModelsCleared
                 )
                 StorageRow(
-                    title: "一時音声",
+                    title: NSLocalizedString("一時音声", comment: "Temporary audio storage category"),
                     category: .transientAudio,
                     appStorage: appStorage,
                     icon: "waveform",
