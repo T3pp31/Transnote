@@ -442,6 +442,40 @@ final class DocumentReducerTests: XCTestCase {
         XCTAssertEqual(state.currentTranscript?.fullText, "あ\nえお編集")
     }
 
+    func testRedeliveredSegmentTextIsUnchanged() throws {
+        var state = DocumentState()
+        let transcript = makeTranscript(segmentTexts: ["first", "second"])
+        _ = DocumentReducer.reduce(&state, event: .completeTranscription(transcript))
+        let firstID = try XCTUnwrap(state.currentTranscript?.segments[0].id)
+
+        XCTAssertEqual(
+            DocumentReducer.reduce(&state, event: .updateSegmentText(id: firstID, text: "first edit")),
+            .changed
+        )
+        XCTAssertEqual(
+            DocumentReducer.reduce(&state, event: .updateSegmentText(id: firstID, text: "first edit")),
+            .unchanged
+        )
+    }
+
+    func testCommittedSegmentDraftDoesNotReapplyOrNormalizeUnchangedFullText() throws {
+        var state = DocumentState()
+        var transcript = makeTranscript(segmentTexts: ["first", "second"])
+        transcript.fullText = "first\r\nsecond"
+        _ = DocumentReducer.reduce(&state, event: .completeTranscription(transcript))
+        let firstID = try XCTUnwrap(state.currentTranscript?.segments[0].id)
+        _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: firstID, text: "first edit"))
+        let committedText = state.transcriptText
+
+        XCTAssertEqual(
+            DocumentReducer.reduce(&state, event: .updateFullText(committedText)),
+            .changed
+        )
+        XCTAssertEqual(state.currentTranscript?.fullText, committedText)
+        XCTAssertEqual(state.transcriptText, committedText)
+        XCTAssertTrue(committedText.contains("\r\n"))
+    }
+
     private func synchronized(_ transcript: Transcript, to text: String) -> Transcript {
         var transcript = transcript
         transcript.applyFullTextEdit(text)

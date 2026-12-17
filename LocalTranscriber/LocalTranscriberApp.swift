@@ -100,12 +100,12 @@ struct LocalTranscriberApp: App {
         #if DEBUG
             UITestHarness.resetStateIfNeeded()
         #endif
-        AppDirectories.ensureDirectoriesExist()
-        // 旧版が残した途中本文チェックポイントと、クラッシュ時に残った音声チャンクを起動時に除去する。
-        // 起動描画はブロックせず、文字起こしで TemporaryAudio を使う直前にだけ完了を待つ。
+        // ディレクトリ作成と旧バージョン由来データの cleanup は起動描画をブロックしないよう
+        // バックグラウンドで行い、文字起こし開始前にプライバシー上の掃除だけ完了を待つ。
         let startupCleanupTask = Task(priority: .utility) {
             let cleanupResults = await offMainActor {
-                (
+                AppDirectories.ensureDirectoriesExist()
+                return (
                     legacyCheckpoint: AppDirectories.cleanupLegacyCheckpointData(),
                     transientAudio: AppDirectories.cleanupTransientAudioData()
                 )

@@ -118,11 +118,13 @@ private struct ActiveSegmentDraft: Sendable {
 }
 
 private func nonWhitespaceScalarCount<S: StringProtocol>(_ text: S) -> Int {
-    text.unicodeScalars.count { !CharacterSet.whitespacesAndNewlines.contains($0) }
+    text.unicodeScalars.reduce(0) { count, scalar in
+        count + (CharacterSet.whitespacesAndNewlines.contains(scalar) ? 0 : 1)
+    }
 }
 
 private func containsNonWhitespaceScalar<S: StringProtocol>(_ text: S) -> Bool {
-    nonWhitespaceScalarCount(text) > 0
+    text.unicodeScalars.contains { !CharacterSet.whitespacesAndNewlines.contains($0) }
 }
 
 private struct SegmentBoundaryCache: Sendable {
@@ -136,10 +138,12 @@ private struct SegmentBoundaryCache: Sendable {
     private var segmentNonWhitespaceScalarCounts: [Int]
     private var actualNonWhitespaceScalarCount: Int
     private var canonicalNonWhitespaceScalarCount: Int
+    private var utf8DeltaTree: [Int]
     let usesActualFullText: Bool
 
     init(transcript: Transcript) {
         segmentTexts = transcript.segments.map(\.text)
+        utf8DeltaTree = Array(repeating: 0, count: segmentTexts.count + 1)
         segmentNonWhitespaceScalarCounts = segmentTexts.map(nonWhitespaceScalarCount)
         canonicalNonWhitespaceScalarCount = segmentNonWhitespaceScalarCounts.reduce(0, +)
         let canonical = Transcript.canonicalSegmentTextAndLocations(for: segmentTexts)
@@ -184,12 +188,13 @@ private struct SegmentBoundaryCache: Sendable {
             text = canonicalText
             offsets = canonicalStartOffsets
         }
-        let lowerBound = stringIndex(atUTF8Offset: offsets[index], in: text)
-        let upperBound = stringIndex(atUTF8Offset: offsets[index] + utf8Lengths[index], in: text)
+        let startUTF8Offset = offsets[index] + utf8Delta(before: index)
+        let lowerBound = stringIndex(atUTF8Offset: startUTF8Offset, in: text)
+        let upperBound = text.utf8.index(lowerBound, offsetBy: utf8Lengths[index])
         let location =
             canUseActualLocation
             ? Transcript.SegmentTextLocation(
-                startUTF8Offset: offsets[index],
+                startUTF8Offset: startUTF8Offset,
                 utf8Length: utf8Lengths[index]
             )
             : nil
@@ -208,11 +213,9 @@ private struct SegmentBoundaryCache: Sendable {
         let oldUTF8Length = utf8Lengths[index]
         let utf8Length = newSegmentText.utf8.count
         let delta = utf8Length - oldUTF8Length
-        let canonicalLowerBound = stringIndex(atUTF8Offset: canonicalStartOffsets[index], in: canonicalText)
-        let canonicalUpperBound = stringIndex(
-            atUTF8Offset: canonicalStartOffsets[index] + oldUTF8Length,
-            in: canonicalText
-        )
+        let canonicalStartUTF8Offset = canonicalStartOffsets[index] + utf8Delta(before: index)
+        let canonicalLowerBound = stringIndex(atUTF8Offset: canonicalStartUTF8Offset, in: canonicalText)
+        let canonicalUpperBound = canonicalText.utf8.index(canonicalLowerBound, offsetBy: oldUTF8Length)
         canonicalText.replaceSubrange(canonicalLowerBound..<canonicalUpperBound, with: newSegmentText)
         let newNonWhitespaceScalarCount = nonWhitespaceScalarCount(newSegmentText)
         let nonWhitespaceDelta = newNonWhitespaceScalarCount - segmentNonWhitespaceScalarCounts[index]
@@ -224,12 +227,27 @@ private struct SegmentBoundaryCache: Sendable {
         // 範囲置換できた位置は、空になった後も確定済みのまま扱える。
         locationIsDeterminate[index] = true
         if delta != 0 {
-            for following in (index + 1)..<startOffsets.count {
-                startOffsets[following] += delta
-                canonicalStartOffsets[following] += delta
-            }
+            addUTF8Delta(delta, at: index)
         }
         baseText = newFullText
+    }
+
+    private func utf8Delta(before index: Int) -> Int {
+        var result = 0
+        var treeIndex = index
+        while treeIndex > 0 {
+            result += utf8DeltaTree[treeIndex]
+            treeIndex -= treeIndex & -treeIndex
+        }
+        return result
+    }
+
+    private mutating func addUTF8Delta(_ delta: Int, at index: Int) {
+        var treeIndex = index + 1
+        while treeIndex < utf8DeltaTree.count {
+            utf8DeltaTree[treeIndex] += delta
+            treeIndex += treeIndex & -treeIndex
+        }
     }
 
     private func stringIndex(atUTF8Offset offset: Int, in text: String) -> String.Index {
@@ -279,8 +297,11 @@ enum DocumentReducer {
                 !hadActiveSegmentDraft && state.transcriptText == text
                 && (state.storedTranscript?.fullText ?? text) == text
             guard !isAlreadyApplied else { return .unchanged }
+            let transcriptAlreadyMatches = state.storedTranscript?.fullText == text
             _ = setDisplayedText(&state, text: text)
             guard state.storedTranscript != nil else { return .changed }
+            // ドラフト確定で既に同じ全文へ同期済みなら、キャッシュ済み境界を残す。
+            guard !transcriptAlreadyMatches else { return .changed }
             state.storedTranscript?.applyFullTextEdit(text)
             state.segmentBoundaryCache = nil
             return .changed
@@ -296,9 +317,7 @@ enum DocumentReducer {
     }
 
     static func hasPlayableSegments(in transcript: Transcript) -> Bool {
-        transcript.segments.contains {
-            !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        }
+        transcript.segments.contains { containsNonWhitespaceScalar($0.text) }
     }
 
     private static func setDisplayedText(_ state: inout DocumentState, text: String) -> DocumentEffect {
@@ -327,6 +346,7 @@ enum DocumentReducer {
         guard state.storedTranscript != nil else { return .unchanged }
 
         if var draft = state.activeSegmentDraft, draft.id == id {
+            guard draft.text != text else { return .unchanged }
             draft.text = text
             state.activeSegmentDraft = draft
             state.hasSegmentTextEdits = true

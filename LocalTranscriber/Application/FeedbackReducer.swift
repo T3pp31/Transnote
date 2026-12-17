@@ -39,6 +39,10 @@ enum FeedbackReducer {
     static func reduce(_ state: inout FeedbackState, event: FeedbackEvent) -> FeedbackEffect {
         switch event {
         case .clearErrors:
+            let hadError =
+                state.inlineErrorTitle != nil || state.inlineErrorMessage != nil || state.canRetryError
+                || state.criticalErrorTitle != nil || state.criticalErrorMessage != nil
+            guard hadError else { return .unchanged }
             state.inlineErrorTitle = nil
             state.inlineErrorMessage = nil
             state.canRetryError = false
@@ -63,12 +67,16 @@ enum FeedbackReducer {
             return .changed
 
         case .dismissInline:
+            guard state.inlineErrorTitle != nil || state.inlineErrorMessage != nil || state.canRetryError
+            else { return .unchanged }
             state.inlineErrorTitle = nil
             state.inlineErrorMessage = nil
             state.canRetryError = false
             return .changed
 
         case .dismissCritical:
+            guard state.criticalErrorTitle != nil || state.criticalErrorMessage != nil
+            else { return .unchanged }
             state.criticalErrorTitle = nil
             state.criticalErrorMessage = nil
             return .changed
