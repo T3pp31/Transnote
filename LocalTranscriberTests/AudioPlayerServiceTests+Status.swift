@@ -102,6 +102,29 @@ extension AudioPlayerServiceTests {
         XCTAssertEqual(viewModel.playbackPositionText, "00:09")
     }
 
+    func testPlaybackRemainingTimeRoundsAndClampsAtBoundaries() {
+        let viewModel = makeTestMainWindowViewModel(
+            fileAccess: SecurityScopedFileAccess(),
+            settings: AppSettings(),
+            audioPlayer: service
+        )
+
+        viewModel.updatePlaybackPosition(current: 0.4, duration: 60)
+        XCTAssertEqual(viewModel.playbackPositionText, "01:00")
+
+        viewModel.updatePlaybackPosition(current: 0.6, duration: 60)
+        XCTAssertEqual(viewModel.playbackPositionText, "00:59")
+
+        viewModel.updatePlaybackPosition(current: 59.6, duration: 60)
+        XCTAssertEqual(viewModel.playbackPositionText, "00:00")
+
+        viewModel.updatePlaybackPosition(current: 61, duration: 60)
+        XCTAssertEqual(viewModel.playbackPositionText, "00:00")
+
+        viewModel.updatePlaybackPosition(current: 1, duration: 0)
+        XCTAssertEqual(viewModel.playbackPositionText, "00:00")
+    }
+
     func testOnSegmentFinishedCallbackFires() async throws {
         var finished = false
 
