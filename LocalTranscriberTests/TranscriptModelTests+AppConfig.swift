@@ -176,6 +176,18 @@ extension TranscriptModelTests {
             dictionaryConfig.historySearchDebounceNanoseconds, memberwiseConfig.historySearchDebounceNanoseconds)
     }
 
+    func testMaxImportFileSizeFallsBackWhenMissingAndRejectsNonPositiveValues() {
+        let missing = AppConfig(dictionary: [:])
+        XCTAssertEqual(missing.maxImportFileSizeBytes, AppConfig.defaultMaxImportFileSizeBytes)
+        XCTAssertFalse(missing.validationErrors.contains("MaxImportFileSizeBytes is missing or invalid"))
+
+        for invalidValue in [0, -1] {
+            let config = AppConfig(dictionary: ["MaxImportFileSizeBytes": invalidValue])
+            XCTAssertEqual(config.maxImportFileSizeBytes, Int64(invalidValue))
+            XCTAssertTrue(config.validationErrors.contains("MaxImportFileSizeBytes is missing or invalid"))
+        }
+    }
+
     func testAppConfigDictionaryInitUsesSharedDefaultsAndClampsDebounce() {
         let config = AppConfig(dictionary: [
             "HistorySearchDebounceNanoseconds": -1

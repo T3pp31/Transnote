@@ -44,6 +44,9 @@ struct AppConfig {
         if supportedExtensions.isEmpty {
             errors.append("supportedExtensions is empty")
         }
+        if maxImportFileSizeBytes <= 0 {
+            errors.append("MaxImportFileSizeBytes is missing or invalid")
+        }
         if updateCheckEnabled {
             if expectedGitHubRepository.isEmpty {
                 errors.append("expectedGitHubRepository is empty")
@@ -85,7 +88,10 @@ struct AppConfig {
             updateDownloadFallbackURL: Self.url(from: data["UpdateDownloadFallbackURL"] as? String),
             updateDMGAssetName: data["UpdateDMGAssetName"] as? String ?? "",
             allowedUpdateDownloadHosts: data["AllowedUpdateDownloadHosts"] as? [String] ?? [],
-            maxImportFileSizeBytes: Self.int64(from: data["MaxImportFileSizeBytes"], fallback: 0),
+            maxImportFileSizeBytes: Self.int64(
+                from: data["MaxImportFileSizeBytes"],
+                fallback: Self.defaultMaxImportFileSizeBytes
+            ),
             historySearchDebounceNanoseconds: UInt64(
                 max(0, Self.int64(from: data["HistorySearchDebounceNanoseconds"], fallback: 0)))
         )

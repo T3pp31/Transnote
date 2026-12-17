@@ -266,6 +266,33 @@ class SharedXcodeSetupActionTests(unittest.TestCase):
         for key, value in DEFAULT_BUILD_SETTINGS.items():
             self.assertRegex(self.workflows["release"], rf"(?m)^  {key}: {re.escape(value)}$")
 
+
+    def test_package_resolved_path_and_hash_are_shared_from_sbom_config(self):
+        resolved = "LocalTranscriber.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+        cache_config = self.action_step("name: Resolve cache configuration\n")
+        self.assertIn('bash scripts/generate-sbom.sh --print PackageResolvedPath', cache_config)
+        self.assertIn('echo "package-resolved-path=$resolved_path" >> "$GITHUB_OUTPUT"', cache_config)
+        self.assertIn('echo "package-resolved-sha256=$package_hash" >> "$GITHUB_OUTPUT"', cache_config)
+        self.assertIn(
+            "value: ${{ steps.cache_config.outputs.package-resolved-path }}", self.action
+        )
+        self.assertNotIn(resolved, self.action)
+        self.assertNotIn("hashFiles(", self.action)
+        self.assertEqual(
+            self.action.count("steps.cache_config.outputs.package-resolved-sha256"), 3
+        )
+
+        for workflow_name in ("ci", "nightly", "release"):
+            with self.subTest(workflow=workflow_name):
+                self.assertNotIn(resolved, self.workflows[workflow_name])
+        ci_verify = next(
+            step for step in split_steps(self.workflows["ci"], 6)
+            if step.startswith("name: Verify Package.resolved is committed\n")
+        )
+        self.assertIn(
+            "PACKAGE_RESOLVED_PATH: ${{ steps.xcode_config.outputs.package-resolved-path }}", ci_verify
+        )
+
     def test_derived_data_is_restored_before_resolution_and_saved_with_same_paths(self):
         names = [step.splitlines()[0] for step in self.action_steps]
         restore = self.action_step(RESTORE_STEP)
@@ -290,12 +317,27 @@ class SharedXcodeSetupActionTests(unittest.TestCase):
         self.assertIn(
             "          key: ${{ steps.xcode_config.outputs.derived-data-cache-primary-key }}\n", save
         )
-        # cache の version はパス一覧から算出されるため、復元と保存で同一でなければ常にミスする。
-        self.assertEqual(block_lines(save, "path", 10), block_lines(restore, "path", 8))
-        self.assertTrue(all(
-            path.startswith(DEFAULT_BUILD_SETTINGS["DERIVED_DATA_PATH"] + "/")
-            for path in block_lines(restore, "path", 8)
-        ))
+        # cache の version はパス一覧から算出されるため、復元と保存は action が公開する同一 output を使う。
+        self.assertIn(
+            "        path: ${{ steps.cache_config.outputs.derived-data-cache-paths }}\n", restore
+        )
+        self.assertIn(
+            "          path: ${{ steps.xcode_config.outputs.derived-data-cache-paths }}\n", save
+        )
+        self.assertIn(
+            "value: ${{ steps.cache_config.outputs.derived-data-cache-paths }}", self.action
+        )
+        cache_config = self.action_step("name: Resolve cache configuration\n")
+        paths = re.findall(r'echo "(DerivedData/[^"]+)" >> "\$GITHUB_OUTPUT"', cache_config)
+        self.assertEqual(
+            paths,
+            [
+                "DerivedData/Build",
+                "DerivedData/SourcePackages",
+                "DerivedData/ModuleCache.noindex",
+                "DerivedData/Index.noindex",
+            ],
+        )
         for workflow_name in ("nightly", "release"):
             with self.subTest(workflow=workflow_name):
                 steps, index = self.setup_step(workflow_name)

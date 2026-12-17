@@ -16,10 +16,12 @@ RESOLVED = "LocalTranscriber.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
 def verification_script():
     lines = (ROOT / ".github/workflows/ci.yml").read_text().splitlines()
     start = lines.index("      - name: Verify Package.resolved is committed")
-    if lines[start + 1] != "        run: |":
-        raise AssertionError("Expected an inline lockfile verification script")
+    try:
+        run_index = lines.index("        run: |", start, start + 5)
+    except ValueError as error:
+        raise AssertionError("Expected an inline lockfile verification script") from error
     body = []
-    for line in lines[start + 2:]:
+    for line in lines[run_index + 1:]:
         if line.strip() and not line.startswith("          "):
             break
         body.append(line[10:])
@@ -62,6 +64,7 @@ class PackageResolvedCheckTests(unittest.TestCase):
                     }
                     """)
                 env = dict(os.environ, TEST_RESOLVED=RESOLVED,
+                           PACKAGE_RESOLVED_PATH=RESOLVED,
                            TEST_TRACKING_STATUS="0" if tracked else "1",
                            TEST_DIFF_STATUS="1" if tracked and changed else "0")
                 result = subprocess.run(

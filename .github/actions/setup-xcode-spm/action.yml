@@ -28,6 +28,12 @@ outputs:
   derived-data-cache-primary-key:
     description: Primary key for saving the DerivedData cache (empty when the restore is skipped).
     value: ${{ steps.derived_data_cache.outputs.cache-primary-key }}
+  derived-data-cache-paths:
+    description: Newline-separated DerivedData cache paths shared by restore and save steps.
+    value: ${{ steps.cache_config.outputs.derived-data-cache-paths }}
+  package-resolved-path:
+    description: SwiftPM Package.resolved path read from Config/sbom.plist.
+    value: ${{ steps.cache_config.outputs.package-resolved-path }}
 
 runs:
   using: composite
@@ -44,21 +50,37 @@ runs:
       with:
         xcode-version: ${{ steps.xcode_config.outputs.version }}
 
+    - name: Resolve cache configuration
+      id: cache_config
+      shell: bash
+      run: |
+        set -euo pipefail
+        resolved_path="$(bash scripts/generate-sbom.sh --print PackageResolvedPath)"
+        echo "package-resolved-path=$resolved_path" >> "$GITHUB_OUTPUT"
+        package_hash="$(python3 -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$resolved_path")"
+        echo "package-resolved-sha256=$package_hash" >> "$GITHUB_OUTPUT"
+        echo "derived-data-cache-paths<<EOF" >> "$GITHUB_OUTPUT"
+        echo "DerivedData/Build" >> "$GITHUB_OUTPUT"
+        echo "DerivedData/SourcePackages" >> "$GITHUB_OUTPUT"
+        echo "DerivedData/ModuleCache.noindex" >> "$GITHUB_OUTPUT"
+        echo "DerivedData/Index.noindex" >> "$GITHUB_OUTPUT"
+        echo "EOF" >> "$GITHUB_OUTPUT"
+
     - name: Cache SPM repositories
       if: ${{ inputs.spm-cache-enabled == 'true' }}
       uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: ~/Library/Caches/org.swift.swiftpm
-        key: ${{ inputs.spm-cache-prefix }}-${{ runner.os }}-xcode-${{ steps.xcode_config.outputs.version }}-${{ hashFiles('LocalTranscriber.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+        key: ${{ inputs.spm-cache-prefix }}-${{ runner.os }}-xcode-${{ steps.xcode_config.outputs.version }}-${{ steps.cache_config.outputs.package-resolved-sha256 }}
 
     # DerivedData の復元は依存解決より前に行い、解決が復元済みの SourcePackages を使えるようにする。
     # 保存は呼び出し元が actions/cache/save と `if: always()` で行う（テスト失敗時も途中までの
     # 中間生成物を残すため。actions/cache@v4 は `save-always` なしではその場合に保存しない）。
-    # cache の version はパス一覧から算出されるため、保存側も同じパスを列挙すること。
+    # cache の version はパス一覧から算出されるため、復元側は cache_config が公開する
+    # 唯一のパス一覧を使い、保存側にも同じ output を渡す。
     #
     # The cache whitelists DerivedData subdirectories needed for incremental
-    # builds (paths kept literal; actions/cache inputs are safest without
-    # expression expansion). Measured on the runner (uncompressed):
+    # builds. Measured on the runner (uncompressed):
     # ModuleCache.noindex ~215MB, SourcePackages ~189MB, Build ~154MB,
     # Index.noindex ~45MB; the zstd-compressed entry is ~253MB, far below the
     # 10GB per-repository cache quota. GitHub evicts least-recently-used
@@ -73,14 +95,10 @@ runs:
       if: ${{ inputs.derived-data-cache-prefix != '' }}
       uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
-        path: |
-          DerivedData/Build
-          DerivedData/SourcePackages
-          DerivedData/ModuleCache.noindex
-          DerivedData/Index.noindex
-        key: ${{ inputs.derived-data-cache-prefix }}-${{ runner.os }}-xcode-${{ steps.xcode_config.outputs.version }}-${{ hashFiles('LocalTranscriber.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-${{ github.run_id }}
+        path: ${{ steps.cache_config.outputs.derived-data-cache-paths }}
+        key: ${{ inputs.derived-data-cache-prefix }}-${{ runner.os }}-xcode-${{ steps.xcode_config.outputs.version }}-${{ steps.cache_config.outputs.package-resolved-sha256 }}-${{ github.run_id }}
         restore-keys: |
-          ${{ inputs.derived-data-cache-prefix }}-${{ runner.os }}-xcode-${{ steps.xcode_config.outputs.version }}-${{ hashFiles('LocalTranscriber.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}-
+          ${{ inputs.derived-data-cache-prefix }}-${{ runner.os }}-xcode-${{ steps.xcode_config.outputs.version }}-${{ steps.cache_config.outputs.package-resolved-sha256 }}-
 
     # project / scheme / DerivedData の既定値はワークフロー間でここだけに置く。
     # scripts/run-tests.sh・run-model-integration-tests.sh と同じく、呼び出し元が
