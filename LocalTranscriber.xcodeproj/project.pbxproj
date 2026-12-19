@@ -149,6 +149,7 @@
 		BAD8577C8CAFEEF840E9E4CA /* MainWindowViewModelProgressTests+Editing.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9F0F8333A990BCE634AE147 /* MainWindowViewModelProgressTests+Editing.swift */; };
 		E321119956FF525A3A1AEACF /* MainWindowViewModelProgressTests+EditingState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41689699E380C0C9CC8BD486 /* MainWindowViewModelProgressTests+EditingState.swift */; };
 		450FA6CAB3399C493F2CC55B /* MainWindowViewModelProgressTests+ModelDownload.swift in Sources */ = {isa = PBXBuildFile; fileRef = 612E0B09569FFA8155A21274 /* MainWindowViewModelProgressTests+ModelDownload.swift */; };
+		C13480E06E42119F722FDA38 /* MainWindowViewModelProgressTests+ModelPrewarm.swift in Sources */ = {isa = PBXBuildFile; fileRef = F82A7AFBE4704D9E2663E60E /* MainWindowViewModelProgressTests+ModelPrewarm.swift */; };
 		9F2B4AC812BAA765C20CFCAA /* MainWindowViewModelProgressTests+Transcription.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89AA2C8E6CCD2BCCF68BFD20 /* MainWindowViewModelProgressTests+Transcription.swift */; };
 		895B3876E7FE0CF86149E680 /* TranscriptTextSanitizerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE1F6000370625B8471F558B /* TranscriptTextSanitizerTests.swift */; };
 		17C0D94CECDA12A57127396A /* TranscriptPartialTextBuilderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82A35D6DC14A4948BB1C8E07 /* TranscriptPartialTextBuilderTests.swift */; };
@@ -331,6 +332,7 @@
 		C9F0F8333A990BCE634AE147 /* MainWindowViewModelProgressTests+Editing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MainWindowViewModelProgressTests+Editing.swift"; sourceTree = "<group>"; };
 		41689699E380C0C9CC8BD486 /* MainWindowViewModelProgressTests+EditingState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MainWindowViewModelProgressTests+EditingState.swift"; sourceTree = "<group>"; };
 		612E0B09569FFA8155A21274 /* MainWindowViewModelProgressTests+ModelDownload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MainWindowViewModelProgressTests+ModelDownload.swift"; sourceTree = "<group>"; };
+		F82A7AFBE4704D9E2663E60E /* MainWindowViewModelProgressTests+ModelPrewarm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MainWindowViewModelProgressTests+ModelPrewarm.swift"; sourceTree = "<group>"; };
 		89AA2C8E6CCD2BCCF68BFD20 /* MainWindowViewModelProgressTests+Transcription.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MainWindowViewModelProgressTests+Transcription.swift"; sourceTree = "<group>"; };
 		DE1F6000370625B8471F558B /* TranscriptTextSanitizerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptTextSanitizerTests.swift; sourceTree = "<group>"; };
 		82A35D6DC14A4948BB1C8E07 /* TranscriptPartialTextBuilderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptPartialTextBuilderTests.swift; sourceTree = "<group>"; };
@@ -585,6 +587,7 @@
 				C9F0F8333A990BCE634AE147 /* MainWindowViewModelProgressTests+Editing.swift */,
 				41689699E380C0C9CC8BD486 /* MainWindowViewModelProgressTests+EditingState.swift */,
 				612E0B09569FFA8155A21274 /* MainWindowViewModelProgressTests+ModelDownload.swift */,
+				F82A7AFBE4704D9E2663E60E /* MainWindowViewModelProgressTests+ModelPrewarm.swift */,
 				89AA2C8E6CCD2BCCF68BFD20 /* MainWindowViewModelProgressTests+Transcription.swift */,
 				DE1F6000370625B8471F558B /* TranscriptTextSanitizerTests.swift */,
 				82A35D6DC14A4948BB1C8E07 /* TranscriptPartialTextBuilderTests.swift */,
@@ -922,6 +925,7 @@
 				BAD8577C8CAFEEF840E9E4CA /* MainWindowViewModelProgressTests+Editing.swift in Sources */,
 				E321119956FF525A3A1AEACF /* MainWindowViewModelProgressTests+EditingState.swift in Sources */,
 				450FA6CAB3399C493F2CC55B /* MainWindowViewModelProgressTests+ModelDownload.swift in Sources */,
+				C13480E06E42119F722FDA38 /* MainWindowViewModelProgressTests+ModelPrewarm.swift in Sources */,
 				9F2B4AC812BAA765C20CFCAA /* MainWindowViewModelProgressTests+Transcription.swift in Sources */,
 				895B3876E7FE0CF86149E680 /* TranscriptTextSanitizerTests.swift in Sources */,
 				17C0D94CECDA12A57127396A /* TranscriptPartialTextBuilderTests.swift in Sources */,
