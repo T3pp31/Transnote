@@ -272,14 +272,13 @@ class SharedXcodeSetupActionTests(unittest.TestCase):
         cache_config = self.action_step("name: Resolve cache configuration\n")
         self.assertIn('bash scripts/generate-sbom.sh --print PackageResolvedPath', cache_config)
         self.assertIn('echo "package-resolved-path=$resolved_path" >> "$GITHUB_OUTPUT"', cache_config)
-        self.assertIn('echo "package-resolved-sha256=$package_hash" >> "$GITHUB_OUTPUT"', cache_config)
+        self.assertNotIn("package-resolved-sha256", self.action)
         self.assertIn(
             "value: ${{ steps.cache_config.outputs.package-resolved-path }}", self.action
         )
         self.assertNotIn(resolved, self.action)
-        self.assertNotIn("hashFiles(", self.action)
         self.assertEqual(
-            self.action.count("steps.cache_config.outputs.package-resolved-sha256"), 3
+            self.action.count("hashFiles(steps.cache_config.outputs.package-resolved-path)"), 3
         )
 
         for workflow_name in ("ci", "nightly", "release"):
