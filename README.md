@@ -2,7 +2,7 @@
 
 macOS 向けのオンデバイス文字起こしアプリ。ローカルの音声ファイルを WhisperKit で処理し、結果を画面表示・エクスポートする。音声データは端末内で完結し、クラウドへ送信しない。ネットワークは Whisper モデルのダウンロードとアップデート確認時のみ使用する。
 
-内部アプリ名は LocalTranscriber、公開名は Transnote。現在のバージョンは **v1.1.0**。
+内部アプリ名は LocalTranscriber、公開名は Transnote。現在のバージョンは **v1.2.0**。
 
 <p align="center">
   <img src="Transnote.png" alt="Transnote" width="128" height="128">
@@ -74,7 +74,7 @@ bash "/Volumes/Transnote/インストール.command"
 
 | 項目 | 状態 |
 | --- | --- |
-| バージョン | v1.1.0 |
+| バージョン | v1.2.0 |
 | UI/UX 改善 (v0.1.5) | [#114](https://github.com/T3pp31/Transnote/issues/114) で追跡、PR [#115](https://github.com/T3pp31/Transnote/pull/115)–[#132](https://github.com/T3pp31/Transnote/pull/132) 作成済み |
 | 実装 | SwiftUI アプリ、テスト、CI 稼働中 |
 | 配布 | 未署名 DMG（GitHub Actions → GitHub Releases / Pages） |
