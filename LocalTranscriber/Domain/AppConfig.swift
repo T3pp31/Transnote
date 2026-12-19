@@ -45,7 +45,7 @@ struct AppConfig {
             errors.append("supportedExtensions is empty")
         }
         if maxImportFileSizeBytes <= 0 {
-            errors.append("MaxImportFileSizeBytes is missing or invalid")
+            errors.append("MaxImportFileSizeBytes must be positive")
         }
         if updateCheckEnabled {
             if expectedGitHubRepository.isEmpty {
@@ -74,6 +74,7 @@ struct AppConfig {
     /// Defaults.plist の内容を正本として構成する。
     /// モデル・言語・URL などの二重定義を避けるため、欠損時はハードコード代替を持たず
     /// 安全側の空値にし、`validationErrors` で設定不備を検出できるようにする。
+    /// `ModelsDirectoryName` / `MaxImportFileSizeBytes` だけは機能不能を避ける安全な既定値へ fallback する。
     init(dictionary data: [String: Any]) {
         self.init(
             supportedExtensions: data["SupportedAudioExtensions"] as? [String] ?? [],
