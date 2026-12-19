@@ -197,4 +197,82 @@ extension DocumentReducerTests {
 
         XCTAssertEqual(state.transcriptText, "A\nX\nb")
     }
+
+    func testCumulativeUTF8DeltasKeepLaterSegmentEditingBoundaries() throws {
+        var state = DocumentState()
+        let transcript = Transcript(
+            sourceFileName: "audio.wav",
+            fullText: "aaa\nbbb\nccc",
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 10, text: "aaa"),
+                TranscriptSegment(startTime: 10, endTime: 20, text: "bbb"),
+                TranscriptSegment(startTime: 20, endTime: 30, text: "ccc"),
+            ]
+        )
+        _ = DocumentReducer.reduce(&state, event: .restore(transcript))
+        let firstID = try XCTUnwrap(state.currentTranscript?.segments[0].id)
+        let secondID = try XCTUnwrap(state.currentTranscript?.segments[1].id)
+        let thirdID = try XCTUnwrap(state.currentTranscript?.segments[2].id)
+
+        _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: firstID, text: "あいう"))
+        _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: secondID, text: "x"))
+        _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: thirdID, text: "C"))
+
+        let committedText = "あいう\nx\nC"
+        XCTAssertEqual(state.transcriptText, committedText)
+        _ = DocumentReducer.reduce(&state, event: .updateFullText(committedText))
+        _ = DocumentReducer.reduce(&state, event: .updateSegmentText(id: secondID, text: "y"))
+
+        XCTAssertEqual(state.transcriptText, "あいう\ny\nC")
+        _ = DocumentReducer.reduce(&state, event: .updateFullText("あいう\ny\nC"))
+        XCTAssertEqual(state.currentTranscript?.segments.map(\.text), ["あいう", "y", "C"])
+        XCTAssertEqual(state.currentTranscript?.fullText, "あいう\ny\nC")
+    }
+
+    func testCanonicallyEquivalentSegmentTextWithDifferentUTF8IsNotTreatedAsRedelivery() throws {
+        var state = DocumentState()
+        let transcript = Transcript(
+            sourceFileName: "audio.wav",
+            fullText: "first\nsecond",
+            segments: [
+                TranscriptSegment(startTime: 0, endTime: 10, text: "first"),
+                TranscriptSegment(startTime: 10, endTime: 20, text: "second"),
+            ]
+        )
+        _ = DocumentReducer.reduce(&state, event: .completeTranscription(transcript))
+        let firstID = try XCTUnwrap(state.currentTranscript?.segments[0].id)
+        let precomposed = "\u{00e9}"
+        let decomposed = "e\u{0301}"
+        XCTAssertEqual(precomposed, decomposed)
+        XCTAssertFalse(precomposed.utf8.elementsEqual(decomposed.utf8))
+
+        XCTAssertEqual(
+            DocumentReducer.reduce(&state, event: .updateSegmentText(id: firstID, text: precomposed)),
+            .changed
+        )
+        XCTAssertEqual(
+            DocumentReducer.reduce(&state, event: .updateSegmentText(id: firstID, text: decomposed)),
+            .changed
+        )
+        XCTAssertEqual(state.activeSegmentDraftText, decomposed)
+    }
+
+    func testCanonicallyEquivalentFullTextWithDifferentUTF8IsReapplied() {
+        var state = DocumentState()
+        let precomposed = "\u{00e9}"
+        let decomposed = "e\u{0301}"
+        let transcript = Transcript(
+            sourceFileName: "audio.wav",
+            fullText: decomposed,
+            segments: [TranscriptSegment(startTime: 0, endTime: 10, text: decomposed)]
+        )
+        _ = DocumentReducer.reduce(&state, event: .completeTranscription(transcript))
+
+        let effect = DocumentReducer.reduce(&state, event: .updateFullText(precomposed))
+
+        XCTAssertEqual(effect, .changed)
+        XCTAssertEqual(Array(state.transcriptText.utf8), Array(precomposed.utf8))
+        XCTAssertTrue(state.currentTranscript?.fullText.utf8.elementsEqual(precomposed.utf8) == true)
+        XCTAssertTrue(state.currentTranscript?.segments.first?.text.utf8.elementsEqual(precomposed.utf8) == true)
+    }
 }

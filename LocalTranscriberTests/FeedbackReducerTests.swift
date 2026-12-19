@@ -167,4 +167,12 @@ final class FeedbackReducerTests: XCTestCase {
         XCTAssertFalse(state.canRetryError)
         XCTAssertEqual(state.toast?.id, toastID)
     }
+    func testNoOpErrorClearAndDismissEventsAreUnchanged() {
+        var state = FeedbackState()
+
+        XCTAssertEqual(FeedbackReducer.reduce(&state, event: .clearErrors), .unchanged)
+        XCTAssertEqual(FeedbackReducer.reduce(&state, event: .dismissInline), .unchanged)
+        XCTAssertEqual(FeedbackReducer.reduce(&state, event: .dismissCritical), .unchanged)
+    }
+
 }
