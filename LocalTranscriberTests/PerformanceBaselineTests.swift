@@ -159,11 +159,11 @@ final class PerformanceBaselineTests: XCTestCase {
         func bigrams(_ text: String) -> Set<String> {
             let characters = Array(text)
             guard characters.count >= 2 else { return text.isEmpty ? [] : [text] }
-            return Set(
-                (0..<(characters.count - 1)).map { index in
-                    String(characters[index]) + String(characters[index + 1])
-                }
-            )
+            var result = Set<String>()
+            for index in 0..<(characters.count - 1) {
+                result.insert(String(characters[index]) + String(characters[index + 1]))
+            }
+            return result
         }
         let lhsBigrams = bigrams(lhs)
         let rhsBigrams = bigrams(rhs)
