@@ -49,6 +49,12 @@ extension WhisperKitTranscriber {
         return reused
     }
 
+    static func containsRecognizedSpeech(_ result: TranscriptionResult) -> Bool {
+        result.segments.contains {
+            TranscriptTextSanitizer.presentableText(from: $0.text) != nil
+        } || TranscriptTextSanitizer.presentableText(from: result.text) != nil
+    }
+
     static func decodeWordTokens(_ tokens: [Int], using tokenizer: WhisperTokenizer) -> String {
         let wordTokens = tokens.filter { $0 < tokenizer.specialTokens.specialTokenBegin }
         guard !wordTokens.isEmpty else { return "" }

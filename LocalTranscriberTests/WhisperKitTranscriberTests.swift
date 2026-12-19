@@ -221,6 +221,21 @@ final class WhisperKitTranscriberTests: XCTestCase {
         XCTAssertEqual(segment.end, 0.96, accuracy: 0.001)
     }
 
+    func testContainsRecognizedSpeechRejectsSilentEmptyResult() {
+        let result = makeResult(segments: [], text: " \n ")
+
+        XCTAssertFalse(WhisperKitTranscriber.containsRecognizedSpeech(result))
+    }
+
+    func testContainsRecognizedSpeechAcceptsPresentableSegmentText() {
+        let result = makeResult(
+            segments: [makeSegment(start: 0, end: 1, text: "発話")],
+            text: ""
+        )
+
+        XCTAssertTrue(WhisperKitTranscriber.containsRecognizedSpeech(result))
+    }
+
     private func makeSegment(start: Float, end: Float, text: String) -> TranscriptionSegment {
         TranscriptionSegment(
             id: 0, seek: 0, start: start, end: end, text: text,

@@ -206,7 +206,7 @@ actor WhisperKitTranscriber: Transcriber {
                     }
                 )
                 if detectedLanguage == nil,
-                    let language = results.first?.language,
+                    let language = results.first(where: { Self.containsRecognizedSpeech($0) })?.language,
                     !language.isEmpty
                 {
                     detectedLanguage = language
