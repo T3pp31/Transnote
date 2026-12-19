@@ -207,7 +207,11 @@ extension ModelDownloadServiceTests {
             _ = try await service.downloadIfNeeded(whisperKitModelName: "base", modelDisplayName: "Base")
             XCTFail("Expected integrity validation failure")
         } catch AppError.transcriptionFailed(let message) {
-            XCTAssertTrue(message.contains("整合性検証"))
+            let expectedMessage = L(
+                "ダウンロードしたモデルの整合性検証に失敗しました。"
+                    + "配布元のモデル更新にアプリが追従していない可能性があります。アプリの更新を確認してください。"
+            )
+            XCTAssertEqual(message, expectedMessage)
         }
 
         XCTAssertFalse(FileManager.default.fileExists(atPath: finalFolder.path))

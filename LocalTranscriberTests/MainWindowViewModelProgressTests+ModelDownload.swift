@@ -115,8 +115,10 @@ extension MainWindowViewModelProgressTests {
         viewModel = makeIsolatedViewModel()
         viewModel.downloadedModelIDs = []
 
-        XCTAssertNotNil(viewModel.modelDownloadGuidance)
-        XCTAssertTrue(viewModel.modelDownloadGuidance?.contains("ダウンロード") == true)
+        XCTAssertEqual(
+            viewModel.modelDownloadGuidance,
+            L("初回はモデルのダウンロードが必要です（音声は端末内で処理し、通信はダウンロード時のみ）")
+        )
     }
 
     func testModelDownloadGuidanceIsHiddenForDownloadedModel() {
@@ -213,14 +215,20 @@ extension MainWindowViewModelProgressTests {
             fileSizeBytes: 64
         )
 
-        XCTAssertTrue(viewModel.modelDownloadSuccessToastMessage().contains("文字起こしを開始"))
+        XCTAssertEqual(
+            viewModel.modelDownloadSuccessToastMessage(),
+            L("モデルのダウンロードが完了しました。文字起こしを開始できます。")
+        )
     }
 
     func testModelDownloadSuccessToastMessageWhenNoFileIsSelected() {
         isolatedSettings.selectedModelID = "base"
         viewModel = makeIsolatedViewModel()
 
-        XCTAssertTrue(viewModel.modelDownloadSuccessToastMessage().contains("音声ファイルを選択"))
+        XCTAssertEqual(
+            viewModel.modelDownloadSuccessToastMessage(),
+            L("モデルのダウンロードが完了しました。音声ファイルを選択してください。")
+        )
     }
 
     func testCancelActiveOperationCancelsModelDownloadAndAllowsRestart() async throws {

@@ -32,9 +32,14 @@ struct FileDropView: View {
             } else {
                 Text("音声ファイルをここにドロップ")
                     .font(.headline)
-                Text("対応形式: \(supportedFormatsDescription)")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                Text(
+                    String(
+                        format: NSLocalizedString("対応形式: %@", comment: "Supported audio formats"),
+                        supportedFormatsDescription
+                    )
+                )
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
             }
 
             Button("ファイルを開く…") {
@@ -105,16 +110,28 @@ struct FileDropView: View {
 
     private var dropZoneAccessibilityLabel: String {
         if let selectedFile {
-            return "選択中の音声ファイル、\(selectedFile.fileName)"
+            return String(
+                format: NSLocalizedString("選択中の音声ファイル、%@", comment: "Selected audio file accessibility label"),
+                selectedFile.fileName
+            )
         }
-        return "音声ファイルのドロップゾーン"
+        return NSLocalizedString("音声ファイルのドロップゾーン", comment: "Audio file drop zone accessibility label")
     }
 
     private var dropZoneAccessibilityHint: String {
         if selectedFile != nil {
-            return "別の音声ファイルをドロップまたはファイルを開くで差し替えできます"
+            return NSLocalizedString(
+                "別の音声ファイルをドロップまたはファイルを開くで差し替えできます",
+                comment: "Drop zone replacement accessibility hint"
+            )
         }
-        return "対応形式は \(supportedFormatsDescription) です。音声ファイルをドロップするか、ファイルを開いてください"
+        return String(
+            format: NSLocalizedString(
+                "対応形式は %@ です。音声ファイルをドロップするか、ファイルを開いてください",
+                comment: "Drop zone supported formats accessibility hint"
+            ),
+            supportedFormatsDescription
+        )
     }
 
     private var dropZoneSurface: some View {

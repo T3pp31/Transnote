@@ -15,7 +15,7 @@ final class StorageSizeStateTests: XCTestCase {
         XCTAssertFalse(state.isCalculating)
 
         let refresh = try XCTUnwrap(state.beginRefresh())
-        XCTAssertEqual(state.sizeText, "計算中…")
+        XCTAssertEqual(state.sizeText, L("計算中…"))
         XCTAssertTrue(state.isCalculating)
         state.finishRefresh(bytes: 2048, generation: refresh)
         XCTAssertEqual(state.sizeText, formattedSize(2048))
@@ -30,7 +30,7 @@ final class StorageSizeStateTests: XCTestCase {
 
             if oldCompletesFirst {
                 state.finishRefresh(bytes: 1_000_000_000, generation: old)
-                XCTAssertEqual(state.sizeText, "計算中…")
+                XCTAssertEqual(state.sizeText, L("計算中…"))
                 XCTAssertTrue(state.isCalculating)
             }
             state.finishRefresh(bytes: 2048, generation: latest)
@@ -53,20 +53,20 @@ final class StorageSizeStateTests: XCTestCase {
                 let clear = state.beginClear()
                 XCTAssertTrue(state.isClearing)
                 XCTAssertTrue(state.isCalculating)
-                XCTAssertEqual(state.sizeText, "計算中…")
+                XCTAssertEqual(state.sizeText, L("計算中…"))
 
                 if oldCompletesFirst {
                     state.finishRefresh(bytes: 1_000_000_000, generation: old)
                     XCTAssertTrue(state.isClearing)
                     XCTAssertTrue(state.isCalculating)
-                    XCTAssertEqual(state.sizeText, "計算中…")
+                    XCTAssertEqual(state.sizeText, L("計算中…"))
                 }
                 state.finishClear(succeeded: succeeded, bytes: 0, generation: clear, onCleared: nil)
                 if !oldCompletesFirst {
                     state.finishRefresh(bytes: 1_000_000_000, generation: old)
                 }
 
-                XCTAssertEqual(state.sizeText, succeeded ? formattedSize(0) : "削除できませんでした")
+                XCTAssertEqual(state.sizeText, succeeded ? formattedSize(0) : L("削除できませんでした"))
                 XCTAssertFalse(state.isClearing)
                 XCTAssertFalse(state.isCalculating)
             }
@@ -82,7 +82,7 @@ final class StorageSizeStateTests: XCTestCase {
             XCTAssertNil(state.beginRefresh())
             XCTAssertTrue(state.isClearing)
             state.finishClear(succeeded: succeeded, bytes: 0, generation: clear, onCleared: nil)
-            XCTAssertEqual(state.sizeText, succeeded ? formattedSize(0) : "削除できませんでした")
+            XCTAssertEqual(state.sizeText, succeeded ? formattedSize(0) : L("削除できませんでした"))
             XCTAssertFalse(state.isClearing)
             XCTAssertFalse(state.isCalculating)
 
@@ -182,7 +182,7 @@ final class StorageSizeStateTests: XCTestCase {
         )
 
         XCTAssertEqual(notificationCount, 0)
-        XCTAssertEqual(state.sizeText, "削除できませんでした")
+        XCTAssertEqual(state.sizeText, L("削除できませんでした"))
         XCTAssertFalse(state.isClearing)
         XCTAssertFalse(state.isCalculating)
     }

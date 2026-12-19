@@ -1106,6 +1106,926 @@
           }
         }
       }
+    },
+    "OK": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      }
+    },
+    "VAD（音声区間検出）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VAD (Voice Activity Detection)"
+          }
+        }
+      }
+    },
+    "おすすめモデル: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recommended model: %@"
+          }
+        }
+      }
+    },
+    "このモデルを削除": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete This Model"
+          }
+        }
+      }
+    },
+    "この履歴を復元": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore This Entry"
+          }
+        }
+      }
+    },
+    "この操作は元に戻せません。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This action cannot be undone."
+          }
+        }
+      }
+    },
+    "アップデートを確認…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check for Updates…"
+          }
+        }
+      }
+    },
+    "アップデートを自動確認": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatically Check for Updates"
+          }
+        }
+      }
+    },
+    "エクスポートメニューの初期表示に使用します。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Used as the initial selection in the export menu."
+          }
+        }
+      }
+    },
+    "キャッシュから再開中": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resuming from cache"
+          }
+        }
+      }
+    },
+    "クラッシュ復旧": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crash Recovery"
+          }
+        }
+      }
+    },
+    "クリア": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear"
+          }
+        }
+      }
+    },
+    "クリップボードに文字起こし結果全体をコピーします": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copies the entire transcript to the clipboard"
+          }
+        }
+      }
+    },
+    "ストレージ管理": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Storage Management"
+          }
+        }
+      }
+    },
+    "セグメント": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segments"
+          }
+        }
+      }
+    },
+    "セグメント再生モードと編集モードを切り替えます": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switches between segment playback mode and editing mode"
+          }
+        }
+      }
+    },
+    "タイムスタンプ情報がないため、クリック再生は利用できません。編集モードでテキストを修正できます。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Click playback is unavailable because timestamp information is missing. You can edit the text in editing mode."
+          }
+        }
+      }
+    },
+    "ダウンロードしたモデルの整合性検証に失敗しました。配布元のモデル更新にアプリが追従していない可能性があります。アプリの更新を確認してください。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The downloaded model failed integrity verification. The app may not yet support an updated model from the distributor. Check for app updates."
+          }
+        }
+      }
+    },
+    "ダウンロードをキャンセル（⌘.）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel Download (⌘.)"
+          }
+        }
+      }
+    },
+    "ファイルを開くダイアログを開きます": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens the file open dialog"
+          }
+        }
+      }
+    },
+    "モデル「%@」を削除しました": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleted model “%@”"
+          }
+        }
+      }
+    },
+    "モデルのダウンロードが完了しました。文字起こしを開始できます。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model download completed. You can start transcription."
+          }
+        }
+      }
+    },
+    "モデルのダウンロードが完了しました。音声ファイルを選択してください。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model download completed. Select an audio file."
+          }
+        }
+      }
+    },
+    "モデルのダウンロードに必要な空き容量が不足しています。ディスクの空き容量を確認してください。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not enough free disk space to download the model. Check your available disk space."
+          }
+        }
+      }
+    },
+    "モデルの読み込みに失敗しました。ツールバーの「モデルをダウンロード」ボタンから再ダウンロードしてください。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to load the model. Download it again using the Download Model button in the toolbar."
+          }
+        }
+      }
+    },
+    "モデルや言語の設定を開きます": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens model and language settings"
+          }
+        }
+      }
+    },
+    "モデルを削除しますか？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete this model?"
+          }
+        }
+      }
+    },
+    "モデルファイルが不正です。ツールバーの「モデルをダウンロード」ボタンから再ダウンロードしてください。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The model files are invalid. Download them again using the Download Model button in the toolbar."
+          }
+        }
+      }
+    },
+    "モデルファイルの整合性検証に失敗しました。ツールバーの「モデルをダウンロード」ボタンから再ダウンロードしてください。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model file integrity verification failed. Download the files again using the Download Model button in the toolbar."
+          }
+        }
+      }
+    },
+    "停止": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop"
+          }
+        }
+      }
+    },
+    "全文・ファイル名で検索": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search full text and file names"
+          }
+        }
+      }
+    },
+    "処理が完了するまでお待ちください": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wait until processing is complete"
+          }
+        }
+      }
+    },
+    "処理をキャンセルしました。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Processing canceled."
+          }
+        }
+      }
+    },
+    "処理中": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Processing"
+          }
+        }
+      }
+    },
+    "初回はモデルのダウンロードが必要です。音声ファイルを選択・ドロップ後、「文字起こしを開始」してください。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The model must be downloaded before first use. Select or drop an audio file, then choose Start Transcription."
+          }
+        }
+      }
+    },
+    "初回はモデルのダウンロードが必要です（音声は端末内で処理し、通信はダウンロード時のみ）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The model must be downloaded before first use (audio is processed on device; network access is used only for the download)"
+          }
+        }
+      }
+    },
+    "別の処理を実行中のため開始できません。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cannot start because another process is running."
+          }
+        }
+      }
+    },
+    "別の文字起こしが実行中のため開始できません。終了を待ってからもう一度お試しください。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cannot start because another transcription is running. Wait for it to finish and try again."
+          }
+        }
+      }
+    },
+    "削除する": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete"
+          }
+        }
+      }
+    },
+    "前回の文字起こし途中データが見つかりました。復元しますか？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unfinished transcription data from the previous session was found. Restore it?"
+          }
+        }
+      }
+    },
+    "取り込みをキャンセル": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel Import"
+          }
+        }
+      }
+    },
+    "取り込みをキャンセル（⌘.）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel Import (⌘.)"
+          }
+        }
+      }
+    },
+    "各項目を選択した時点で自動保存されます。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changes are saved automatically as you select each option."
+          }
+        }
+      }
+    },
+    "形式": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Format"
+          }
+        }
+      }
+    },
+    "復元": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore"
+          }
+        }
+      }
+    },
+    "整合性検証に失敗した既存モデルを削除できませんでした。設定からモデルを削除して再ダウンロードしてください。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The existing model that failed integrity verification could not be deleted. Delete it in Settings and download it again."
+          }
+        }
+      }
+    },
+    "文字起こし": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcription"
+          }
+        }
+      }
+    },
+    "文字起こしをキャンセル": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel Transcription"
+          }
+        }
+      }
+    },
+    "文字起こしをキャンセル（⌘.）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel Transcription (⌘.)"
+          }
+        }
+      }
+    },
+    "文字起こしをコピー": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy Transcription"
+          }
+        }
+      }
+    },
+    "文字起こし履歴": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcription History"
+          }
+        }
+      }
+    },
+    "文字起こし結果を置き換えますか？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace the current transcript?"
+          }
+        }
+      }
+    },
+    "文字起こし結果全体をコピー（⌘⇧C）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy Entire Transcript (⌘⇧C)"
+          }
+        }
+      }
+    },
+    "新しいファイルを選ぶと、現在の文字起こし結果（未保存の編集を含む）は失われます。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choosing a new file will discard the current transcript, including unsaved edits."
+          }
+        }
+      }
+    },
+    "既定のエクスポート形式": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default Export Format"
+          }
+        }
+      }
+    },
+    "無音区間の幻聴を抑制します（WhisperKit 対応モデルのみ）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suppresses hallucinations in silent sections (WhisperKit-supported models only)"
+          }
+        }
+      }
+    },
+    "現在表示中の内容は、選択した履歴で置き換えられます。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The currently displayed content will be replaced with the selected history entry."
+          }
+        }
+      }
+    },
+    "破棄": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard"
+          }
+        }
+      }
+    },
+    "結果をすべてコピー": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy All Results"
+          }
+        }
+      }
+    },
+    "編集": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
+          }
+        }
+      }
+    },
+    "置き換える": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace"
+          }
+        }
+      }
+    },
+    "表示": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View"
+          }
+        }
+      }
+    },
+    "表示モード": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Display Mode"
+          }
+        }
+      }
+    },
+    "設定を閉じる": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close Settings"
+          }
+        }
+      }
+    },
+    "診断情報をコピー": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy Diagnostics"
+          }
+        }
+      }
+    },
+    "起動時に最新バージョンを確認します": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checks for the latest version at launch"
+          }
+        }
+      }
+    },
+    "途中結果": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partial Results"
+          }
+        }
+      }
+    },
+    "選択中のモデルを削除": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete Selected Model"
+          }
+        }
+      }
+    },
+    "選択中のモデルファイルを削除します。必要な場合は再ダウンロードが必要です。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deletes the selected model files. You will need to download them again if needed."
+          }
+        }
+      }
+    },
+    "音声ファイルをドロップまたは選択して、文字起こしを開始してください": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drop or select an audio file to start transcription"
+          }
+        }
+      }
+    },
+    "音声ファイルを開く": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Audio File"
+          }
+        }
+      }
+    },
+    "音声ファイルを開く（⌘O）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Audio File (⌘O)"
+          }
+        }
+      }
+    },
+    "対応形式: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supported formats: %@"
+          }
+        }
+      }
+    },
+    "選択中の音声ファイル、%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected audio file, %@"
+          }
+        }
+      }
+    },
+    "音声ファイルのドロップゾーン": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio file drop zone"
+          }
+        }
+      }
+    },
+    "別の音声ファイルをドロップまたはファイルを開くで差し替えできます": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can replace it by dropping another audio file or using Open File"
+          }
+        }
+      }
+    },
+    "対応形式は %@ です。音声ファイルをドロップするか、ファイルを開いてください": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supported formats are %@. Drop an audio file or open one"
+          }
+        }
+      }
+    },
+    "%@を再生": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play from %@"
+          }
+        }
+      }
+    },
+    "残り %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ remaining"
+          }
+        }
+      }
+    },
+    "残り時間 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ remaining"
+          }
+        }
+      }
+    },
+    "ライセンス: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "License: %@"
+          }
+        }
+      }
+    },
+    "配布元: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source: %@"
+          }
+        }
+      }
+    },
+    "モデルバージョン: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model version: %@"
+          }
+        }
+      }
+    },
+    "使用中ディスク: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disk usage: %@"
+          }
+        }
+      }
+    },
+    "%@を空にしますか？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empty %@?"
+          }
+        }
+      }
+    },
+    "計算中…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calculating…"
+          }
+        }
+      }
+    },
+    "削除できませんでした": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not delete"
+          }
+        }
+      }
+    },
+    "再開": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume"
+          }
+        }
+      }
+    },
+    "一時停止": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause"
+          }
+        }
+      }
+    },
+    "再生を再開": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume playback"
+          }
+        }
+      }
+    },
+    "再生を一時停止": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause playback"
+          }
+        }
+      }
+    },
+    "一時音声": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temporary Audio"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

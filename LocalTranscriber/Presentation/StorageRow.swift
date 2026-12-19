@@ -30,7 +30,10 @@ struct StorageRow: View {
             .disabled(isBusy || sizeState.isClearing || sizeState.isCalculating)
         }
         .confirmationDialog(
-            "\(title)を空にしますか？",
+            String(
+                format: NSLocalizedString("%@を空にしますか？", comment: "Clear storage confirmation title"),
+                title
+            ),
             isPresented: $isConfirmingClear,
             titleVisibility: .visible
         ) {
