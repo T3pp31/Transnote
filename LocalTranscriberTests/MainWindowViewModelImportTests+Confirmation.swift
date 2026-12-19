@@ -79,6 +79,40 @@ extension MainWindowViewModelImportTests {
         )
     }
 
+    func testCancelPendingFileImportDoesNotDeleteOriginalFileOutsideSandbox() throws {
+        seedExistingTranscriptResult()
+        let original = sourceRoot.appendingPathComponent("original.wav")
+        try Data("audio".utf8).write(to: original)
+
+        viewModel.selectFile(url: original, cleanupOnCancelURL: original)
+        viewModel.cancelPendingFileImport()
+
+        XCTAssertTrue(
+            FileManager.default.fileExists(atPath: original.path),
+            "Imports 外にあるユーザー本来のファイルは削除しないこと"
+        )
+    }
+
+    func testCancelPendingFileImportDoesNotDeleteDifferentImportsFile() throws {
+        seedExistingTranscriptResult()
+        let droppedCopy = importsRoot.appendingPathComponent("dropped.wav")
+        let otherCopy = importsRoot.appendingPathComponent("other.wav")
+        try Data("audio".utf8).write(to: droppedCopy)
+        try Data("other".utf8).write(to: otherCopy)
+
+        viewModel.selectFile(url: droppedCopy, cleanupOnCancelURL: otherCopy)
+        viewModel.cancelPendingFileImport()
+
+        XCTAssertTrue(
+            FileManager.default.fileExists(atPath: droppedCopy.path),
+            "pending.url と異なる cleanupOnCancelURL では対象ファイルを削除しないこと"
+        )
+        XCTAssertTrue(
+            FileManager.default.fileExists(atPath: otherCopy.path),
+            "Imports 内でも pending.url と別ファイルなら cleanupOnCancelURL を削除しないこと"
+        )
+    }
+
     func testApplyPendingFileImportDoesNotRestartTranscriptionWhenImportFails() async throws {
         let gate = AsyncGate()
         defer { gate.open() }

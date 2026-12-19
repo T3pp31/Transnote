@@ -378,6 +378,40 @@ extension MainWindowViewModelProgressTests {
         XCTAssertEqual(service.deletedModelNames, ["base"])
         XCTAssertFalse(viewModel.downloadedModelIDs.contains("base"))
     }
+
+    func testDeleteSelectedModelFailurePreservesCompletedUIStateAndProgressDisplay() async throws {
+        isolatedSettings.selectedModelID = "base"
+        viewModel = makeIsolatedViewModel(modelDownloadService: FailingDeleteModelDownloadService())
+        viewModel.downloadedModelIDs = ["base"]
+        let existing = Transcript(sourceFileName: "done.wav", fullText: "完了済みテキスト")
+        viewModel.restoreTranscript(existing)
+        XCTAssertEqual(viewModel.uiState, .done)
+        XCTAssertEqual(viewModel.progressDisplay, .done())
+
+        viewModel.deleteSelectedModel()
+        try await waitUntil { !self.viewModel.isBusy && self.viewModel.inlineErrorMessage != nil }
+
+        XCTAssertEqual(viewModel.uiState, .done)
+        XCTAssertEqual(viewModel.progressDisplay, .done())
+        XCTAssertEqual(viewModel.currentTranscript?.id, existing.id)
+        XCTAssertNotNil(viewModel.inlineErrorMessage)
+        XCTAssertFalse(viewModel.canRetryError)
+        XCTAssertFalse(viewModel.isDeletingModel)
+    }
+}
+
+private final class FailingDeleteModelDownloadService: ModelDownloading, @unchecked Sendable {
+    func downloadIfNeeded(
+        whisperKitModelName _: String,
+        modelDisplayName _: String?,
+        progressHandler _: (@Sendable (TranscriptionProgressUpdate) -> Void)?
+    ) async throws -> URL {
+        throw AppError.transcriptionFailed("download is not used by this test")
+    }
+
+    func deleteModel(whisperKitModelName _: String) throws {
+        throw AppError.fileAccessDenied
+    }
 }
 
 private final class BlockingModelDownloadService: ModelDownloading, @unchecked Sendable {
