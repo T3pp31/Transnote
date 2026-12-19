@@ -30,3 +30,19 @@ enum TranscriptPartialTextBuilder {
         return accumulated
     }
 }
+
+/// VAD 並列ワーカーから同時に届く部分テキスト通知を直列化する。
+// architecture-exempt: ARCH-CONC-003 — 全可変状態は lock (NSLock) の内側のみで参照・更新される封じ込め点
+final class TranscriptPartialTextAccumulator: @unchecked Sendable {
+    private let lock = NSLock()
+    private var completedText = ""
+
+    func appendPresentableWindowText(from segmentTexts: [String]) -> String? {
+        lock.lock()
+        defer { lock.unlock() }
+        return TranscriptPartialTextBuilder.appendPresentableWindowText(
+            from: segmentTexts,
+            to: &completedText
+        )
+    }
+}

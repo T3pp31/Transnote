@@ -130,7 +130,7 @@ actor WhisperKitTranscriber: Transcriber {
                 )
             }
 
-            var completedText: String = ""
+            let partialTextAccumulator = TranscriptPartialTextAccumulator()
             defer {
                 whisperKit.segmentDiscoveryCallback = nil
             }
@@ -159,9 +159,8 @@ actor WhisperKitTranscriber: Transcriber {
                 try Task.checkCancellation()
                 whisperKit.segmentDiscoveryCallback = { segments in
                     guard
-                        let partialText = TranscriptPartialTextBuilder.appendPresentableWindowText(
-                            from: chunk.adjustedSegments(segments).map(\.text),
-                            to: &completedText
+                        let partialText = partialTextAccumulator.appendPresentableWindowText(
+                            from: chunk.adjustedSegments(segments).map(\.text)
                         )
                     else {
                         return
