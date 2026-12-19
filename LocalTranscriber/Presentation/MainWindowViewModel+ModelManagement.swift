@@ -190,6 +190,7 @@ extension MainWindowViewModel {
         lastAnnouncedPhase = nil
 
         modelDownloadTask = Task {
+            var downloadSucceeded = false
             do {
                 _ = try await modelDownloadService.downloadIfNeeded(
                     whisperKitModelName: model.whisperKitModelName,
@@ -207,7 +208,7 @@ extension MainWindowViewModel {
                     announcePhaseIfNeeded(.finished)
                     showToast(modelDownloadSuccessToastMessage())
                     AppLogger.info("Model download completed: \(model.displayName)", logger: AppLogger.transcription)
-                    prewarmSelectedModelIfNeeded()
+                    downloadSucceeded = true
                 }
             } catch {
                 if isActiveWorkflowOperation(.modelDownload, id: downloadID), !Task.isCancelled {
@@ -225,6 +226,9 @@ extension MainWindowViewModel {
             }
             if applyWorkflowEvent(.finish(kind: .modelDownload, id: downloadID)) == .finished {
                 modelDownloadTask = nil
+                if downloadSucceeded {
+                    prewarmSelectedModelIfNeeded()
+                }
             }
         }
     }

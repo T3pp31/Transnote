@@ -157,6 +157,7 @@ TEST_SOURCES = [
     "LocalTranscriberTests/MainWindowViewModelProgressTests+Editing.swift",
     "LocalTranscriberTests/MainWindowViewModelProgressTests+EditingState.swift",
     "LocalTranscriberTests/MainWindowViewModelProgressTests+ModelDownload.swift",
+    "LocalTranscriberTests/MainWindowViewModelProgressTests+ModelPrewarm.swift",
     "LocalTranscriberTests/MainWindowViewModelProgressTests+Transcription.swift",
     "LocalTranscriberTests/TranscriptTextSanitizerTests.swift",
     "LocalTranscriberTests/TranscriptPartialTextBuilderTests.swift",
