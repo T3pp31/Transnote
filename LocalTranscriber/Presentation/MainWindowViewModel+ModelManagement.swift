@@ -100,7 +100,8 @@ extension MainWindowViewModel {
                     )
                 )
             } catch {
-                handleError(error, context: .general)
+                // 削除は進捗表示を持たない補助操作なので、失敗で既存の完了表示を待機状態へ戻さない。
+                handleError(error, context: .general, preserveUIState: true)
             }
             _ = applyWorkflowEvent(.finish(kind: .modelDeletion, id: deletionID))
         }

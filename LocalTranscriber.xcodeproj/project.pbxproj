@@ -98,7 +98,9 @@
 		F7696685AB64E80D17F85267 /* FeedbackReducerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEA110C57F28A6E60829F8DC /* FeedbackReducerTests.swift */; };
 		E67CFCEB5DCE68BA2E93E21A /* ExportServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C46F10003441B023F9B1B5D2 /* ExportServiceTests.swift */; };
 		65A9036D5A1FA95D0BABFB5D /* ExportServiceTests+Format.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10E75BE845B5688D3C50EA1 /* ExportServiceTests+Format.swift */; };
+		DD9B6EAED05BC736FA4CC6B8 /* ExportServiceTests+JSON.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6805CA3FE65409EBB6AE84A1 /* ExportServiceTests+JSON.swift */; };
 		0B41EA781709C5DA302FCBB6 /* ExportServiceTests+Validation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 870F07BAA7EEA13BF3F680E6 /* ExportServiceTests+Validation.swift */; };
+		FDD4ED398F100061B8FF2158 /* MainWindowViewModelErrorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCBE9358B9D5C8995F631164 /* MainWindowViewModelErrorTests.swift */; };
 		E8DD3BD428486C6A8167EFF5 /* MainWindowViewModelExportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1BE81148011E5621A57B9B /* MainWindowViewModelExportTests.swift */; };
 		06E808480CA2D56E2135B45C /* TranscriptModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31A1BC8B1320F1CA0417A86C /* TranscriptModelTests.swift */; };
 		644597765735AE1C8CA8837F /* TranscriptModelTests+AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 219FF6AD61B05904CFF693D5 /* TranscriptModelTests+AppConfig.swift */; };
@@ -273,7 +275,9 @@
 		FEA110C57F28A6E60829F8DC /* FeedbackReducerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedbackReducerTests.swift; sourceTree = "<group>"; };
 		C46F10003441B023F9B1B5D2 /* ExportServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportServiceTests.swift; sourceTree = "<group>"; };
 		B10E75BE845B5688D3C50EA1 /* ExportServiceTests+Format.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ExportServiceTests+Format.swift"; sourceTree = "<group>"; };
+		6805CA3FE65409EBB6AE84A1 /* ExportServiceTests+JSON.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ExportServiceTests+JSON.swift"; sourceTree = "<group>"; };
 		870F07BAA7EEA13BF3F680E6 /* ExportServiceTests+Validation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ExportServiceTests+Validation.swift"; sourceTree = "<group>"; };
+		CCBE9358B9D5C8995F631164 /* MainWindowViewModelErrorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainWindowViewModelErrorTests.swift; sourceTree = "<group>"; };
 		BB1BE81148011E5621A57B9B /* MainWindowViewModelExportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainWindowViewModelExportTests.swift; sourceTree = "<group>"; };
 		31A1BC8B1320F1CA0417A86C /* TranscriptModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptModelTests.swift; sourceTree = "<group>"; };
 		219FF6AD61B05904CFF693D5 /* TranscriptModelTests+AppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TranscriptModelTests+AppConfig.swift"; sourceTree = "<group>"; };
@@ -520,7 +524,9 @@
 				FEA110C57F28A6E60829F8DC /* FeedbackReducerTests.swift */,
 				C46F10003441B023F9B1B5D2 /* ExportServiceTests.swift */,
 				B10E75BE845B5688D3C50EA1 /* ExportServiceTests+Format.swift */,
+				6805CA3FE65409EBB6AE84A1 /* ExportServiceTests+JSON.swift */,
 				870F07BAA7EEA13BF3F680E6 /* ExportServiceTests+Validation.swift */,
+				CCBE9358B9D5C8995F631164 /* MainWindowViewModelErrorTests.swift */,
 				BB1BE81148011E5621A57B9B /* MainWindowViewModelExportTests.swift */,
 				31A1BC8B1320F1CA0417A86C /* TranscriptModelTests.swift */,
 				219FF6AD61B05904CFF693D5 /* TranscriptModelTests+AppConfig.swift */,
@@ -850,7 +856,9 @@
 				F7696685AB64E80D17F85267 /* FeedbackReducerTests.swift in Sources */,
 				E67CFCEB5DCE68BA2E93E21A /* ExportServiceTests.swift in Sources */,
 				65A9036D5A1FA95D0BABFB5D /* ExportServiceTests+Format.swift in Sources */,
+				DD9B6EAED05BC736FA4CC6B8 /* ExportServiceTests+JSON.swift in Sources */,
 				0B41EA781709C5DA302FCBB6 /* ExportServiceTests+Validation.swift in Sources */,
+				FDD4ED398F100061B8FF2158 /* MainWindowViewModelErrorTests.swift in Sources */,
 				E8DD3BD428486C6A8167EFF5 /* MainWindowViewModelExportTests.swift in Sources */,
 				06E808480CA2D56E2135B45C /* TranscriptModelTests.swift in Sources */,
 				644597765735AE1C8CA8837F /* TranscriptModelTests+AppConfig.swift in Sources */,
