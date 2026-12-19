@@ -30,23 +30,35 @@ final class HistoryUITests: XCTestCase {
         return app
     }
 
-    func testCompletedTranscriptionAppearsInHistoryAndIsSearchable() {
-        let app = trackLaunchAndComplete()
-
-        // 履歴シートを開く
+    @discardableResult
+    private func openHistory(
+        in app: XCUIApplication,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) -> XCUIElement {
         let historyButton = app.buttons[UITestID.historyButton]
-        XCTAssertTrue(historyButton.waitForExistence(timeout: 5))
+        XCTAssertTrue(historyButton.waitForExistence(timeout: 5), file: file, line: line)
         XCTAssertTrue(
             UITestSupport.waitForEnabled(historyButton),
-            "履歴ボタンが有効になりませんでした"
+            "履歴ボタンが有効になりませんでした",
+            file: file,
+            line: line
         )
         historyButton.tap()
 
         let searchField = app.textFields[UITestID.historySearchField]
         XCTAssertTrue(
             searchField.waitForExistence(timeout: 10),
-            "履歴シートの検索フィールドが見つかりません"
+            "履歴シートの検索フィールドが見つかりません",
+            file: file,
+            line: line
         )
+        return searchField
+    }
+
+    func testCompletedTranscriptionAppearsInHistoryAndIsSearchable() {
+        let app = trackLaunchAndComplete()
+        let searchField = openHistory(in: app)
 
         // 完了した文字起こしが履歴に表示される（fixture のファイル名で確認）
         let list = app.descendants(matching: .any)[UITestID.historyList]
@@ -57,28 +69,55 @@ final class HistoryUITests: XCTestCase {
             "履歴に fixture のファイル名が表示されませんでした"
         )
 
-        // ファイル名に一致する検索語では残り、一致しない検索語では消える
-        searchField.tap()
-        searchField.typeText("fixture")
-        XCTAssertTrue(
-            fileNameText.waitForExistence(timeout: 5),
-            "一致する検索語で履歴が消えてしまいました"
-        )
-
-        searchField.typeKey("a", modifierFlags: [.command])
-        searchField.typeText("zzzznotfound")
-        XCTAssertTrue(
-            UITestSupport.waitForDisappearance(fileNameText, timeout: 10),
-            "一致しない検索語でも履歴が残っています"
-        )
-
-        // シートを閉じるとメイン画面に戻る
+        // シートを閉じるとメイン画面に戻る。入力後は日本語 IME の候補ウィンドウが
+        // 残る環境があるため、閉じる操作は検索語を入力する前に確認する。
         let closeButton = app.buttons[UITestID.historyCloseButton]
         XCTAssertTrue(closeButton.exists, "履歴シートの閉じるボタンが見つかりません")
         closeButton.tap()
         XCTAssertTrue(
             UITestSupport.waitForDisappearance(searchField),
             "履歴シートが閉じられませんでした"
+        )
+
+        // ファイル名に一致する検索語では残る。日本語 IME 環境では入力後の候補
+        // ウィンドウが以降のキー入力を遮ることがあるため、1回の起動では1回だけ入力する。
+        let reopenedSearchField = openHistory(in: app)
+        XCTAssertTrue(reopenedSearchField.waitForExistence(timeout: 10))
+        reopenedSearchField.tap()
+        reopenedSearchField.typeText("fixture")
+        XCTAssertTrue(
+            fileNameText.waitForExistence(timeout: 5),
+            "一致する検索語で履歴が消えてしまいました"
+        )
+
+        // 永続化済みの履歴を保持したまま起動し直し、今度は一致しない検索語だけを入力する。
+        UITestSupport.terminateAndWait(app)
+        launchedApp = nil
+        let relaunchedApp = trackLaunch(
+            scenario: UITestScenarioName.transcriptionSuccess,
+            resetState: false
+        )
+        // 直前の terminate は正常終了ではないため復旧アラートが出る。永続履歴は残したまま、
+        // 一時データだけ破棄して履歴シートを開ける状態にする。
+        let discardRecoveryButton = relaunchedApp.buttons["action-button-2"]
+        if discardRecoveryButton.waitForExistence(timeout: 3) {
+            discardRecoveryButton.tap()
+            XCTAssertTrue(UITestSupport.waitForDisappearance(discardRecoveryButton, timeout: 5))
+        }
+        let relaunchedSearchField = openHistory(in: relaunchedApp)
+        let relaunchedList = relaunchedApp.descendants(matching: .any)[UITestID.historyList]
+        XCTAssertTrue(relaunchedList.waitForExistence(timeout: 10), "履歴リストが見つかりません")
+        let relaunchedFileNameText = relaunchedList.staticTexts[UITestFixtureText.audioFileName]
+        XCTAssertTrue(
+            relaunchedFileNameText.waitForExistence(timeout: 10),
+            "再起動後に履歴が保持されていません"
+        )
+
+        relaunchedSearchField.tap()
+        relaunchedSearchField.typeText("zzzznotfound")
+        XCTAssertTrue(
+            UITestSupport.waitForDisappearance(relaunchedFileNameText, timeout: 10),
+            "一致しない検索語でも履歴が残っています"
         )
     }
 
