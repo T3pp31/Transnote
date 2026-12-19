@@ -102,10 +102,16 @@ struct LocalTranscriberApp: App {
         #endif
         // ディレクトリ作成と旧バージョン由来データの cleanup は起動描画をブロックしないよう
         // バックグラウンドで行い、文字起こし開始前にプライバシー上の掃除だけ完了を待つ。
-        let startupCleanupTask = Task(priority: .utility) {
-            let cleanupResults = await offMainActor {
+        // 起動時のファイル操作は共通の準備タスクを待ち、ディレクトリ未作成の状態へアクセスしない。
+        let directoryPreparationTask = Task(priority: .utility) {
+            await offMainActor {
                 AppDirectories.ensureDirectoriesExist()
-                return (
+            }
+        }
+        let startupCleanupTask = Task(priority: .utility) {
+            await directoryPreparationTask.value
+            let cleanupResults = await offMainActor {
+                (
                     legacyCheckpoint: AppDirectories.cleanupLegacyCheckpointData(),
                     transientAudio: AppDirectories.cleanupTransientAudioData()
                 )
@@ -129,6 +135,7 @@ struct LocalTranscriberApp: App {
         // Imports/ に残った古い一時ファイルや完了済み音声を自動クリーンアップする。
         // 起動処理をブロックしないようバックグラウンドで実行する。
         Task(priority: .utility) {
+            await directoryPreparationTask.value
             do {
                 try await offMainActor {
                     try AudioImportService().cleanupExpiredImports()
