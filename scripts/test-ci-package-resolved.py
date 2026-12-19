@@ -13,13 +13,22 @@ ROOT = Path(__file__).resolve().parent.parent
 RESOLVED = "LocalTranscriber.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
 
 
-def verification_script():
-    lines = (ROOT / ".github/workflows/ci.yml").read_text().splitlines()
+def verification_script(lines=None):
+    if lines is None:
+        lines = (ROOT / ".github/workflows/ci.yml").read_text().splitlines()
     start = lines.index("      - name: Verify Package.resolved is committed")
-    if lines[start + 1] != "        run: |":
+    run_index = None
+    for index in range(start + 1, len(lines)):
+        line = lines[index]
+        if line.startswith("      - ") or (line.strip() and not line.startswith("        ")):
+            break
+        if line == "        run: |":
+            run_index = index
+            break
+    if run_index is None:
         raise AssertionError("Expected an inline lockfile verification script")
     body = []
-    for line in lines[start + 2:]:
+    for line in lines[run_index + 1:]:
         if line.strip() and not line.startswith("          "):
             break
         body.append(line[10:])
@@ -29,6 +38,18 @@ def verification_script():
 
 
 class PackageResolvedCheckTests(unittest.TestCase):
+    def test_run_lookup_spans_additional_step_keys(self):
+        script = verification_script([
+            "      - name: Verify Package.resolved is committed",
+            "        if: always()",
+            "        env:",
+            "          EXTRA: value",
+            "        run: |",
+            "          echo lockfile-check",
+            "      - name: Next step",
+        ])
+        self.assertEqual(script, "echo lockfile-check")
+
     def test_lockfile_states(self):
         # An untracked file is invisible to git diff even after resolution
         # recreates it. Mock only Git; execute the actual workflow shell body.
@@ -62,6 +83,7 @@ class PackageResolvedCheckTests(unittest.TestCase):
                     }
                     """)
                 env = dict(os.environ, TEST_RESOLVED=RESOLVED,
+                           PACKAGE_RESOLVED_PATH=RESOLVED,
                            TEST_TRACKING_STATUS="0" if tracked else "1",
                            TEST_DIFF_STATUS="1" if tracked and changed else "0")
                 result = subprocess.run(
