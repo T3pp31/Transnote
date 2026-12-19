@@ -44,6 +44,9 @@ struct AppConfig {
         if supportedExtensions.isEmpty {
             errors.append("supportedExtensions is empty")
         }
+        if maxImportFileSizeBytes <= 0 {
+            errors.append("MaxImportFileSizeBytes must be positive")
+        }
         if updateCheckEnabled {
             if expectedGitHubRepository.isEmpty {
                 errors.append("expectedGitHubRepository is empty")
@@ -71,6 +74,7 @@ struct AppConfig {
     /// Defaults.plist の内容を正本として構成する。
     /// モデル・言語・URL などの二重定義を避けるため、欠損時はハードコード代替を持たず
     /// 安全側の空値にし、`validationErrors` で設定不備を検出できるようにする。
+    /// `ModelsDirectoryName` / `MaxImportFileSizeBytes` だけは機能不能を避ける安全な既定値へ fallback する。
     init(dictionary data: [String: Any]) {
         self.init(
             supportedExtensions: data["SupportedAudioExtensions"] as? [String] ?? [],
@@ -85,7 +89,10 @@ struct AppConfig {
             updateDownloadFallbackURL: Self.url(from: data["UpdateDownloadFallbackURL"] as? String),
             updateDMGAssetName: data["UpdateDMGAssetName"] as? String ?? "",
             allowedUpdateDownloadHosts: data["AllowedUpdateDownloadHosts"] as? [String] ?? [],
-            maxImportFileSizeBytes: Self.int64(from: data["MaxImportFileSizeBytes"], fallback: 0),
+            maxImportFileSizeBytes: Self.int64(
+                from: data["MaxImportFileSizeBytes"],
+                fallback: Self.defaultMaxImportFileSizeBytes
+            ),
             historySearchDebounceNanoseconds: UInt64(
                 max(0, Self.int64(from: data["HistorySearchDebounceNanoseconds"], fallback: 0)))
         )

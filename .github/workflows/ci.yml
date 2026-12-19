@@ -143,8 +143,10 @@ jobs:
           resolve-package-dependencies: 'true'
 
       - name: Verify Package.resolved is committed
+        env:
+          PACKAGE_RESOLVED_PATH: ${{ steps.xcode_config.outputs.package-resolved-path }}
         run: |
-          RESOLVED="LocalTranscriber.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+          RESOLVED="${PACKAGE_RESOLVED_PATH:?}"
           if [ ! -f "$RESOLVED" ]; then
             echo "Package.resolved not found at $RESOLVED"
             exit 1
@@ -170,14 +172,10 @@ jobs:
 
       # Save with the run_id-scoped primary key only when this run did not restore
       # that exact key (a cache-hit on the primary key means the entry already exists).
-      # The paths must match the restore step in .github/actions/setup-xcode-spm.
+      # The action owns the path list and exposes the same value used by its restore step.
       - name: Save DerivedData cache
         if: always() && steps.xcode_config.outputs.derived-data-cache-hit != 'true'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          path: |
-            DerivedData/Build
-            DerivedData/SourcePackages
-            DerivedData/ModuleCache.noindex
-            DerivedData/Index.noindex
+          path: ${{ steps.xcode_config.outputs.derived-data-cache-paths }}
           key: ${{ steps.xcode_config.outputs.derived-data-cache-primary-key }}
