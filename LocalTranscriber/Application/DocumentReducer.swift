@@ -346,7 +346,7 @@ enum DocumentReducer {
         guard state.storedTranscript != nil else { return .unchanged }
 
         if var draft = state.activeSegmentDraft, draft.id == id {
-            guard draft.text != text else { return .unchanged }
+            guard !draft.text.utf8.elementsEqual(text.utf8) else { return .unchanged }
             draft.text = text
             state.activeSegmentDraft = draft
             state.hasSegmentTextEdits = true
