@@ -225,4 +225,23 @@ extension DocumentReducerTests {
         )
         XCTAssertEqual(state.activeSegmentDraftText, decomposed)
     }
+
+    func testCanonicallyEquivalentFullTextWithDifferentUTF8IsReapplied() {
+        var state = DocumentState()
+        let precomposed = "\u{00e9}"
+        let decomposed = "e\u{0301}"
+        let transcript = Transcript(
+            sourceFileName: "audio.wav",
+            fullText: decomposed,
+            segments: [TranscriptSegment(startTime: 0, endTime: 10, text: decomposed)]
+        )
+        _ = DocumentReducer.reduce(&state, event: .completeTranscription(transcript))
+
+        let effect = DocumentReducer.reduce(&state, event: .updateFullText(precomposed))
+
+        XCTAssertEqual(effect, .changed)
+        XCTAssertEqual(Array(state.transcriptText.utf8), Array(precomposed.utf8))
+        XCTAssertTrue(state.currentTranscript?.fullText.utf8.elementsEqual(precomposed.utf8) == true)
+        XCTAssertTrue(state.currentTranscript?.segments.first?.text.utf8.elementsEqual(precomposed.utf8) == true)
+    }
 }

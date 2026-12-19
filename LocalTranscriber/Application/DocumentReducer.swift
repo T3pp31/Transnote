@@ -127,6 +127,10 @@ private func containsNonWhitespaceScalar<S: StringProtocol>(_ text: S) -> Bool {
     text.unicodeScalars.contains { !CharacterSet.whitespacesAndNewlines.contains($0) }
 }
 
+private func isUTF8Identical(_ lhs: String, _ rhs: String) -> Bool {
+    lhs.utf8.count == rhs.utf8.count && lhs.utf8.elementsEqual(rhs.utf8)
+}
+
 private struct SegmentBoundaryCache: Sendable {
     private(set) var baseText: String
     private(set) var startOffsets: [Int]
@@ -293,15 +297,15 @@ enum DocumentReducer {
             let hadActiveSegmentDraft = state.activeSegmentDraft != nil
             commitActiveSegmentDraftIfNeeded(&state)
             // TextEditor の Binding と onChange は同じ全文を続けて送るため、Transcript へ同期済みの全文は再適用しない。
+            let storedTranscriptMatches = state.storedTranscript.map { isUTF8Identical($0.fullText, text) }
             let isAlreadyApplied =
-                !hadActiveSegmentDraft && state.transcriptText == text
-                && (state.storedTranscript?.fullText ?? text) == text
+                !hadActiveSegmentDraft && isUTF8Identical(state.transcriptText, text)
+                && (storedTranscriptMatches ?? true)
             guard !isAlreadyApplied else { return .unchanged }
-            let transcriptAlreadyMatches = state.storedTranscript?.fullText == text
             _ = setDisplayedText(&state, text: text)
             guard state.storedTranscript != nil else { return .changed }
             // ドラフト確定で既に同じ全文へ同期済みなら、キャッシュ済み境界を残す。
-            guard !transcriptAlreadyMatches else { return .changed }
+            guard storedTranscriptMatches != true else { return .changed }
             state.storedTranscript?.applyFullTextEdit(text)
             state.segmentBoundaryCache = nil
             return .changed
@@ -322,7 +326,7 @@ enum DocumentReducer {
 
     private static func setDisplayedText(_ state: inout DocumentState, text: String) -> DocumentEffect {
         let currentText = state.transcriptText
-        if text == currentText {
+        if isUTF8Identical(text, currentText) {
             return .unchanged
         }
         commitActiveSegmentDraftIfNeeded(&state)
