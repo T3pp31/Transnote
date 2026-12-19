@@ -117,14 +117,18 @@ private struct ActiveSegmentDraft: Sendable {
     }
 }
 
+private func isNonWhitespaceScalar(_ scalar: Unicode.Scalar) -> Bool {
+    !CharacterSet.whitespacesAndNewlines.contains(scalar)
+}
+
 private func nonWhitespaceScalarCount<S: StringProtocol>(_ text: S) -> Int {
     text.unicodeScalars.reduce(0) { count, scalar in
-        count + (CharacterSet.whitespacesAndNewlines.contains(scalar) ? 0 : 1)
+        count + (isNonWhitespaceScalar(scalar) ? 1 : 0)
     }
 }
 
 private func containsNonWhitespaceScalar<S: StringProtocol>(_ text: S) -> Bool {
-    text.unicodeScalars.contains { !CharacterSet.whitespacesAndNewlines.contains($0) }
+    text.unicodeScalars.contains(where: isNonWhitespaceScalar)
 }
 
 private func isUTF8Identical(_ lhs: String, _ rhs: String) -> Bool {
@@ -133,10 +137,10 @@ private func isUTF8Identical(_ lhs: String, _ rhs: String) -> Bool {
 
 private struct SegmentBoundaryCache: Sendable {
     private(set) var baseText: String
-    private(set) var startOffsets: [Int]
+    private(set) var baseStartOffsets: [Int]
     private(set) var utf8Lengths: [Int]
     private(set) var canonicalText: String
-    private(set) var canonicalStartOffsets: [Int]
+    private(set) var canonicalBaseStartOffsets: [Int]
     private var locationIsDeterminate: [Bool]
     private var segmentTexts: [String]
     private var segmentNonWhitespaceScalarCounts: [Int]
@@ -152,25 +156,25 @@ private struct SegmentBoundaryCache: Sendable {
         canonicalNonWhitespaceScalarCount = segmentNonWhitespaceScalarCounts.reduce(0, +)
         let canonical = Transcript.canonicalSegmentTextAndLocations(for: segmentTexts)
         canonicalText = canonical.text
-        canonicalStartOffsets = canonical.locations.map(\.startUTF8Offset)
+        canonicalBaseStartOffsets = canonical.locations.map(\.startUTF8Offset)
         if let lookup = transcript.locateSegmentTextOffsetsForEditing() {
             baseText = transcript.fullText
             usesActualFullText = true
             locationIsDeterminate = lookup.locationIsDeterminate
-            startOffsets = lookup.locations.map(\.startUTF8Offset)
+            baseStartOffsets = lookup.locations.map(\.startUTF8Offset)
             utf8Lengths = lookup.locations.map(\.utf8Length)
             actualNonWhitespaceScalarCount = nonWhitespaceScalarCount(transcript.fullText)
         } else {
             baseText = canonical.text
             usesActualFullText = false
             locationIsDeterminate = Array(repeating: false, count: segmentTexts.count)
-            startOffsets = canonical.locations.map(\.startUTF8Offset)
+            baseStartOffsets = canonical.locations.map(\.startUTF8Offset)
             utf8Lengths = canonical.locations.map(\.utf8Length)
             actualNonWhitespaceScalarCount = canonicalNonWhitespaceScalarCount
         }
     }
 
-    var count: Int { startOffsets.count }
+    var count: Int { baseStartOffsets.count }
 
     func editingContext(
         for index: Int
@@ -183,16 +187,8 @@ private struct SegmentBoundaryCache: Sendable {
         // 位置が分かっているセグメントは実際の本文を範囲置換し、プレースホルダの
         // 空セグメントだけは最新のセグメント本文から正規形を組み立て直す。
         let canUseActualLocation = usesActualFullText && locationIsDeterminate[index]
-        let text: String
-        let offsets: [Int]
-        if canUseActualLocation {
-            text = baseText
-            offsets = startOffsets
-        } else {
-            text = canonicalText
-            offsets = canonicalStartOffsets
-        }
-        let startUTF8Offset = offsets[index] + utf8Delta(before: index)
+        let text = canUseActualLocation ? baseText : canonicalText
+        let startUTF8Offset = adjustedStartUTF8Offset(at: index, usesCanonicalText: !canUseActualLocation)
         let lowerBound = stringIndex(atUTF8Offset: startUTF8Offset, in: text)
         let upperBound = text.utf8.index(lowerBound, offsetBy: utf8Lengths[index])
         let location =
@@ -217,7 +213,7 @@ private struct SegmentBoundaryCache: Sendable {
         let oldUTF8Length = utf8Lengths[index]
         let utf8Length = newSegmentText.utf8.count
         let delta = utf8Length - oldUTF8Length
-        let canonicalStartUTF8Offset = canonicalStartOffsets[index] + utf8Delta(before: index)
+        let canonicalStartUTF8Offset = adjustedStartUTF8Offset(at: index, usesCanonicalText: true)
         let canonicalLowerBound = stringIndex(atUTF8Offset: canonicalStartUTF8Offset, in: canonicalText)
         let canonicalUpperBound = canonicalText.utf8.index(canonicalLowerBound, offsetBy: oldUTF8Length)
         canonicalText.replaceSubrange(canonicalLowerBound..<canonicalUpperBound, with: newSegmentText)
@@ -234,6 +230,11 @@ private struct SegmentBoundaryCache: Sendable {
             addUTF8Delta(delta, at: index)
         }
         baseText = newFullText
+    }
+
+    private func adjustedStartUTF8Offset(at index: Int, usesCanonicalText: Bool) -> Int {
+        let baseOffsets = usesCanonicalText ? canonicalBaseStartOffsets : baseStartOffsets
+        return baseOffsets[index] + utf8Delta(before: index)
     }
 
     private func utf8Delta(before index: Int) -> Int {
