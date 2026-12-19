@@ -17,4 +17,12 @@ final class ProgressUpdateThrottlerTests: XCTestCase {
         let finished = TranscriptionProgressUpdate.make(phase: .finished, fraction: 1)
         XCTAssertTrue(throttler.shouldForward(finished, uptimeNanoseconds: 1_102))
     }
+
+    func testOutOfOrderTimestampDoesNotTrapOrForwardEarly() {
+        let throttler = ProgressUpdateThrottler(intervalNanoseconds: 100)
+        let transcribing = TranscriptionProgressUpdate.make(phase: .transcribing, fraction: 0.1)
+
+        XCTAssertTrue(throttler.shouldForward(transcribing, uptimeNanoseconds: 1_100))
+        XCTAssertFalse(throttler.shouldForward(transcribing, uptimeNanoseconds: 1_000))
+    }
 }

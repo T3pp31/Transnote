@@ -15,29 +15,32 @@ final class ProgressUpdateThrottler: @unchecked Sendable {
 
     func shouldForward(
         _ update: TranscriptionProgressUpdate,
-        uptimeNanoseconds: UInt64 = DispatchTime.now().uptimeNanoseconds
+        uptimeNanoseconds: UInt64? = nil
     ) -> Bool {
         lock.lock()
+        let now = uptimeNanoseconds ?? DispatchTime.now().uptimeNanoseconds
         defer { lock.unlock() }
 
         if update.phase == .finished || update.fraction >= 1.0 {
-            lastEmittedUptimeNanoseconds = uptimeNanoseconds
+            lastEmittedUptimeNanoseconds = now
             lastPhase = update.phase
             return true
         }
         if lastPhase != update.phase {
-            lastEmittedUptimeNanoseconds = uptimeNanoseconds
+            lastEmittedUptimeNanoseconds = now
             lastPhase = update.phase
             return true
         }
         guard let lastEmittedUptimeNanoseconds else {
-            self.lastEmittedUptimeNanoseconds = uptimeNanoseconds
+            self.lastEmittedUptimeNanoseconds = now
             return true
         }
-        guard uptimeNanoseconds - lastEmittedUptimeNanoseconds >= intervalNanoseconds else {
+        let elapsedNanoseconds =
+            now >= lastEmittedUptimeNanoseconds ? now - lastEmittedUptimeNanoseconds : 0
+        guard elapsedNanoseconds >= intervalNanoseconds else {
             return false
         }
-        self.lastEmittedUptimeNanoseconds = uptimeNanoseconds
+        self.lastEmittedUptimeNanoseconds = now
         return true
     }
 }
