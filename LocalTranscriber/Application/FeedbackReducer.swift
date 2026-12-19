@@ -18,6 +18,14 @@ struct FeedbackState: Equatable, Sendable {
     var errorMessage: String? {
         inlineErrorMessage ?? criticalErrorMessage
     }
+
+    fileprivate var hasInlineError: Bool {
+        inlineErrorTitle != nil || inlineErrorMessage != nil || canRetryError
+    }
+
+    fileprivate var hasCriticalError: Bool {
+        criticalErrorTitle != nil || criticalErrorMessage != nil
+    }
 }
 
 enum FeedbackEvent: Equatable, Sendable {
@@ -39,6 +47,7 @@ enum FeedbackReducer {
     static func reduce(_ state: inout FeedbackState, event: FeedbackEvent) -> FeedbackEffect {
         switch event {
         case .clearErrors:
+            guard state.hasInlineError || state.hasCriticalError else { return .unchanged }
             state.inlineErrorTitle = nil
             state.inlineErrorMessage = nil
             state.canRetryError = false
@@ -63,12 +72,14 @@ enum FeedbackReducer {
             return .changed
 
         case .dismissInline:
+            guard state.hasInlineError else { return .unchanged }
             state.inlineErrorTitle = nil
             state.inlineErrorMessage = nil
             state.canRetryError = false
             return .changed
 
         case .dismissCritical:
+            guard state.hasCriticalError else { return .unchanged }
             state.criticalErrorTitle = nil
             state.criticalErrorMessage = nil
             return .changed
