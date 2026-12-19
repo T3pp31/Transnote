@@ -157,6 +157,7 @@ struct MainWindowView: View {
                 onDeleteSelectedModel: viewModel.deleteSelectedModel,
                 onDiskUsage: viewModel.modelDiskUsageText,
                 onRefreshDiskUsage: viewModel.refreshModelDiskUsage,
+                onSelectedModelChanged: viewModel.prewarmSelectedModelIfNeeded,
                 modelsRevision: viewModel.downloadedModelIDs.count,
                 onModelsCleared: viewModel.refreshModelAvailability,
                 onImportsCleared: viewModel.handleImportsCleared,

@@ -151,6 +151,7 @@ final class MainWindowViewModel: ObservableObject {
     var currentImportID: UUID?
     var currentExportID: UUID?
     var modelDiskUsageTask: Task<Void, Never>?
+    var modelPrewarmTask: Task<Void, Never>?
     var modelDiskUsageGeneration = 0
     var lastAnnouncedPhase: TranscriptionProgressPhase?
     var toastDismissTask: Task<Void, Never>?
@@ -171,6 +172,7 @@ final class MainWindowViewModel: ObservableObject {
     let systemActions: any SystemActionPerforming
     let sleepClock: any SleepClock
     let startupCleanup: @Sendable () async -> Void
+    let appConfig: AppConfig
 
     init(
         transcriber: any Transcriber,
@@ -188,7 +190,8 @@ final class MainWindowViewModel: ObservableObject {
         audioDurationLoader: any AudioDurationLoading,
         systemActions: any SystemActionPerforming,
         sleepClock: any SleepClock,
-        startupCleanup: @escaping @Sendable () async -> Void
+        startupCleanup: @escaping @Sendable () async -> Void,
+        appConfig: AppConfig = AppConfig()
     ) {
         self.transcriber = transcriber
         self.audioFileService = audioFileService
@@ -206,8 +209,10 @@ final class MainWindowViewModel: ObservableObject {
         self.systemActions = systemActions
         self.sleepClock = sleepClock
         self.startupCleanup = startupCleanup
+        self.appConfig = appConfig
         configureAudioPlayerCallbacks()
         refreshModelAvailability()
+        prewarmSelectedModelIfNeeded()
     }
 
     private func configureAudioPlayerCallbacks() {

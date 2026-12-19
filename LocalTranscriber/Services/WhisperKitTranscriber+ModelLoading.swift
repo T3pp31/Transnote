@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreML
 import Foundation
 import WhisperKit
 
@@ -8,10 +9,39 @@ extension WhisperKitTranscriber {
         modelDisplayName: String?,
         progressHandler: (@Sendable (TranscriptionProgressUpdate) -> Void)?
     ) async throws -> WhisperKit {
+        requestedModelName = modelName
         if let whisperKit, currentModelName == modelName {
             return whisperKit
         }
+        if let inFlight = modelPreparationTasks[modelName] {
+            return try await withTaskCancellationHandler {
+                try await inFlight.value
+            } onCancel: {
+                inFlight.cancel()
+            }
+        }
 
+        let preparationTask = Task<WhisperKit, Error> {
+            try await self.prepareWhisperKitExclusive(
+                modelName: modelName,
+                modelDisplayName: modelDisplayName,
+                progressHandler: progressHandler
+            )
+        }
+        modelPreparationTasks[modelName] = preparationTask
+        defer { modelPreparationTasks[modelName] = nil }
+        return try await withTaskCancellationHandler {
+            try await preparationTask.value
+        } onCancel: {
+            preparationTask.cancel()
+        }
+    }
+
+    private func prepareWhisperKitExclusive(
+        modelName: String,
+        modelDisplayName: String?,
+        progressHandler: (@Sendable (TranscriptionProgressUpdate) -> Void)?
+    ) async throws -> WhisperKit {
         AppDirectories.ensureDirectoriesExist()
 
         let modelPath = try resolveModelPath(
@@ -55,8 +85,11 @@ extension WhisperKitTranscriber {
 
         do {
             let instance = try await loadWhisperKit(modelName: modelName, modelPath: modelPath)
-            self.whisperKit = instance
-            self.currentModelName = modelName
+            // 古い選択の事前ロードが新しい選択より後に完了しても、キャッシュを巻き戻さない。
+            if requestedModelName == modelName {
+                self.whisperKit = instance
+                self.currentModelName = modelName
+            }
             return instance
         } catch {
             AppLogger.error(
@@ -90,13 +123,44 @@ extension WhisperKitTranscriber {
             model: modelName,
             downloadBase: AppDirectories.modelsDirectory,
             modelFolder: modelPath.path,
+            computeOptions: Self.modelComputeOptions(
+                mel: appConfig.computeMelUnitName,
+                audioEncoder: appConfig.computeAudioEncoderUnitName,
+                textDecoder: appConfig.computeTextDecoderUnitName,
+                prefill: appConfig.computePrefillUnitName
+            ),
             verbose: false,
             logLevel: .error,
+            prewarm: true,
             load: true,
             download: false
         )
 
         return try await WhisperKit(config)
+    }
+
+    static func modelComputeOptions(
+        mel: String,
+        audioEncoder: String,
+        textDecoder: String,
+        prefill: String
+    ) -> ModelComputeOptions {
+        ModelComputeOptions(
+            melCompute: computeUnits(named: mel) ?? .cpuAndGPU,
+            audioEncoderCompute: computeUnits(named: audioEncoder) ?? .cpuAndNeuralEngine,
+            textDecoderCompute: computeUnits(named: textDecoder) ?? .cpuAndNeuralEngine,
+            prefillCompute: computeUnits(named: prefill) ?? .cpuOnly
+        )
+    }
+
+    private static func computeUnits(named name: String) -> MLComputeUnits? {
+        switch name {
+        case "cpuOnly": return .cpuOnly
+        case "cpuAndGPU": return .cpuAndGPU
+        case "cpuAndNeuralEngine": return .cpuAndNeuralEngine
+        case "all": return .all
+        default: return nil
+        }
     }
 
     /// WhisperKit が言語コードを明示指定できる言語（ISO 639-1）。

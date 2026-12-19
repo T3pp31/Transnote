@@ -83,9 +83,13 @@ final class WhisperKitTranscriberTests: XCTestCase {
     }
 
     func testChunkResultsRemoveOverlapFromBothTextAndSegmentsBeforeMerge() throws {
-        let firstChunk = WhisperKitTranscriber.AudioChunk(url: temporaryRoot, startSeconds: 0)
-        let nextChunk = WhisperKitTranscriber.AudioChunk(
-            url: temporaryRoot, startSeconds: 599, overlapSeconds: 1
+        let firstChunk = WhisperKitTranscriber.AudioPCMChunk(
+            startSeconds: 0,
+            endSeconds: 600,
+            overlapSeconds: 0
+        )
+        let nextChunk = WhisperKitTranscriber.AudioPCMChunk(
+            startSeconds: 599, endSeconds: 1199, overlapSeconds: 1
         )
         let first = makeResult(segments: [
             makeSegment(start: 0, end: 1, text: "はじめ"),
@@ -132,7 +136,11 @@ final class WhisperKitTranscriberTests: XCTestCase {
             ], text: " 先頭  発話 ")
 
         for startSeconds in [0.0, 599.0] {
-            let chunk = WhisperKitTranscriber.AudioChunk(url: temporaryRoot, startSeconds: startSeconds)
+            let chunk = WhisperKitTranscriber.AudioPCMChunk(
+                startSeconds: startSeconds,
+                endSeconds: startSeconds + 600,
+                overlapSeconds: 0
+            )
             let adjusted = chunk.adjustedResult(result)
             XCTAssertEqual(adjusted.text, result.text)
             XCTAssertEqual(adjusted.segments.map(\.text), result.segments.map(\.text))
@@ -144,8 +152,8 @@ final class WhisperKitTranscriberTests: XCTestCase {
     }
 
     func testChunkWithOverlapButNoRemovedSegmentsPreservesText() {
-        let chunk = WhisperKitTranscriber.AudioChunk(
-            url: temporaryRoot, startSeconds: 599, overlapSeconds: 1
+        let chunk = WhisperKitTranscriber.AudioPCMChunk(
+            startSeconds: 599, endSeconds: 1199, overlapSeconds: 1
         )
         let originalText = " 境界をまたぐ発話  次の発話 "
         let result = makeResult(
@@ -160,9 +168,13 @@ final class WhisperKitTranscriberTests: XCTestCase {
     }
 
     func testPartialTextFiltersOverlapAcrossDiscoveryWindows() {
-        let firstChunk = WhisperKitTranscriber.AudioChunk(url: temporaryRoot, startSeconds: 0)
-        let nextChunk = WhisperKitTranscriber.AudioChunk(
-            url: temporaryRoot, startSeconds: 599, overlapSeconds: 1
+        let firstChunk = WhisperKitTranscriber.AudioPCMChunk(
+            startSeconds: 0,
+            endSeconds: 600,
+            overlapSeconds: 0
+        )
+        let nextChunk = WhisperKitTranscriber.AudioPCMChunk(
+            startSeconds: 599, endSeconds: 1199, overlapSeconds: 1
         )
         var completedText = ""
         let firstText = TranscriptPartialTextBuilder.appendPresentableWindowText(
@@ -194,8 +206,8 @@ final class WhisperKitTranscriberTests: XCTestCase {
     }
 
     func testShortTailUsesActualOverlapBoundary() throws {
-        let tail = WhisperKitTranscriber.AudioChunk(
-            url: temporaryRoot, startSeconds: 0.9, overlapSeconds: 0.05
+        let tail = WhisperKitTranscriber.AudioPCMChunk(
+            startSeconds: 0.9, endSeconds: 1.9, overlapSeconds: 0.05
         )
         let adjusted = tail.adjustedResult(
             makeResult(segments: [
@@ -207,6 +219,21 @@ final class WhisperKitTranscriberTests: XCTestCase {
         let segment = try XCTUnwrap(adjusted.segments.first)
         XCTAssertEqual(segment.start, 0.94, accuracy: 0.001)
         XCTAssertEqual(segment.end, 0.96, accuracy: 0.001)
+    }
+
+    func testContainsRecognizedSpeechRejectsSilentEmptyResult() {
+        let result = makeResult(segments: [], text: " \n ")
+
+        XCTAssertFalse(WhisperKitTranscriber.containsRecognizedSpeech(result))
+    }
+
+    func testContainsRecognizedSpeechAcceptsPresentableSegmentText() {
+        let result = makeResult(
+            segments: [makeSegment(start: 0, end: 1, text: "発話")],
+            text: ""
+        )
+
+        XCTAssertTrue(WhisperKitTranscriber.containsRecognizedSpeech(result))
     }
 
     private func makeSegment(start: Float, end: Float, text: String) -> TranscriptionSegment {
