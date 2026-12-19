@@ -13,8 +13,9 @@ ROOT = Path(__file__).resolve().parent.parent
 RESOLVED = "LocalTranscriber.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
 
 
-def verification_script():
-    lines = (ROOT / ".github/workflows/ci.yml").read_text().splitlines()
+def verification_script(lines=None):
+    if lines is None:
+        lines = (ROOT / ".github/workflows/ci.yml").read_text().splitlines()
     start = lines.index("      - name: Verify Package.resolved is committed")
     run_index = None
     for index in range(start + 1, len(lines)):
@@ -37,6 +38,18 @@ def verification_script():
 
 
 class PackageResolvedCheckTests(unittest.TestCase):
+    def test_run_lookup_spans_additional_step_keys(self):
+        script = verification_script([
+            "      - name: Verify Package.resolved is committed",
+            "        if: always()",
+            "        env:",
+            "          EXTRA: value",
+            "        run: |",
+            "          echo lockfile-check",
+            "      - name: Next step",
+        ])
+        self.assertEqual(script, "echo lockfile-check")
+
     def test_lockfile_states(self):
         # An untracked file is invisible to git diff even after resolution
         # recreates it. Mock only Git; execute the actual workflow shell body.
