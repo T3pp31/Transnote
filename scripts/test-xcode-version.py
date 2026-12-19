@@ -160,6 +160,7 @@ DEFAULT_BUILD_SETTINGS = {
     "SCHEME": "LocalTranscriber",
     "DERIVED_DATA_PATH": "DerivedData",
 }
+PACKAGE_RESOLVED = "LocalTranscriber.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
 
 
 def split_steps(text, indent):
@@ -203,6 +204,9 @@ class SharedXcodeSetupActionTests(unittest.TestCase):
             log = Path(directory) / "xcodebuild-args"
             env = {key: value for key, value in os.environ.items() if key not in DEFAULT_BUILD_SETTINGS}
             env.update(overrides, XCODEBUILD_LOG=str(log))
+            env["RESOLVED_DERIVED_DATA_PATH"] = overrides.get(
+                "DERIVED_DATA_PATH", DEFAULT_BUILD_SETTINGS["DERIVED_DATA_PATH"]
+            )
             stub = 'xcodebuild() { printf "%s\\0" "$@" > "$XCODEBUILD_LOG"; }\n'
             result = subprocess.run(
                 ["bash", "-c", stub + script], cwd=directory, env=env,
@@ -210,6 +214,25 @@ class SharedXcodeSetupActionTests(unittest.TestCase):
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             return log.read_text(encoding="utf-8").split("\0")[:-1]
+
+    def run_cache_config_step(self, overrides):
+        script = textwrap.dedent(
+            self.action_step("name: Resolve cache configuration\n").split("      run: |\n", 1)[1]
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "github-output"
+            env = {
+                key: value
+                for key, value in os.environ.items()
+                if key not in {"DERIVED_DATA_PATH", "GITHUB_OUTPUT"}
+            }
+            env.update(overrides, GITHUB_OUTPUT=str(output))
+            result = subprocess.run(
+                ["bash", "-euo", "pipefail", "-c", script], cwd=ROOT, env=env,
+                capture_output=True, text=True, check=False, timeout=10,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            return output.read_text(encoding="utf-8")
 
     def test_only_the_action_resolves_packages_and_is_opt_in(self):
         invocation = r"(?m)^\s*xcodebuild\s+-resolvePackageDependencies\b"
@@ -247,6 +270,13 @@ class SharedXcodeSetupActionTests(unittest.TestCase):
             "-scheme", overrides["SCHEME"],
             "-derivedDataPath", overrides["DERIVED_DATA_PATH"],
         ])
+        resolve_step = self.action_step(RESOLVE_STEP)
+        self.assertIn(
+            "RESOLVED_DERIVED_DATA_PATH: ${{ steps.cache_config.outputs.derived-data-root }}",
+            resolve_step,
+        )
+        self.assertIn('-derivedDataPath "$RESOLVED_DERIVED_DATA_PATH"', resolve_step)
+        self.assertNotIn("${DERIVED_DATA_PATH:-DerivedData}", resolve_step)
 
     def test_ci_and_nightly_resolve_through_the_action_before_using_packages(self):
         consumers = {
@@ -268,7 +298,15 @@ class SharedXcodeSetupActionTests(unittest.TestCase):
 
 
     def test_package_resolved_path_and_hash_are_shared_from_sbom_config(self):
-        resolved = "LocalTranscriber.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+        resolved = PACKAGE_RESOLVED
+        result = subprocess.run(
+            ["bash", "scripts/generate-sbom.sh", "--print", "PackageResolvedPath"], cwd=ROOT,
+            capture_output=True, text=True, check=False, timeout=10,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout, resolved + "\n")
+        self.assertEqual(result.stderr, "")
+
         cache_config = self.action_step("name: Resolve cache configuration\n")
         self.assertIn('bash scripts/generate-sbom.sh --print PackageResolvedPath', cache_config)
         self.assertIn('echo "package-resolved-path=$resolved_path" >> "$GITHUB_OUTPUT"', cache_config)
@@ -327,16 +365,27 @@ class SharedXcodeSetupActionTests(unittest.TestCase):
             "value: ${{ steps.cache_config.outputs.derived-data-cache-paths }}", self.action
         )
         cache_config = self.action_step("name: Resolve cache configuration\n")
-        paths = re.findall(r'echo "(DerivedData/[^"]+)" >> "\$GITHUB_OUTPUT"', cache_config)
-        self.assertEqual(
-            paths,
-            [
-                "DerivedData/Build",
-                "DerivedData/SourcePackages",
-                "DerivedData/ModuleCache.noindex",
-                "DerivedData/Index.noindex",
-            ],
-        )
+        self.assertIn('dd_root="${DERIVED_DATA_PATH:-DerivedData}"', cache_config)
+        self.assertIn('echo "derived-data-root=$dd_root" >> "$GITHUB_OUTPUT"', cache_config)
+        self.assertIn('echo "derived-data-cache-paths<<EOF" >> "$GITHUB_OUTPUT"', cache_config)
+        self.assertIn('echo "EOF" >> "$GITHUB_OUTPUT"', cache_config)
+        self.assertIn("value: ${{ steps.cache_config.outputs.derived-data-root }}", self.action)
+        for overrides, root in (
+            ({}, "DerivedData"),
+            ({"DERIVED_DATA_PATH": "Build output/DerivedData"}, "Build output/DerivedData"),
+        ):
+            with self.subTest(root=root):
+                self.assertEqual(
+                    self.run_cache_config_step(overrides),
+                    f"package-resolved-path={PACKAGE_RESOLVED}\n"
+                    f"derived-data-root={root}\n"
+                    "derived-data-cache-paths<<EOF\n"
+                    f"{root}/Build\n"
+                    f"{root}/SourcePackages\n"
+                    f"{root}/ModuleCache.noindex\n"
+                    f"{root}/Index.noindex\n"
+                    "EOF\n",
+                )
         for workflow_name in ("nightly", "release"):
             with self.subTest(workflow=workflow_name):
                 steps, index = self.setup_step(workflow_name)

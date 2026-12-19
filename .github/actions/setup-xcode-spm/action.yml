@@ -28,6 +28,9 @@ outputs:
   derived-data-cache-primary-key:
     description: Primary key for saving the DerivedData cache (empty when the restore is skipped).
     value: ${{ steps.derived_data_cache.outputs.cache-primary-key }}
+  derived-data-root:
+    description: Effective DerivedData root shared by cache and dependency resolution.
+    value: ${{ steps.cache_config.outputs.derived-data-root }}
   derived-data-cache-paths:
     description: Newline-separated DerivedData cache paths shared by restore and save steps.
     value: ${{ steps.cache_config.outputs.derived-data-cache-paths }}
@@ -56,12 +59,14 @@ runs:
       run: |
         set -euo pipefail
         resolved_path="$(bash scripts/generate-sbom.sh --print PackageResolvedPath)"
+        dd_root="${DERIVED_DATA_PATH:-DerivedData}"
         echo "package-resolved-path=$resolved_path" >> "$GITHUB_OUTPUT"
+        echo "derived-data-root=$dd_root" >> "$GITHUB_OUTPUT"
         echo "derived-data-cache-paths<<EOF" >> "$GITHUB_OUTPUT"
-        echo "DerivedData/Build" >> "$GITHUB_OUTPUT"
-        echo "DerivedData/SourcePackages" >> "$GITHUB_OUTPUT"
-        echo "DerivedData/ModuleCache.noindex" >> "$GITHUB_OUTPUT"
-        echo "DerivedData/Index.noindex" >> "$GITHUB_OUTPUT"
+        echo "$dd_root/Build" >> "$GITHUB_OUTPUT"
+        echo "$dd_root/SourcePackages" >> "$GITHUB_OUTPUT"
+        echo "$dd_root/ModuleCache.noindex" >> "$GITHUB_OUTPUT"
+        echo "$dd_root/Index.noindex" >> "$GITHUB_OUTPUT"
         echo "EOF" >> "$GITHUB_OUTPUT"
 
     - name: Cache SPM repositories
@@ -104,9 +109,11 @@ runs:
     - name: Resolve Swift Package dependencies
       if: ${{ inputs.resolve-package-dependencies == 'true' }}
       shell: bash
+      env:
+        RESOLVED_DERIVED_DATA_PATH: ${{ steps.cache_config.outputs.derived-data-root }}
       run: |
         set -euo pipefail
         xcodebuild -resolvePackageDependencies \
           -project "${PROJECT:-LocalTranscriber.xcodeproj}" \
           -scheme "${SCHEME:-LocalTranscriber}" \
-          -derivedDataPath "${DERIVED_DATA_PATH:-DerivedData}"
+          -derivedDataPath "$RESOLVED_DERIVED_DATA_PATH"
