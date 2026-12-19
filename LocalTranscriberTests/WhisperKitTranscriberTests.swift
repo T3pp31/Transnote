@@ -71,7 +71,11 @@ final class WhisperKitTranscriberTests: XCTestCase {
             _ = try await transcriber.transcribe(job)
             XCTFail("Expected cached model integrity failure")
         } catch AppError.transcriptionFailed(let message) {
-            XCTAssertTrue(message.contains("整合性検証"))
+            let expectedMessage = L(
+                "モデルファイルの整合性検証に失敗しました。"
+                    + "ツールバーの「モデルをダウンロード」ボタンから再ダウンロードしてください。"
+            )
+            XCTAssertEqual(message, expectedMessage)
         } catch {
             XCTFail("Unexpected error: \(error)")
         }

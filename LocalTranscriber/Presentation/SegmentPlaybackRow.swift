@@ -33,13 +33,22 @@ struct SegmentPlaybackRow: View {
                 }
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(segment.accessibilityStartTimestamp)を再生")
+            .accessibilityLabel(
+                String(
+                    format: NSLocalizedString("%@を再生", comment: "Play segment accessibility label"),
+                    segment.accessibilityStartTimestamp
+                )
+            )
             .accessibilityAction(named: "停止") {
                 onStop()
             }
 
             if isPlaying {
-                Button(isPaused ? "再開" : "一時停止") {
+                Button(
+                    isPaused
+                        ? NSLocalizedString("再開", comment: "Resume segment playback")
+                        : NSLocalizedString("一時停止", comment: "Pause segment playback")
+                ) {
                     if isPaused {
                         onResume()
                     } else {
@@ -48,7 +57,11 @@ struct SegmentPlaybackRow: View {
                 }
                 .buttonStyle(.borderless)
                 .controlSize(.mini)
-                .accessibilityLabel(isPaused ? "再生を再開" : "再生を一時停止")
+                .accessibilityLabel(
+                    isPaused
+                        ? NSLocalizedString("再生を再開", comment: "Resume playback accessibility label")
+                        : NSLocalizedString("再生を一時停止", comment: "Pause playback accessibility label")
+                )
                 .accessibilityIdentifier(AccessibilityID.segmentPauseResumeButton)
             }
 
@@ -112,9 +125,14 @@ struct SegmentRemainingTimeLabel: View {
     let text: String
 
     var body: some View {
-        Text("残り \(text)")
+        Text(String(format: NSLocalizedString("残り %@", comment: "Remaining playback time"), text))
             .font(.caption2.monospacedDigit())
             .foregroundStyle(Color.accentColor)
-            .accessibilityLabel("残り時間 \(text)")
+            .accessibilityLabel(
+                String(
+                    format: NSLocalizedString("残り時間 %@", comment: "Remaining playback time accessibility label"),
+                    text
+                )
+            )
     }
 }

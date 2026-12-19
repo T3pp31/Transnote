@@ -2,7 +2,7 @@ import Foundation
 
 /// StorageRow が MainActor 上で更新する表示状態。完了順ではなく開始世代で結果を選ぶ。
 struct StorageSizeState {
-    private(set) var sizeText = "計算中…"
+    private(set) var sizeText = NSLocalizedString("計算中…", comment: "Storage size calculation in progress")
     private(set) var isCalculating = true
     private(set) var isClearing = false
     private var generation = 0
@@ -38,7 +38,7 @@ struct StorageSizeState {
         sizeText =
             succeeded
             ? ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
-            : "削除できませんでした"
+            : NSLocalizedString("削除できませんでした", comment: "Storage deletion failed")
         if succeeded {
             onCleared?()
         }
@@ -47,7 +47,7 @@ struct StorageSizeState {
     private mutating func beginCalculation() -> Int {
         generation += 1
         isCalculating = true
-        sizeText = "計算中…"
+        sizeText = NSLocalizedString("計算中…", comment: "Storage size calculation in progress")
         return generation
     }
 }
