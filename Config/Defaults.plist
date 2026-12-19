@@ -6,6 +6,22 @@
 	<integer>300000000</integer>
 	<key>MaxImportFileSizeBytes</key>
 	<integer>524288000</integer>
+	<key>VADEnabledByDefault</key>
+	<true/>
+	<key>TranscriptionConcurrentWorkerCount</key>
+	<integer>4</integer>
+	<key>TranscriptionTemperatureFallbackCount</key>
+	<integer>1</integer>
+	<key>ProgressUpdateThrottleNanoseconds</key>
+	<integer>100000000</integer>
+	<key>ComputeMelUnit</key>
+	<string>cpuAndGPU</string>
+	<key>ComputeAudioEncoderUnit</key>
+	<string>cpuAndNeuralEngine</string>
+	<key>ComputeTextDecoderUnit</key>
+	<string>cpuAndNeuralEngine</string>
+	<key>ComputePrefillUnit</key>
+	<string>cpuOnly</string>
 	<key>SupportedAudioExtensions</key>
 	<array>
 		<string>wav</string>
@@ -84,6 +100,20 @@
 			<string>Large v3 Turbo</string>
 			<key>whisperKitModelName</key>
 			<string>large-v3-v20240930_turbo</string>
+			<key>license</key>
+			<string>MIT</string>
+			<key>distributionSource</key>
+			<string>Hugging Face</string>
+			<key>modelVersion</key>
+			<string>openai-whisper</string>
+		</dict>
+		<dict>
+			<key>id</key>
+			<string>large-v3-turbo-compressed</string>
+			<key>displayName</key>
+			<string>Large v3 Turbo (compressed)</string>
+			<key>whisperKitModelName</key>
+			<string>large-v3-v20240930_turbo_632MB</string>
 			<key>license</key>
 			<string>MIT</string>
 			<key>distributionSource</key>

@@ -45,7 +45,8 @@ func makeTestMainWindowViewModel(
     audioDurationLoader: any AudioDurationLoading = AVAudioDurationLoader(),
     systemActions: (any SystemActionPerforming)? = nil,
     sleepClock: any SleepClock = ContinuousSleepClock(),
-    startupCleanup: @escaping @Sendable () async -> Void = {}
+    startupCleanup: @escaping @Sendable () async -> Void = {},
+    appConfig: AppConfig = AppConfig(dictionary: ["ProgressUpdateThrottleNanoseconds": 0])
 ) -> MainWindowViewModel {
     let resolvedSavePanelPresenter: any SavePanelPresenting = savePanelPresenter ?? NSSavePanelPresenter()
     let resolvedSystemActions: any SystemActionPerforming = systemActions ?? AppKitSystemActions()
@@ -75,6 +76,7 @@ func makeTestMainWindowViewModel(
         audioDurationLoader: audioDurationLoader,
         systemActions: resolvedSystemActions,
         sleepClock: sleepClock,
-        startupCleanup: startupCleanup
+        startupCleanup: startupCleanup,
+        appConfig: appConfig
     )
 }

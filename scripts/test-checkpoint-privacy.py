@@ -58,10 +58,10 @@ class CheckpointPrivacyTests(unittest.TestCase):
         self.assertIn("AppDirectories.cleanupTransientAudioData()", startup)
 
         transcriber = read_transcriber_sources()
-        self.assertRegex(
-            transcriber,
-            re.compile(r"outputDirectory:\s*URL\s*=\s*AppDirectories\.transientAudioDirectory"),
-        )
+        # 現行の文字起こしは PCM をメモリで渡し、TemporaryAudio へ chunk M4A を書かない。
+        # TemporaryAudio の保持・起動時クリアは旧バージョンの残留データ対応として残す。
+        self.assertNotIn("outputDirectory:", transcriber)
+        self.assertNotIn("AppDirectories.transientAudioDirectory", transcriber)
 
         # 設定画面はストレージ管理コンポーネントへ分割済みのため、関連ファイルを連結して走査する。
         settings = "\n".join(

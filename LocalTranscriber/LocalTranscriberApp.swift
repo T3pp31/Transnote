@@ -50,7 +50,7 @@ struct SharedDependencies {
     func makeMainWindowViewModel() -> MainWindowViewModel {
         let config = AppConfig.shared
         let modelAvailability = ModelAvailabilityService()
-        var transcriber: any Transcriber = WhisperKitTranscriber()
+        var transcriber: any Transcriber = WhisperKitTranscriber(appConfig: config)
         var availabilityChecker: any ModelAvailabilityChecking = modelAvailability
         var savePanelPresenter: any SavePanelPresenting = NSSavePanelPresenter()
         var audioPlayer: any AudioPlaying = AudioPlayerService()
@@ -82,7 +82,8 @@ struct SharedDependencies {
             sleepClock: sleepClock,
             startupCleanup: {
                 await startupCleanupTask.value
-            }
+            },
+            appConfig: config
         )
     }
 }

@@ -40,6 +40,28 @@ struct AudioFileService: Sendable {
         )
     }
 
+    /// ファイル内容の SHA256 を非同期コンテキストで計算する。
+    /// 大きな音声でも推論 actor を占有しないよう、チャンクごとに cancellation と yield を挟む。
+    static func sha256Async(of url: URL) async -> String? {
+        do {
+            let handle = try FileHandle(forReadingFrom: url)
+            defer { try? handle.close() }
+
+            var hasher = SHA256()
+            while true {
+                try Task.checkCancellation()
+                guard let chunk = try handle.read(upToCount: 64 * 1024), !chunk.isEmpty else {
+                    break
+                }
+                hasher.update(data: chunk)
+                await Task.yield()
+            }
+            return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+        } catch {
+            return nil
+        }
+    }
+
     /// ファイルの SHA256 フィンガープリントを計算する。
     static func sha256(of url: URL) -> String? {
         guard let handle = try? FileHandle(forReadingFrom: url) else {
@@ -50,6 +72,7 @@ struct AudioFileService: Sendable {
         do {
             var hasher = SHA256()
             while let chunk = try handle.read(upToCount: 64 * 1024), !chunk.isEmpty {
+                if Task.isCancelled { return nil }
                 hasher.update(data: chunk)
             }
             return hasher.finalize().map { String(format: "%02x", $0) }.joined()

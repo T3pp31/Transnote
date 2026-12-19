@@ -119,6 +119,16 @@ final class AudioFileServiceTests: XCTestCase {
         XCTAssertEqual(AudioFileService.sha256(of: url), expected)
     }
 
+    func testSHA256AsyncMatchesSynchronousDigestAcrossMultipleChunks() async throws {
+        let url = tempRoot.appendingPathComponent("large-async.bin")
+        let data = Data(repeating: 0x62, count: 200_000)
+        try data.write(to: url)
+
+        let digest = await AudioFileService.sha256Async(of: url)
+
+        XCTAssertEqual(digest, AudioFileService.sha256(of: url))
+    }
+
     // MARK: - drop services / supported audio types (#244)
 
     func testSupportedAudioTypesResolveExtension() {

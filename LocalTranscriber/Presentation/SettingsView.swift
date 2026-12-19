@@ -11,6 +11,7 @@ struct SettingsView: View {
     let onDeleteSelectedModel: () -> Void
     let onDiskUsage: (ModelOption) -> String?
     let onRefreshDiskUsage: (ModelOption) -> Void
+    let onSelectedModelChanged: () -> Void
     let modelsRevision: Int
     let onModelsCleared: () -> Void
     let onImportsCleared: () -> Void
@@ -26,6 +27,7 @@ struct SettingsView: View {
         onDeleteSelectedModel: @escaping () -> Void,
         onDiskUsage: @escaping (ModelOption) -> String?,
         onRefreshDiskUsage: @escaping (ModelOption) -> Void,
+        onSelectedModelChanged: @escaping () -> Void,
         modelsRevision: Int,
         onModelsCleared: @escaping () -> Void,
         onImportsCleared: @escaping () -> Void,
@@ -40,6 +42,7 @@ struct SettingsView: View {
         self.onDeleteSelectedModel = onDeleteSelectedModel
         self.onDiskUsage = onDiskUsage
         self.onRefreshDiskUsage = onRefreshDiskUsage
+        self.onSelectedModelChanged = onSelectedModelChanged
         self.modelsRevision = modelsRevision
         self.onModelsCleared = onModelsCleared
         self.onImportsCleared = onImportsCleared
@@ -174,6 +177,7 @@ struct SettingsView: View {
                     .onChange(of: settings.selectedModelID) { _ in
                         settings.persist()
                         refreshSelectedDiskUsage()
+                        onSelectedModelChanged()
                     }
                     Text("使用するWhisperモデルを選択します。モデルは別途ダウンロードが必要です。")
                         .font(.caption)

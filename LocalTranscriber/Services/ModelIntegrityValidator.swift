@@ -36,13 +36,27 @@ enum ModelIntegrityValidator {
         whisperKitModelName: String,
         downloadedFolder: URL
     ) async throws {
-        // nonisolated async 関数なので、await した時点で呼び出し側の actor を離れ、
-        // 同期の検証処理は cooperative pool 上で実行される。構造化されたままなので開始前の cancellation は即時反映される。
+        // nonisolated async 関数なので、await した時点で呼び出し側の actor を離れる。
+        // ファイル構成検証に続けて、大きなモデルファイルの SHA256 を structured concurrency で並列化する。
         try Task.checkCancellation()
-        try validate(
+        let input = try validationInput(
             whisperKitModelName: whisperKitModelName,
             downloadedFolder: downloadedFolder
         )
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for (relativePath, expectedSHA256) in input.manifestFiles {
+                guard let fileURL = input.actualFiles[relativePath] else {
+                    throw ModelIntegrityError.missingFile(relativePath)
+                }
+                group.addTask {
+                    let actualSHA256 = try sha256(fileAt: fileURL)
+                    guard actualSHA256 == expectedSHA256 else {
+                        throw ModelIntegrityError.hashMismatch(relativePath)
+                    }
+                }
+            }
+            try await group.waitForAll()
+        }
     }
 
     static func validate(
@@ -52,6 +66,37 @@ enum ModelIntegrityValidator {
         expectedFiles customExpectedFiles: [String: String]? = nil,
         expectedFolderName customExpectedFolderName: String? = nil
     ) throws {
+        let input = try validationInput(
+            whisperKitModelName: whisperKitModelName,
+            downloadedFolder: downloadedFolder,
+            fileManager: fileManager,
+            expectedFiles: customExpectedFiles,
+            expectedFolderName: customExpectedFolderName
+        )
+        for (relativePath, expectedSHA256) in input.manifestFiles.sorted(by: { $0.key < $1.key }) {
+            try Task.checkCancellation()
+            guard let fileURL = input.actualFiles[relativePath] else {
+                throw ModelIntegrityError.missingFile(relativePath)
+            }
+            let actualSHA256 = try sha256(fileAt: fileURL)
+            guard actualSHA256 == expectedSHA256 else {
+                throw ModelIntegrityError.hashMismatch(relativePath)
+            }
+        }
+    }
+
+    private struct ValidationInput {
+        let manifestFiles: [String: String]
+        let actualFiles: [String: URL]
+    }
+
+    private static func validationInput(
+        whisperKitModelName: String,
+        downloadedFolder: URL,
+        fileManager: FileManager = .default,
+        expectedFiles customExpectedFiles: [String: String]? = nil,
+        expectedFolderName customExpectedFolderName: String? = nil
+    ) throws -> ValidationInput {
         guard let manifestFiles = customExpectedFiles ?? ModelIntegrityManifest.files[whisperKitModelName] else {
             throw ModelIntegrityError.unsupportedModel(whisperKitModelName)
         }
@@ -115,16 +160,10 @@ enum ModelIntegrityValidator {
             throw ModelIntegrityError.unexpectedFile(relativePath)
         }
 
-        for (relativePath, expectedSHA256) in manifestFiles.sorted(by: { $0.key < $1.key }) {
-            try Task.checkCancellation()
-            guard let fileURL = actualFiles[relativePath] else {
-                throw ModelIntegrityError.missingFile(relativePath)
-            }
-            let actualSHA256 = try sha256(fileAt: fileURL)
-            guard actualSHA256 == expectedSHA256 else {
-                throw ModelIntegrityError.hashMismatch(relativePath)
-            }
+        for relativePath in manifestFiles.keys where actualFiles[relativePath] == nil {
+            throw ModelIntegrityError.missingFile(relativePath)
         }
+        return ValidationInput(manifestFiles: manifestFiles, actualFiles: actualFiles)
     }
 
     private static func expectedDirectoryPaths(for filePaths: [String]) -> Set<String> {

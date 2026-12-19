@@ -11,6 +11,8 @@ struct TranscriptionJob: Identifiable, Sendable {
     let vadEnabled: Bool
     /// 長時間音声を分割するチャンク長（秒）。デフォルト 600 秒（10分）。
     let chunkDuration: TimeInterval
+    let concurrentWorkerCount: Int
+    let temperatureFallbackCount: Int
 
     init(
         id: UUID = UUID(),
@@ -20,8 +22,10 @@ struct TranscriptionJob: Identifiable, Sendable {
         whisperKitModelName: String,
         modelDisplayName: String,
         languageID: String,
-        vadEnabled: Bool = false,
-        chunkDuration: TimeInterval = 600
+        vadEnabled: Bool = true,
+        chunkDuration: TimeInterval = 600,
+        concurrentWorkerCount: Int = 4,
+        temperatureFallbackCount: Int = 1
     ) {
         self.id = id
         self.audioFileURL = audioFileURL
@@ -32,5 +36,7 @@ struct TranscriptionJob: Identifiable, Sendable {
         self.languageID = languageID
         self.vadEnabled = vadEnabled
         self.chunkDuration = chunkDuration
+        self.concurrentWorkerCount = concurrentWorkerCount
+        self.temperatureFallbackCount = temperatureFallbackCount
     }
 }

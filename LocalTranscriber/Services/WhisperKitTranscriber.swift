@@ -6,17 +6,22 @@ actor WhisperKitTranscriber: Transcriber {
     var activeTasks: [UUID: Task<Transcript, Error>] = [:]
     var whisperKit: WhisperKit?
     var currentModelName: String?
+    var requestedModelName: String?
+    var modelPreparationTasks: [String: Task<WhisperKit, Error>] = [:]
     let modelAvailability: ModelAvailabilityService
     let modelDownloadService: ModelDownloadService
+    let appConfig: AppConfig
 
     init(
         modelAvailability: ModelAvailabilityService = ModelAvailabilityService(),
-        modelDownloadService: ModelDownloadService? = nil
+        modelDownloadService: ModelDownloadService? = nil,
+        appConfig: AppConfig = AppConfig()
     ) {
         self.modelAvailability = modelAvailability
         self.modelDownloadService =
             modelDownloadService
             ?? ModelDownloadService(modelAvailability: modelAvailability, sleepClock: ContinuousSleepClock())
+        self.appConfig = appConfig
     }
 
     func transcribe(
@@ -52,6 +57,23 @@ actor WhisperKitTranscriber: Transcriber {
         activeTasks[jobID]?.cancel()
     }
 
+    func prewarmModel(modelName: String, modelDisplayName: String?) async {
+        do {
+            _ = try await prepareWhisperKit(
+                modelName: modelName,
+                modelDisplayName: modelDisplayName,
+                progressHandler: nil
+            )
+        } catch is CancellationError {
+            return
+        } catch {
+            AppLogger.error(
+                "Model prewarm failed for \(modelName): \(error.localizedDescription)",
+                logger: AppLogger.transcription
+            )
+        }
+    }
+
     private func performTranscription(
         job: TranscriptionJob,
         progressHandler: (@Sendable (TranscriptionProgressUpdate) -> Void)?
@@ -67,6 +89,14 @@ actor WhisperKitTranscriber: Transcriber {
                 .make(phase: .initializing, fraction: 0, modelDisplayName: job.modelDisplayName)
             )
 
+            guard FileManager.default.isReadableFile(atPath: job.audioFileURL.path) else {
+                throw AppError.fileAccessDenied
+            }
+
+            // フィンガープリントは結果メタデータに必要だが、完了後の直列処理にせず
+            // モデル準備・PCM デコード・推論と並行して計算する。
+            async let fingerprintValue = AudioFileService.sha256Async(of: job.audioFileURL)
+
             let whisperKit = try await prepareWhisperKit(
                 modelName: job.whisperKitModelName,
                 modelDisplayName: job.modelDisplayName,
@@ -75,23 +105,20 @@ actor WhisperKitTranscriber: Transcriber {
 
             try Task.checkCancellation()
 
-            guard FileManager.default.isReadableFile(atPath: job.audioFileURL.path) else {
-                throw AppError.fileAccessDenied
-            }
-
-            let decodeOptions = makeDecodingOptions(languageID: job.languageID, vadEnabled: job.vadEnabled)
+            let decodeOptions = makeDecodingOptions(
+                languageID: job.languageID,
+                vadEnabled: job.vadEnabled,
+                concurrentWorkerCount: job.concurrentWorkerCount,
+                temperatureFallbackCount: job.temperatureFallbackCount
+            )
 
             progressHandler?(
                 .make(phase: .convertingAudio, fraction: 0, modelDisplayName: job.modelDisplayName)
             )
 
-            // 長時間音声はチャンク単位で処理する（WhisperKit への一度の投入を避ける）。
-            let chunks = try await splitAudioIntoChunks(url: job.audioFileURL, chunkDuration: job.chunkDuration)
-            defer {
-                for chunk in chunks where chunk.url != job.audioFileURL {
-                    try? FileManager.default.removeItem(at: chunk.url)
-                }
-            }
+            // 長時間音声はメモリ上の PCM 範囲で処理する。M4A 再エンコードと
+            // WhisperKit 側の再デコードを避け、必要範囲だけを推論直前にデコードする。
+            let chunks = try await planAudioPCMChunks(url: job.audioFileURL, chunkDuration: job.chunkDuration)
 
             // オーバーラップを含む実際のチャンク数で正規化し、両コールバックで同じスケールを使う。
             var currentChunkIndex = 0
@@ -103,25 +130,37 @@ actor WhisperKitTranscriber: Transcriber {
                 )
             }
 
-            var completedText: String = ""
+            let partialTextAccumulator = TranscriptPartialTextAccumulator()
             defer {
                 whisperKit.segmentDiscoveryCallback = nil
             }
 
             var allResults: [TranscriptionResult] = []
+            var detectedLanguage: String?
             let totalSeconds: TimeInterval =
                 chunks.count > 1
                 ? audioDuration ?? Double(chunks.count)
                 : Double(chunks.count)
+
+            // チャンク N の推論中に N+1 の PCM デコードを進める。M4A 書き出しより
+            // メモリ使用量は増えるが、10分チャンクあたり約38MB（16kHz Float32）に限定される。
+            var prefetchTask: Task<[Float], Error>?
+            defer { prefetchTask?.cancel() }
+            func startPrefetch(index: Int) {
+                let chunk = chunks[index]
+                prefetchTask = Task {
+                    try await Self.loadPCMSamples(url: job.audioFileURL, chunk: chunk)
+                }
+            }
+            startPrefetch(index: 0)
 
             for (index, chunk) in chunks.enumerated() {
                 currentChunkIndex = index
                 try Task.checkCancellation()
                 whisperKit.segmentDiscoveryCallback = { segments in
                     guard
-                        let partialText = TranscriptPartialTextBuilder.appendPresentableWindowText(
-                            from: chunk.adjustedSegments(segments).map(\.text),
-                            to: &completedText
+                        let partialText = partialTextAccumulator.appendPresentableWindowText(
+                            from: chunk.adjustedSegments(segments).map(\.text)
                         )
                     else {
                         return
@@ -138,9 +177,21 @@ actor WhisperKitTranscriber: Transcriber {
                         )
                     )
                 }
+                guard let currentPrefetch = prefetchTask else {
+                    throw CancellationError()
+                }
+                let samples = try await currentPrefetch.value
+                prefetchTask = nil
+                if index + 1 < chunks.count {
+                    startPrefetch(index: index + 1)
+                }
+                let chunkDecodeOptions = decodingOptionsByReusingDetectedLanguage(
+                    decodeOptions,
+                    detectedLanguage: detectedLanguage
+                )
                 let results = try await whisperKit.transcribe(
-                    audioPath: chunk.url.path,
-                    decodeOptions: decodeOptions,
+                    audioArray: samples,
+                    decodeOptions: chunkDecodeOptions,
                     callback: { progress in
                         let overall = totalSeconds > 0 ? normalizedOverallProgress() : 0
                         progressHandler?(
@@ -154,6 +205,12 @@ actor WhisperKitTranscriber: Transcriber {
                         return !Task.isCancelled
                     }
                 )
+                if detectedLanguage == nil,
+                    let language = results.first(where: { Self.containsRecognizedSpeech($0) })?.language,
+                    !language.isEmpty
+                {
+                    detectedLanguage = language
+                }
                 let offsetResults = results.map { chunk.adjustedResult($0) }
                 allResults.append(contentsOf: offsetResults)
             }
@@ -180,12 +237,13 @@ actor WhisperKitTranscriber: Transcriber {
                 )
             }
 
+            let sourceFileFingerprint = await fingerprintValue
             return mapToTranscript(
                 merged,
                 sourceFileName: job.sourceFileName,
                 tokenizer: whisperKit.tokenizer,
                 modelID: job.modelID,
-                sourceFileFingerprint: AudioFileService.sha256(of: job.audioFileURL)
+                sourceFileFingerprint: sourceFileFingerprint
             )
         } catch is CancellationError {
             throw AppError.transcriptionCancelled

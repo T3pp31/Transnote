@@ -72,7 +72,7 @@ final class AppSettings: ObservableObject, AppSettingsProviding {
         } else {
             defaultExportFormat = .txt
         }
-        vadEnabled = defaults.object(forKey: vadKey) as? Bool ?? false
+        vadEnabled = defaults.object(forKey: vadKey) as? Bool ?? config.defaultVADEnabled
 
         // 既定 ID も一覧に存在しない場合は、利用可能な先頭の選択肢へ戻す。
         if !models.contains(where: { $0.id == selectedModelID }) {

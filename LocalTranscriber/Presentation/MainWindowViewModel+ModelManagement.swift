@@ -72,6 +72,24 @@ extension MainWindowViewModel {
         downloadedModelIDs.contains(model.id)
     }
 
+    /// 選択中モデルをバックグラウンドで事前ロードし、文字起こし開始時の CoreML 初期化待ちを減らす。
+    /// 事前ロード自体はバックグラウンド最適化なので、失敗してもユーザーへは出さず開始時の通常ロードへ任せる。
+    func prewarmSelectedModelIfNeeded() {
+        guard workflowState.isIdle,
+            let model = settings.selectedModel,
+            isModelDownloaded(model)
+        else { return }
+
+        modelPrewarmTask?.cancel()
+        let transcriber = transcriber
+        modelPrewarmTask = Task(priority: .utility) {
+            await transcriber.prewarmModel(
+                modelName: model.whisperKitModelName,
+                modelDisplayName: model.localizedDisplayName
+            )
+        }
+    }
+
     /// 選択中モデルがダウンロード済みの場合に削除する。再帰削除は MainActor 外で行い、完了まで他操作を抑止する。
     func deleteSelectedModel() {
         let deletionID = UUID()
@@ -172,6 +190,7 @@ extension MainWindowViewModel {
         lastAnnouncedPhase = nil
 
         modelDownloadTask = Task {
+            var downloadSucceeded = false
             do {
                 _ = try await modelDownloadService.downloadIfNeeded(
                     whisperKitModelName: model.whisperKitModelName,
@@ -189,6 +208,7 @@ extension MainWindowViewModel {
                     announcePhaseIfNeeded(.finished)
                     showToast(modelDownloadSuccessToastMessage())
                     AppLogger.info("Model download completed: \(model.displayName)", logger: AppLogger.transcription)
+                    downloadSucceeded = true
                 }
             } catch {
                 if isActiveWorkflowOperation(.modelDownload, id: downloadID), !Task.isCancelled {
@@ -206,6 +226,9 @@ extension MainWindowViewModel {
             }
             if applyWorkflowEvent(.finish(kind: .modelDownload, id: downloadID)) == .finished {
                 modelDownloadTask = nil
+                if downloadSucceeded {
+                    prewarmSelectedModelIfNeeded()
+                }
             }
         }
     }

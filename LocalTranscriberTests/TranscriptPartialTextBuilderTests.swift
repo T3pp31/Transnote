@@ -94,6 +94,21 @@ final class TranscriptPartialTextBuilderTests: XCTestCase {
         XCTAssertEqual(accumulated, expected + " 最後")
     }
 
+    func testAccumulatorSerializesConcurrentWindowCallbacks() {
+        let accumulator = TranscriptPartialTextAccumulator()
+        let iterationCount = 200
+
+        DispatchQueue.concurrentPerform(iterations: iterationCount) { index in
+            _ = accumulator.appendPresentableWindowText(from: ["テキスト\(index)"])
+        }
+        let final = accumulator.appendPresentableWindowText(from: ["最後"])
+
+        for index in 0..<iterationCount {
+            XCTAssertTrue(final?.contains("テキスト\(index)") == true, "missing \(index)")
+        }
+        XCTAssertTrue(final?.contains("最後") == true)
+    }
+
     // MARK: - Differential tests (legacy [String] impl vs new String impl)
 
     /// 旧実装のインライン復元。新実装と挙動同一を検証するために使用。
