@@ -150,7 +150,9 @@ assert readme.startswith(prefix) and readme.endswith(suffix), 'installation step
 notice = readme[len(prefix):-len(suffix)]
 state = sys.argv[3]
 if state == 'unsigned':
-    assert '署名）をせずに配布しているため' in notice, 'missing unsigned warning'
+    assert 'Developer ID 署名・Apple 公証なし' in notice, 'missing signing/notarization warning'
+    assert 'ダウンロード元とチェックサムを確認' in notice, 'missing verification guidance'
+    assert 'マルウェアを検出したと明示した場合は起動しない' in notice, 'missing malware warning'
 else:
     expected = {
         'signed': 'Developer ID で署名済みのビルドです。公証は行われていません。',

@@ -112,12 +112,13 @@ class GatekeeperReadmeTests(unittest.TestCase):
             "LATEST_HASH": "a" * 64,
         }
 
-        unsigned_note = "現時点では未署名ビルドを配布しています。"
+        unsigned_notice = "Developer ID 署名・Apple 公証なしのビルドです。"
+        unsigned_note = "Developer ID 署名・Apple 公証は行っていません。"
         signed_notice = "Developer ID で署名済みのビルドです。公証は行われていません。"
         notarized_notice = "Developer ID で署名・公証済みのビルドです。"
         for flags, notice, signature in (
-            ({}, "署名）をせずに配布しているため", unsigned_note),
-            ({"SIGNED": "0", "NOTARIZED": "0"}, "署名）をせずに配布しているため", unsigned_note),
+            ({}, unsigned_notice, unsigned_note),
+            ({"SIGNED": "0", "NOTARIZED": "0"}, unsigned_notice, unsigned_note),
             ({"SIGNED": "1"}, signed_notice, "公証には App Store Connect API key 等の secrets 設定が必要です。"),
             ({"SIGNED": "1", "NOTARIZED": "1"}, notarized_notice, "このビルドは Developer ID で署名・公証済みです。"),
             ({"NOTARIZED": "1"}, notarized_notice, "このビルドは Developer ID で署名・公証済みです。"),
@@ -147,8 +148,7 @@ class GatekeeperReadmeTests(unittest.TestCase):
                 self.assertIn("Transnote.dmg.sha256", body)
                 self.assertIn("shasum -a 256 -c Transnote-1.2.3.dmg.sha256", body)
                 if flags.get("SIGNED") == "1" or flags.get("NOTARIZED") == "1":
-                    self.assertNotIn("未署名", body)
-                    self.assertNotIn("署名）をせず", body)
+                    self.assertNotIn(unsigned_notice, body)
 
 
 if __name__ == "__main__":

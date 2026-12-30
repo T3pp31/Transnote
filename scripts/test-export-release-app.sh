@@ -38,6 +38,7 @@ case "$1" in
   --force)
     printf 'sign\n' >> "$MOCK_EVENT_LOG"
     app="${!#}"
+    args="$*"
     identity=""
     while [[ $# -gt 0 ]]; do
       if [[ "$1" == --sign ]]; then
@@ -48,6 +49,9 @@ case "$1" in
       fi
     done
     printf '%s\n' "$identity" >> "$MOCK_SIGN_LOG"
+    if [[ "$identity" == '-' ]]; then
+      [[ "$args" == *' --entitlements '*'/LocalTranscriber/LocalTranscriber.entitlements '* ]] || exit 6
+    fi
     [[ "${MOCK_SIGN_FAIL:-0}" == 0 ]] || exit 7
     resolved_authority="$identity"
     if [[ "$identity" =~ ^[[:xdigit:]]{40}$ ]]; then
@@ -70,7 +74,10 @@ case "$1" in
   --verify)
     printf 'verify\n' >> "$MOCK_EVENT_LOG"
     app="${!#}"
-    [[ "${MOCK_VERIFY_FAIL:-0}" == 0 && -f "$app/.signed" ]]
+    [[ "${MOCK_VERIFY_FAIL:-0}" == 0 && -f "$app/.signed" ]] || exit 1
+    if grep -qx 'Authority=-' "$app/.signed"; then
+      [[ "$*" == '--verify --deep --strict --verbose=2 '* ]] || exit 6
+    fi
     ;;
   -d)
     printf 'display\n' >> "$MOCK_EVENT_LOG"
@@ -269,6 +276,23 @@ expect_success
 [[ ! -s "$MOCK_SIGN_LOG" ]] || fail 'unsigned export unexpectedly signed'
 grep -q 'App is unsigned; skipping signature verification.' "$WORK/stdout" || fail 'unsigned export changed behavior'
 echo 'PASS: unsigned export still allowed without --sign'
+
+expect_success --ad-hoc-sign
+[[ "$(cat "$MOCK_SIGN_LOG")" == '-' ]] || fail 'ad-hoc signing must use the local identity'
+[[ "$(cat "$MOCK_EVENT_LOG")" == $'ditto\nsign\nverify' ]] || fail 'ad-hoc export must verify the signature without assessing publisher trust'
+MOCK_SIGN_FAIL=1
+expect_failure --ad-hoc-sign
+unset MOCK_SIGN_FAIL
+MOCK_VERIFY_FAIL=1
+expect_failure --ad-hoc-sign
+unset MOCK_VERIFY_FAIL
+for incompatible_option in --verify-only --allow-unsigned; do
+  expect_failure --ad-hoc-sign "$incompatible_option"
+  [[ ! -s "$MOCK_EVENT_LOG" ]] || fail 'invalid ad-hoc flags ran a macOS tool'
+done
+expect_failure --ad-hoc-sign --sign "$IDENTITY"
+expect_failure --ad-hoc-sign --team "$TEAM"
+echo 'PASS: ad-hoc exports require a successful signature and verification'
 
 # --sign should not require keychain identity enumeration when --team is absent.
 MOCK_SECURITY_FAIL=1

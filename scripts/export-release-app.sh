@@ -14,6 +14,7 @@ Options:
   --archive PATH     Path to the .xcarchive produced by xcodebuild archive
   --output PATH      Directory where the configured .app will be copied
   --sign IDENTITY    Developer ID signing identity (optional)
+  --ad-hoc-sign      Apply and verify a local ad-hoc signature (no Developer ID or notarization)
   --team TEAM_ID     Validate signing Team ID (requires --sign unless --verify-only)
   --verify-only      Verify signature on an existing app in --output (fails if unsigned)
   --allow-unsigned   Allow unsigned apps with --verify-only (incompatible with --sign/--team)
@@ -29,6 +30,7 @@ VERIFY_ONLY=0
 ALLOW_UNSIGNED=0
 SIGN_SPECIFIED=0
 TEAM_SPECIFIED=0
+AD_HOC_SIGN=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -59,6 +61,10 @@ while [[ $# -gt 0 ]]; do
       SIGN_SPECIFIED=1
       SIGN_IDENTITY="$2"
       shift 2
+      ;;
+    --ad-hoc-sign)
+      AD_HOC_SIGN=1
+      shift
       ;;
     --team)
       if [[ $# -lt 2 ]]; then
@@ -93,6 +99,11 @@ done
 if [[ -z "$OUTPUT_DIR" ]]; then
   echo "Missing required option: --output" >&2
   usage >&2
+  exit 1
+fi
+
+if [[ "$AD_HOC_SIGN" -eq 1 && ( "$SIGN_SPECIFIED" -eq 1 || "$TEAM_SPECIFIED" -eq 1 || "$VERIFY_ONLY" -eq 1 || "$ALLOW_UNSIGNED" -eq 1 ) ]]; then
+  echo "--ad-hoc-sign is only for export and cannot be combined with --sign, --team, --verify-only or --allow-unsigned" >&2
   exit 1
 fi
 
@@ -335,6 +346,15 @@ fi
 
 rm -rf "$APP_PATH"
 ditto "$SOURCE_APP" "$APP_PATH"
+
+if [[ "$AD_HOC_SIGN" -eq 1 ]]; then
+  # An unsigned arm64 archive can contain a linker signature but no bundle seal.
+  # Sign the exported bundle itself and verify its integrity, not publisher trust.
+  codesign --force --sign - --entitlements "$ENTITLEMENTS_PATH" "$APP_PATH"
+  codesign --verify --deep --strict --verbose=2 "$APP_PATH"
+  echo "Exported ${APP_PATH}"
+  exit 0
+fi
 
 if [[ -n "$SIGN_IDENTITY" ]]; then
   echo "Signing ${APP_PATH} with identity: ${SIGN_IDENTITY}"

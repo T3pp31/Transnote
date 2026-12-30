@@ -173,6 +173,7 @@ jobs:
           rm -rf "${{ env.RELEASE_APP_DIR }}"
           ./scripts/export-release-app.sh \
             --archive "$ARCHIVE_PATH" \
+            --ad-hoc-sign \
             --output "${{ env.RELEASE_APP_DIR }}"
 
       - name: Sign app with Developer ID
