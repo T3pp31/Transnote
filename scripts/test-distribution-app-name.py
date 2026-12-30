@@ -32,7 +32,15 @@ ditto() {
 }
 codesign() {
   printf 'codesign\n' >> "$TOOL_LOG"
-  return 1  # unsigned bundle
+  local app="${!#}"
+  case "$1" in
+    --force)
+      [[ "$2" == --sign && "$3" == - && -f "$app/marker" ]] || return 2
+      touch "$app/.adhoc-signature"
+      ;;
+    --verify|-d) [[ -f "$app/.adhoc-signature" ]] ;;
+    *) return 2 ;;
+  esac
 }
 hdiutil() {
   printf 'hdiutil %s\n' "$1" >> "$TOOL_LOG"
@@ -237,7 +245,8 @@ class DistributionAppNameTests(unittest.TestCase):
         self.success(self.run_bash("-c", workflow_script("Export app")))
         exported = self.root / "build/release" / f"{name}.app"
         self.assertEqual((exported / "marker").read_text(), "original bundle")
-        self.success(self.run_bash("scripts/export-release-app.sh", "--output", "build/release",
+        self.assertTrue((exported / ".adhoc-signature").is_file())
+        self.success(self.run_bash("scripts/export-release-app.sh", "--output", str(source.parent),
                                   "--verify-only", "--allow-unsigned"))
         self.success(self.run_bash("-c", workflow_script("Create DMG")))
         versioned = self.root / "build/dist" / f"{name}-1.2.3.dmg"

@@ -50,7 +50,7 @@ Developer ID 署名と Notarization には、[Apple Developer Program](https://d
 
 公証には Apple ID の App 用パスワードではなく App Store Connect API key を使います。これは、パスワードを `notarytool` のプロセス引数へ渡さないためです。workflow は `.p8` の内容を runner 上の権限 600 の一時ファイルへ書き出し、`notarytool` 終了後に削除します。
 
-開発・緊急時などで未署名ビルドを意図的に配布する場合のみ、`workflow_dispatch` の `allow_unsigned_release=true` を明示的に有効化してください。タグ push からはこの例外を有効化できません。この場合も Environment `release` の承認は必要です。未署名ビルドとして配布する場合でも、SHA256 チェックサムおよび GitHub Build Provenance Attestation で整合性・出所確認を提供しますが、Gatekeeper による信頼検証は受けられません。
+Developer ID 署名・Apple 公証なしで意図的に配布する場合は、`workflow_dispatch` の `allow_unsigned_release=true` を明示的に有効化してください。タグ push からはこの例外を有効化できません。承認ルールを設定している場合は、この場合も Environment `release` の承認が必要です。書き出したアプリには ad-hoc 署名を付けてバンドルを検証しますが、これは配布元を証明するものではありません。配布物の整合性・出所は SHA256 チェックサムと GitHub Build Provenance Attestation で確認できます。
 
 ## リリース保護（リポジトリ設定）
 
@@ -91,8 +91,9 @@ git push origin v0.1.0
 
 1. GitHub の **Actions → Release → Run workflow** を開き、**Use workflow from** で `main` を選ぶ
 2. `version` に `v0.1.0` 形式のタグ名を入力する（タグが指すコミットは `main` の祖先である必要があります）
-3. 承認者が **Review deployments** から Environment `release` への実行を承認する
-4. workflow 完了後、GitHub Releases に `Transnote-<version>.dmg` が添付される
+3. Developer ID 署名・Apple 公証なしで配布する場合は `allow_unsigned_release` を有効にする
+4. Environment `release` に承認ルールがある場合は、承認者が **Review deployments** から承認する
+5. workflow 完了後、GitHub Releases に `Transnote-<version>.dmg` が添付される
 
 ## ローカル補助スクリプト
 
